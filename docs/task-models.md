@@ -180,6 +180,7 @@ explicitly. nro does not orthogonalize modulators automatically.
 | `Scale` | `Demean` and `Rescale` default to true. Rescaling uses sample SD. Constant groups raise an error. Optional `Groupby` and `Output`. |
 | `Sum` | Sum aligned event variables into required `Output`; optional `Weights` must match inputs. |
 | `Product` | Multiply aligned event variables into required `Output`. |
+| `Rename` | Rename each exact `Input` to the matching name in `Output`. Inputs that share an output are added. Absent inputs are skipped. |
 | `Select` | Keep only the named variables. Select indicators after `Factor` to restrict modeled categories. |
 | `Convolve` | Apply explicit `Model: spm` or `glover`. No amplitude transformations may follow convolution. |
 
@@ -204,6 +205,36 @@ errors.
 A category indicator for a category that never occurs contributes no estimable
 effect. Within event algebra, an explicitly named category that is absent has
 zero amplitude. A selected predictor with nonfinite values is an error.
+
+### Standard names across task variants
+
+Task variants often label the same condition differently. `Rename` gives each
+label one standard name, so a pooled model can define its contrasts once:
+
+```yaml
+tasks: [LangLoc, SWJNDeluxe]
+predictors: [S, N, trial_type.*]
+transformations:
+  - Name: Factor
+    Input: trial_type
+  - Name: Rename
+    Input: [trial_type.S, trial_type.N, trial_type.NW]
+    Output: [S, N, N]
+contrasts:
+  S-N: {S: 1, N: -1}
+```
+
+`Input` and `Output` are parallel lists of exact variable names; a renamed
+input no longer exists afterwards. Each run uses whichever inputs it has. A
+`LangLoc` run gets `N` from `N`, and a `SWJNDeluxe` run gets it from `NW`. An
+output whose inputs are all absent from a run is treated like an absent factor
+level: a predictor list or contrast may still name it.
+
+When a run has several inputs that share an output, their amplitudes are added,
+which collapses those conditions into one predictor. This lets a model fit a
+coarser contrast without editing `events.tsv`. Repeated outputs are an nro
+extension to the pybids `Rename` transformation. An output that already names
+another variable is an error.
 
 ## Advanced Stats Models blocks
 

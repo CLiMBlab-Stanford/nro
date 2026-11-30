@@ -229,10 +229,8 @@ def realize_run_node(node: dict, events, confounds, config: dict) -> dict:
     denoising = rules["denoising"]
     if denoising != {key: config[key] for key in NUISANCE_KEYS}:
         raise ValueError("Compiled denoising differs from the contrasts configuration")
-    sparse, factors, convolutions = event_variables(events, node.get("Transformations", {}))
-    predictors = expand_columns(
-        rules["event_predictors"], list(sparse), factor_variables=tuple(factors)
-    )
+    sparse, absent, convolutions = event_variables(events, node.get("Transformations", {}))
+    predictors = expand_columns(rules["event_predictors"], list(sparse), absent=absent)
     collisions = set(predictors).intersection(confounds)
     if collisions:
         raise ValueError(f"Event/confound variable collision: {sorted(collisions)}")

@@ -1288,6 +1288,61 @@ def test_reference_levels_and_constant_group_handling():
         )
 
 
+def test_rename_maps_and_collapses_event_variables():
+    from nro.modules.contrasts.models import event_design
+    from nro.modules.contrasts.transforms import canonical_transform, event_variables
+
+    factor = {"Name": "Factor", "Input": "trial_type"}
+    rename = {
+        "Name": "Rename",
+        "Input": ["trial_type.S", "trial_type.N", "trial_type.NW"],
+        "Output": ["S", "N", "N"],
+    }
+    events = pd.DataFrame({"trial_type": ["S", "NW", "S", "W"]})
+    sparse, absent, _ = event_variables(events, {"Instructions": [factor, rename]})
+    assert set(sparse) == {"S", "N", "trial_type.W"}
+    assert_allclose(sparse["S"], [1, 0, 1, 0])
+    assert_allclose(sparse["N"], [0, 1, 0, 0])
+    assert absent.allows("N") and absent.allows("trial_type.J") and not absent.allows("Nx")
+
+    both = pd.DataFrame({"trial_type": ["N", "NW", "S"]})
+    sparse, _, _ = event_variables(both, {"Instructions": [factor, rename]})
+    assert_allclose(sparse["N"], [1, 1, 0])
+
+    # A renamed output that this run lacks behaves like an absent factor level.
+    missing = {"Name": "Rename", "Input": ["trial_type.J"], "Output": ["J"]}
+    node = {
+        "Transformations": {"Instructions": [factor, missing]},
+        "Model": {"X": ["J", "trial_type.S", 1]},
+    }
+    timed = pd.DataFrame({"onset": [0.0, 4.0], "duration": [2.0, 2.0], "trial_type": ["S", "W"]})
+    design = event_design(node, timed, pd.DataFrame(index=np.arange(10)), 1.0)
+    assert list(design) == ["trial_type.S", "intercept"]
+
+    assert canonical_transform({"Name": "Rename", "Input": "a", "Output": "b"}) == {
+        "Name": "Rename",
+        "Input": ["a"],
+        "Output": ["b"],
+    }
+    numeric = pd.DataFrame({"x": [1.0, 2.0], "y": [3.0, 4.0]})
+
+    def rename(inputs, outputs):
+        instruction = {"Name": "Rename", "Input": inputs, "Output": outputs}
+        return event_variables(numeric, {"Instructions": [instruction]})[0]
+
+    with pytest.raises(ValueError, match="one Output name for each Input"):
+        rename(["x", "y"], "z")
+    with pytest.raises(ValueError, match="distinct exact variable names"):
+        rename(["x*"], ["z"])
+    with pytest.raises(ValueError, match="output already exists: y"):
+        rename(["x"], ["y"])
+    with pytest.raises(ValueError, match="does not match an event variable: q"):
+        rename(["q"], ["z"])
+    swapped = rename(["x", "y"], ["y", "x"])
+    assert_allclose(swapped["y"], [1, 2])
+    assert_allclose(swapped["x"], [3, 4])
+
+
 def test_node_prefixes_keep_the_task_only_for_multi_task_models(tmp_path: Path) -> None:
     prefix = "sub-01_task-taskB_model-main_smoothing-2_space-fsnative"
     node = {"Name": "run", "Level": "Run"}

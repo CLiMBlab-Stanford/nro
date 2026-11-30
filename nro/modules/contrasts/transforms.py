@@ -2,9 +2,25 @@
 
 import fnmatch
 from copy import deepcopy
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+
+
+@dataclass(frozen=True)
+class AbsentNames:
+    """Names that a run may lack without the model being misspelled.
+
+    These are levels of factored columns and the outputs of ``Rename``.
+    """
+
+    factors: tuple[str, ...] = ()
+    renamed: frozenset[str] = frozenset()
+
+    def allows(self, pattern: str) -> bool:
+        """Return whether a missing variable or pattern is an absent level."""
+        return pattern in self.renamed or any(pattern.startswith(f"{f}.") for f in self.factors)
 
 
 def canonical_transform(instruction: dict) -> dict:
@@ -23,6 +39,8 @@ def canonical_transform(instruction: dict) -> dict:
         result.setdefault("Rescale", True)
     if name in {"Demean", "Scale"}:
         result.setdefault("Groupby", [])
+    if name == "Rename" and isinstance(result["Output"], str):
+        result["Output"] = [result["Output"]]
     if name == "Sum" and "Weights" in result:
         result["Weights"] = [float(value) for value in result["Weights"]]
     return result
@@ -37,11 +55,13 @@ def validate_transform(instruction: dict) -> None:
         "Demean": {"Output", "Groupby"},
         "Sum": {"Output", "Weights"},
         "Product": {"Output"},
+        "Rename": {"Output"},
         "Select": set(),
     }
     if not isinstance(instruction, dict) or instruction.get("Name") not in options:
         raise ValueError(
-            "Supported transformations: Factor, Demean, Scale, Sum, Product, Select, Convolve"
+            "Supported transformations: Factor, Demean, Scale, Sum, Product, Rename, Select, "
+            "Convolve"
         )
     name = instruction["Name"]
     if set(instruction) - ({"Name", "Input"} | options[name]):
@@ -64,10 +84,23 @@ def validate_transform(instruction: dict) -> None:
             raise ValueError("Factor drop_one requires an explicit RefLevel; none forbids it")
         if "RefLevel" in instruction and not isinstance(instruction["RefLevel"], (str, int, float)):
             raise ValueError("Factor RefLevel must be a categorical value")
+    if name == "Rename":
+        outputs = instruction.get("Output")
+        outputs = [outputs] if isinstance(outputs, str) else outputs
+        if (
+            not isinstance(outputs, list)
+            or len(outputs) != len(inputs)
+            or any(not isinstance(v, str) or not v for v in outputs)
+        ):
+            raise ValueError("Rename requires one Output name for each Input")
+        if any(c in v for v in inputs for c in "*?[") or len(set(inputs)) != len(inputs):
+            raise ValueError("Rename inputs must be distinct exact variable names")
     if name in {"Sum", "Product"} and not isinstance(instruction.get("Output"), str):
         raise ValueError(f"{name} requires one Output name")
-    if "Output" in instruction and (
-        not isinstance(instruction["Output"], str) or not instruction["Output"]
+    if (
+        name != "Rename"
+        and "Output" in instruction
+        and (not isinstance(instruction["Output"], str) or not instruction["Output"])
     ):
         raise ValueError("Output must be one nonempty variable name")
     if name in {"Scale", "Demean"}:
@@ -87,18 +120,20 @@ def validate_transform(instruction: dict) -> None:
             raise ValueError("Sum Weights must match inputs and be finite")
 
 
-def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, list, dict]:
-    """Return sparse amplitudes, factor names and explicit HRFs.
+def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, AbsentNames, dict]:
+    """Return sparse amplitudes, the names a run may lack, and explicit HRFs.
 
     Arithmetic operates on event rows before convolution. Scale uses sample
     standard deviations within the run or the specified event groups.
+    Rename replaces each input with its output. Inputs that share an output
+    are added together, and inputs absent from the run are skipped.
     """
     sparse = {
         name: events[name].to_numpy(float)
         for name in events
         if name not in {"onset", "duration"} and pd.api.types.is_numeric_dtype(events[name])
     }
-    factors, convolutions = [], {}
+    factors, renamed, convolutions = [], set(), {}
     for instruction in transformations.get("Instructions", []):
         validate_transform(instruction)
         operation = instruction["Name"]
@@ -123,10 +158,18 @@ def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, 
                         raise ValueError(f"Factor output already exists: {name}")
                     sparse[name] = (events[column] == value).to_numpy(float)
             continue
+        absent = AbsentNames(tuple(factors), frozenset(renamed))
+        if operation == "Rename":
+            if convolutions:
+                raise ValueError("Event transformations must precede convolution")
+            _rename(sparse, patterns, instruction["Output"], absent)
+            outputs = instruction["Output"]
+            renamed.update([outputs] if isinstance(outputs, str) else outputs)
+            continue
         names = []
         for pattern in patterns:
             matches = [name for name in sparse if fnmatch.fnmatchcase(name, pattern)]
-            if not matches and not any(pattern.startswith(f"{f}.") for f in factors):
+            if not matches and not absent.allows(pattern):
                 raise ValueError(
                     f"Transformation input does not match an event variable: {pattern}"
                 )
@@ -195,4 +238,22 @@ def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, 
                 if weights.shape != (len(names),):
                     raise ValueError("Sum Weights must match expanded inputs")
                 sparse[output] = weights @ values
-    return sparse, factors, convolutions
+    return sparse, AbsentNames(tuple(factors), frozenset(renamed)), convolutions
+
+
+def _rename(sparse: dict, inputs: list, outputs, absent: AbsentNames) -> None:
+    """Rename variables in place, adding the amplitudes of inputs that share an output."""
+    outputs = [outputs] if isinstance(outputs, str) else outputs
+    present = [(source, target) for source, target in zip(inputs, outputs) if source in sparse]
+    for source in inputs:
+        if source not in sparse and not absent.allows(source):
+            raise ValueError(f"Transformation input does not match an event variable: {source}")
+    sources = {source for source, _ in present}
+    for target in {target for _, target in present}:
+        if target in sparse and target not in sources:
+            raise ValueError(f"Transformation output already exists: {target}")
+    values = {source: sparse.pop(source) for source in sources}
+    for source, target in present:
+        if not np.isfinite(values[source]).all():
+            raise ValueError("Transformation inputs contain nonfinite amplitudes")
+        sparse[target] = sparse.get(target, 0) + values[source]

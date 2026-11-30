@@ -8,7 +8,7 @@ from fractions import Fraction
 import numpy as np
 import pandas as pd
 
-from .transforms import event_variables, validate_transform
+from .transforms import AbsentNames, event_variables, validate_transform
 
 
 def _keys(value: dict, allowed: set[str], label: str) -> None:
@@ -209,14 +209,14 @@ def validate_run_groups(runs, node: dict, participant: str) -> None:
 
 
 def expand_columns(
-    patterns: list, available: list[str], *, factor_variables: tuple[str, ...] = ()
+    patterns: list, available: list[str], *, absent: AbsentNames = AbsentNames()
 ) -> list[str]:
     """Resolve Model.X globs in order, allowing absent event levels but not typos."""
     result = []
     for pattern in patterns:
         pattern = "intercept" if pattern == 1 else pattern
         matched = [name for name in available if fnmatch.fnmatchcase(name, pattern)]
-        if not matched and not any(pattern.startswith(f"{name}.") for name in factor_variables):
+        if not matched and not absent.allows(pattern):
             raise ValueError(f"Predictor does not match available variables: {pattern}")
         result.extend(name for name in matched if name not in result)
     return result
@@ -239,14 +239,12 @@ def event_design(
         or (events.duration < 0).any()
     ):
         raise ValueError("Events need finite onsets and nonnegative durations")
-    sparse, factor_variables, convolutions = event_variables(
-        events, node.get("Transformations", {})
-    )
+    sparse, absent, convolutions = event_variables(events, node.get("Transformations", {}))
     hrf = node["Model"].get("HRF")
     if hrf:
         for pattern in hrf["Variables"]:
-            if not any(fnmatch.fnmatchcase(name, pattern) for name in sparse) and not any(
-                pattern.startswith(f"{name}.") for name in factor_variables
+            if not any(fnmatch.fnmatchcase(name, pattern) for name in sparse) and not absent.allows(
+                pattern
             ):
                 raise ValueError(f"HRF variable does not match an event variable: {pattern}")
             for name in sparse:
@@ -291,7 +289,5 @@ def event_design(
                 else:
                     sampled[(times >= onset) & (times < onset + duration)] += amplitude
             values[name] = sampled
-    columns = expand_columns(
-        node["Model"]["X"], list(values), factor_variables=tuple(factor_variables)
-    )
+    columns = expand_columns(node["Model"]["X"], list(values), absent=absent)
     return values[columns].astype(float)
