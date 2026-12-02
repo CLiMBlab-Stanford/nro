@@ -198,7 +198,7 @@ def rehearse(checkout: Path, *, baseline: str | None = None) -> dict:
         raise ValueError("Upgrade rehearsal requires an nro Git checkout")
     baseline = baseline or _default_baseline(checkout)
     _git(checkout, "rev-parse", "--verify", f"{baseline}^{{commit}}")
-    managed_python = checkout / ".venv/bin/python"
+    managed_python = checkout / ".nro-env/bin/python"
     python = managed_python if managed_python.is_file() else Path(sys.executable)
     # The rehearsal is local and process-scoped. Keep it on the node-local
     # filesystem so delayed directory metadata on shared storage cannot race

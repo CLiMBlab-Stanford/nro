@@ -65,9 +65,9 @@ for argument do
     esac
 done
 
-if [ "$rehearse" = true ] && [ -x "$root/.venv/bin/python" ]; then
+if [ "$rehearse" = true ] && [ -x "$root/.nro-env/bin/python" ]; then
     cd "$root"
-    exec "$root/.venv/bin/python" -B -m nro.site.bootstrap "$@"
+    exec "$root/.nro-env/bin/python" -B -m nro.site.bootstrap "$@"
 fi
 
 if [ ! -r "$pins" ]; then
