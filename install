@@ -65,9 +65,15 @@ for argument do
     esac
 done
 
-if [ "$rehearse" = true ] && [ -x "$root/.nro-env/bin/python" ]; then
-    cd "$root"
-    exec "$root/.nro-env/bin/python" -B -m nro.site.bootstrap "$@"
+if [ "$rehearse" = true ]; then
+    # Installations keep their environment in .nro-env; a uv-synced checkout,
+    # as in CI, keeps it in .venv.
+    for managed in "$root/.nro-env/bin/python" "$root/.venv/bin/python"; do
+        if [ -x "$managed" ]; then
+            cd "$root"
+            exec "$managed" -B -m nro.site.bootstrap "$@"
+        fi
+    done
 fi
 
 if [ ! -r "$pins" ]; then
