@@ -112,7 +112,7 @@ def publish(
             )
             with registry.connection() as db:
                 execution = db.execute(
-                    "SELECT context_json FROM work_item_execution WHERE work_item_id=?",
+                    "SELECT context_json FROM work_item_execution_payloads WHERE work_item_id=?",
                     (work_item["id"],),
                 ).fetchone()
             project_root = registry.paths.project_root

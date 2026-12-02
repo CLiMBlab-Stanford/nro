@@ -21,6 +21,7 @@ from nro.orchestration.project_rename import (
 )
 from nro.orchestration.registry import Registry, utcnow
 from nro.orchestration.runner_graph import RunnerGraph, Step
+from nro.orchestration.work_item_payloads import WORK_ITEM_ROWS
 
 
 def test_translation_changes_identities_and_paths_without_rewriting_prose():
@@ -283,10 +284,10 @@ def test_central_registry_translation_preserves_work_item_state(tmp_path):
             """INSERT INTO work_items
                (work_item_key,module,module_lineage_id,project,participant,entities_json,
                 scope,artifact_state,artifact_reason,current_generation,resource_class,
-                memory_gb,max_memory_gb,revision_fingerprint,artifact_contract_json,
-                artifact_fingerprint,command_json,runtime_config_path,input_paths_json,
+                memory_gb,max_memory_gb,revision_fingerprint,
+                artifact_fingerprint,runtime_config_path,
                 output_root,output_prefix,expected_outputs_json,created_at,updated_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 old_key,
                 "anat",
@@ -302,11 +303,8 @@ def test_central_registry_translation_preserves_work_item_state(tmp_path):
                 32,
                 256,
                 "revision",
-                json.dumps(contract),
                 fingerprint(contract),
-                json.dumps(["nro", "run", "-P", "old"]),
                 str(tmp_path / "runtime.yml"),
-                json.dumps(contract["inputs"]),
                 contract["output"]["root"],
                 "sub-01",
                 "[]",
@@ -314,13 +312,28 @@ def test_central_registry_translation_preserves_work_item_state(tmp_path):
                 now,
             ),
         )
+        db.execute(
+            """INSERT INTO work_item_payloads
+               (work_item_id,artifact_contract_json,command_json,input_paths_json)
+               VALUES ((SELECT max(id) FROM work_items),?,?,?)""",
+            (
+                json.dumps(contract),
+                json.dumps(["nro", "run", "-P", "old"]),
+                json.dumps(contract["inputs"]),
+            ),
+        )
         item_id = db.execute("SELECT id FROM work_items").fetchone()[0]
         db.execute(
-            """INSERT INTO work_item_execution
-               (work_item_id,branch,registry_id,logical_key,context_json,
-                binding_sources_json,provenance_json,scientific_contract_json)
-               VALUES (?,?,?,?,?,?,?,?)""",
-            (item_id, "main", "main-registry", old_key, "{}", "{}", "{}", "{}"),
+            """INSERT INTO work_item_execution(work_item_id,branch,registry_id,logical_key)
+               VALUES (?,?,?,?)""",
+            (item_id, "main", "main-registry", old_key),
+        )
+        db.execute(
+            """INSERT INTO work_item_execution_payloads
+               (work_item_id,context_json,binding_sources_json,provenance_json,
+                scientific_contract_json)
+               VALUES (?,?,?,?,?)""",
+            (item_id, "{}", "{}", "{}", "{}"),
         )
         db.execute(
             """INSERT INTO artifacts
@@ -382,7 +395,7 @@ def test_central_registry_translation_preserves_work_item_state(tmp_path):
     new_key = work_item_key("new", "anat", lineage, "01", {})
     assert mapping[old_key] == new_key
     with registry.connection() as db:
-        item = db.execute("SELECT * FROM work_items").fetchone()
+        item = db.execute(WORK_ITEM_ROWS).fetchone()
         assert item["project"] == "new"
         assert item["work_item_key"] == new_key
         assert item["artifact_state"] == "fresh"
@@ -450,10 +463,10 @@ def test_execute_moves_each_managed_project_root(tmp_path, definitions_fixture, 
             """INSERT INTO work_items
                (work_item_key,module,module_lineage_id,project,participant,entities_json,
                 scope,artifact_state,artifact_reason,current_generation,resource_class,
-                memory_gb,max_memory_gb,revision_fingerprint,artifact_contract_json,
-                artifact_fingerprint,command_json,runtime_config_path,input_paths_json,
+                memory_gb,max_memory_gb,revision_fingerprint,
+                artifact_fingerprint,runtime_config_path,
                 output_root,output_prefix,expected_outputs_json,created_at,updated_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 old_key,
                 "anat",
@@ -469,16 +482,23 @@ def test_execute_moves_each_managed_project_root(tmp_path, definitions_fixture, 
                 32,
                 256,
                 "revision",
-                "{}",
                 fingerprint({}),
-                "[]",
                 str(tmp_path / "runtime.yml"),
-                json.dumps([str(bids / "old/marker.txt")]),
                 str(derivative),
                 "sub-01",
                 json.dumps([str(manifest)]),
                 now,
                 now,
+            ),
+        )
+        db.execute(
+            """INSERT INTO work_item_payloads
+               (work_item_id,artifact_contract_json,command_json,input_paths_json)
+               VALUES ((SELECT max(id) FROM work_items),?,?,?)""",
+            (
+                "{}",
+                "[]",
+                json.dumps([str(bids / "old/marker.txt")]),
             ),
         )
     monkeypatch.setattr(

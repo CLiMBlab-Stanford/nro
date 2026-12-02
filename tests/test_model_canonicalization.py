@@ -187,8 +187,12 @@ def test_registry_preview_assessment_and_registration_accept_equivalent_recorded
     def record_source_contract():
         with registry.connection(write=True) as db:
             db.execute(
-                "UPDATE work_items SET artifact_contract_json=?, artifact_fingerprint=?, artifact_state='fresh' WHERE id=?",
-                (json.dumps(recorded), old_fingerprint, work_item_id),
+                "UPDATE work_items SET artifact_fingerprint=?, artifact_state='fresh' WHERE id=?",
+                (old_fingerprint, work_item_id),
+            )
+            db.execute(
+                "UPDATE work_item_payloads SET artifact_contract_json=? WHERE work_item_id=?",
+                (json.dumps(recorded), work_item_id),
             )
 
     record_source_contract()

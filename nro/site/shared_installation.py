@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 import time
 from pathlib import Path
 from typing import Callable, Literal
@@ -326,6 +327,45 @@ def prepare_pool(
     return result
 
 
+def _warm_fingerprints(registry: Registry, checkout: Path) -> None:
+    """Cache scientific-contract fingerprints for the release being activated.
+
+    The scheduler tags fingerprints with the digest of the source it runs, which
+    is this checkout's. Computing them here, while maintenance keeps the
+    scheduler stopped, spares the first request after a release from
+    recomputing every project's contracts. The cache only saves time, so a
+    failure is reported and activation continues.
+    """
+    from nro.orchestration.artifact_resolution import fingerprint_canonicalization
+    from nro.orchestration.branch_reconciliation import warm_fingerprints
+    from nro.orchestration.source_snapshots import source_fingerprint
+
+    try:
+        if fingerprint_canonicalization() != source_fingerprint(checkout):
+            print(
+                "Skipped caching scientific-contract fingerprints: maintenance is not "
+                "running the release source",
+                flush=True,
+            )
+            return
+        count = warm_fingerprints(
+            registry,
+            progress=lambda done: print(
+                f"Cached {done:,} scientific-contract fingerprints", flush=True
+            ),
+        )
+    except Exception as error:  # noqa: BLE001 - the cache is an optimization.
+        print(
+            f"Could not cache scientific-contract fingerprints ({type(error).__name__}: "
+            f"{error}); the first request will compute them",
+            file=sys.stderr,
+            flush=True,
+        )
+        return
+    if count:
+        print(f"Cached scientific-contract fingerprints for {count:,} work items", flush=True)
+
+
 def publish(checkout: Path, registry: Registry, *, installation: dict | None = None) -> dict:
     """Publish a validated environment and scheduler binding under the maintenance barrier."""
     checkout = Path(checkout).expanduser().resolve()
@@ -355,6 +395,7 @@ def publish(checkout: Path, registry: Registry, *, installation: dict | None = N
     binding_path = implementation_path(registry.paths.control)
     previous_record = record_path.read_bytes() if record_path.is_file() else None
     previous_binding = binding_path.read_bytes() if binding_path.is_file() else None
+    _warm_fingerprints(registry, checkout)
     try:
         implementation = activate(
             registry,

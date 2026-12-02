@@ -233,8 +233,9 @@ def _runner_graph_signature(registry: Registry, work_item_id: int) -> str:
                     JOIN ancestors ON dependency.work_item_id=ancestors.id
                 )
                 SELECT work_item.id, work_item.work_item_key,
-                       work_item.artifact_fingerprint, work_item.input_paths_json
+                       work_item.artifact_fingerprint, payload.input_paths_json
                 FROM work_items work_item JOIN ancestors ON ancestors.id=work_item.id
+                JOIN work_item_payloads payload ON payload.work_item_id=work_item.id
                 ORDER BY work_item.work_item_key
                 """,
                 (work_item_id,),

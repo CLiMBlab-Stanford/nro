@@ -18,6 +18,7 @@ from nro.orchestration.attempt_files import AttemptFiles
 from nro.orchestration.completion_records import completion_record
 from nro.orchestration.ownership import write_work_item_ownership
 from nro.orchestration.registry import Registry, utcnow
+from nro.orchestration.work_item_payloads import with_work_item_payload
 
 COMPLETION_VISIBILITY_TIMEOUT = 120.0
 COMPLETION_VISIBILITY_POLL_INTERVAL = 1.0
@@ -102,14 +103,15 @@ def record_completion(
         existing = completion_record(db, work_item_id)
         if existing is not None and int(existing["attempt_id"]) == attempt_id:
             return existing
-        work_item = dict(
+        work_item = with_work_item_payload(
+            db,
             db.execute(
                 """SELECT t.*, ci.config_id, ci.config_fingerprint,
                           ci.lineage_fingerprint, ci.resolved_yaml
                    FROM work_items t JOIN module_lineages ci ON ci.id=t.module_lineage_id
                    WHERE t.id=?""",
                 (work_item_id,),
-            ).fetchone()
+            ).fetchone(),
         )
         dependency_state.check_completion(db, work_item, attempt_id)
         parents = [

@@ -37,9 +37,10 @@ def _database(output: Path, raw: Path) -> sqlite3.Connection:
     database.executescript(
         """
         CREATE TABLE work_items(
-            id INTEGER PRIMARY KEY, input_paths_json TEXT, artifact_state TEXT,
+            id INTEGER PRIMARY KEY, artifact_state TEXT,
             artifact_reason TEXT, updated_at TEXT, current_generation INTEGER
         );
+        CREATE TABLE work_item_payloads(work_item_id INTEGER PRIMARY KEY, input_paths_json TEXT);
         CREATE TABLE artifacts(
             id INTEGER PRIMARY KEY, work_item_id INTEGER, attempt_id INTEGER,
             direction TEXT, path TEXT, size INTEGER, mtime_ns INTEGER,
@@ -54,9 +55,11 @@ def _database(output: Path, raw: Path) -> sqlite3.Connection:
         CREATE TABLE artifact_mutations(work_item_id INTEGER PRIMARY KEY, token TEXT);
         """
     )
-    database.execute("INSERT INTO work_items VALUES (1, '[]', 'fresh', '', '', 4)")
+    database.execute("INSERT INTO work_items VALUES (1, 'fresh', '', '', 4)")
+    database.execute("INSERT INTO work_item_payloads VALUES (1, '[]')")
+    database.execute("INSERT INTO work_items VALUES (2, 'stale', '', '', 2)")
     database.execute(
-        "INSERT INTO work_items VALUES (2, ?, 'stale', '', '', 2)",
+        "INSERT INTO work_item_payloads VALUES (2, ?)",
         (json.dumps([str(raw)]),),
     )
     database.execute(

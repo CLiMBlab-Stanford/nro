@@ -605,11 +605,13 @@ def test_dataset_migration_preserves_completed_generation_and_state(tmp_path: Pa
     changed_contract["processing"]["future_policy"] = True
     with registry.connection(write=True) as database:
         database.execute(
-            """UPDATE work_items SET artifact_contract_json=?,artifact_fingerprint=?,
-                      artifact_state='stale' WHERE id=?""",
+            "UPDATE work_items SET artifact_fingerprint=?,artifact_state='stale' WHERE id=?",
+            (fingerprint(changed_contract), claim.work_item_id),
+        )
+        database.execute(
+            "UPDATE work_item_payloads SET artifact_contract_json=? WHERE work_item_id=?",
             (
                 json.dumps(changed_contract, sort_keys=True, separators=(",", ":")),
-                fingerprint(changed_contract),
                 claim.work_item_id,
             ),
         )

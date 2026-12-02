@@ -388,6 +388,13 @@ uncommitted changes to tracked files, and one on another branch: development
 checkouts follow their branch instead. If the checkout already includes the
 newest release, it reinstalls the current one.
 
+Before it activates a release, maintenance caches a fingerprint of every
+registered work item's scientific contract, computed by the new release. Later
+requests use the cache to find reusable derivatives without recomputing every
+project's contracts. On a registry of about 55,000 work items this step takes
+about 20 seconds. If it fails, the installation continues and the first
+request computes the fingerprints instead.
+
 ## Unattended and offline setup
 
 For unattended setup, prepare the site file first:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
@@ -19,6 +20,19 @@ def scientific_contract_fingerprint(contract: Mapping) -> str:
     if value.get("module") in MODULE_CATALOG:
         value = canonical_contract(value)
     return fingerprint(value)
+
+
+@cache
+def fingerprint_canonicalization() -> str:
+    """Identify the code that canonicalizes scientific contracts.
+
+    Canonicalization applies the contract migrations and current metadata
+    schemas defined by the running source, so a stored fingerprint is valid
+    only for the source digest that computed it.
+    """
+    from nro.orchestration.source_snapshots import execution_source_root, source_fingerprint
+
+    return source_fingerprint(execution_source_root())
 
 
 def _logical_path(path: Path) -> Path:

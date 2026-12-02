@@ -51,6 +51,7 @@ from nro.orchestration.registry_schema import (
 from nro.orchestration.registry_work_items import work_item_relative_directory
 from nro.orchestration.resources import WORK_ITEM_RESOURCE_CLASSES, compatible_work_item_classes
 from nro.orchestration.sql_values import JSON_VALUES, json_values
+from nro.orchestration.work_item_payloads import read_execution, with_work_item_payload
 from nro.orchestration.workflow_registry import RegisteredWorkflow, WorkflowRegistry
 from nro.site import paths as site_paths
 
@@ -2066,14 +2067,12 @@ class Registry(WorkflowRegistry):
             row = self._next_claim_candidate(db, resource_classes, memory_gb)
             if row is None:
                 return None
-            work_item = dict(row)
+            work_item = with_work_item_payload(db, row)
             work_item["completed_resource_steps_json"] = self._completed_resource_steps_json(
                 db, work_item
             )
             log_dir = self.paths.events / work_item_relative_directory(work_item)
-            execution = db.execute(
-                "SELECT * FROM work_item_execution WHERE work_item_id=?", (work_item["id"],)
-            ).fetchone()
+            execution = read_execution(db, work_item["id"])
             if execution is not None:
                 from nro.orchestration.branch_admission import prepare_attempt
 
@@ -2141,8 +2140,10 @@ class Registry(WorkflowRegistry):
             row = db.execute(
                 """SELECT i.*,ci.config_fingerprint,a.id AS attempt_id,a.log_path,
                           task.id AS resource_task_id,task.step_id AS target_step_id,
-                          COALESCE(e.command_json,i.command_json) AS command_json
+                          payload.artifact_contract_json,payload.input_paths_json,
+                          COALESCE(e.command_json,payload.command_json) AS command_json
                    FROM attempts a JOIN work_items i ON i.id=a.work_item_id
+                   JOIN work_item_payloads payload ON payload.work_item_id=i.id
                    JOIN module_lineages ci ON ci.id=i.module_lineage_id
                    LEFT JOIN attempt_execution e ON e.attempt_id=a.id
                    LEFT JOIN resource_step_tasks task ON task.attempt_id=a.id
@@ -2298,13 +2299,11 @@ class Registry(WorkflowRegistry):
             ).fetchone()
             if row is None:
                 return None
-            work_item = dict(row)
+            work_item = with_work_item_payload(db, row)
             work_item["completed_resource_steps_json"] = self._completed_resource_steps_json(
                 db, work_item
             )
-            execution = db.execute(
-                "SELECT * FROM work_item_execution WHERE work_item_id=?", (work_item["id"],)
-            ).fetchone()
+            execution = read_execution(db, work_item["id"])
             log_dir = self.paths.events / work_item_relative_directory(work_item)
             if execution is not None:
                 from nro.orchestration.branch_admission import prepare_attempt

@@ -17,6 +17,7 @@ from nro.orchestration.artifact_resolution import (
     validate_output_ownership,
 )
 from nro.orchestration.sql_values import JSON_VALUES, json_values, rows_for_values
+from nro.orchestration.work_item_payloads import write_work_item_payload
 
 if TYPE_CHECKING:
     from nro.orchestration.contracts import WorkItemSpec
@@ -64,11 +65,15 @@ def upsert_work_item_graph(
         str(row["work_item_key"]): row
         for row in rows_for_values(
             database,
-            """SELECT id, work_item_key, module, module_lineage_id, scope, resource_class,
-                      revision_fingerprint, artifact_contract_json, artifact_fingerprint,
-                      memory_gb, max_memory_gb, command_json, runtime_config_path,
-                      input_paths_json, output_root, output_prefix, expected_outputs_json
-               FROM work_items WHERE work_item_key IN ({placeholders})""",
+            """SELECT item.id, item.work_item_key, item.module, item.module_lineage_id,
+                      item.scope, item.resource_class, item.revision_fingerprint,
+                      payload.artifact_contract_json, item.artifact_fingerprint,
+                      item.memory_gb, item.max_memory_gb, payload.command_json,
+                      item.runtime_config_path, payload.input_paths_json, item.output_root,
+                      item.output_prefix, item.expected_outputs_json
+               FROM work_items item JOIN work_item_payloads payload
+                 ON payload.work_item_id=item.id
+               WHERE item.work_item_key IN ({placeholders})""",
             work_item_keys,
         )
     }
@@ -177,10 +182,10 @@ def upsert_work_item_graph(
                 database.execute(
                     """
                     UPDATE work_items SET scope=?, resource_class=?,
-                        revision_fingerprint=?, artifact_contract_json=?,
-                        artifact_fingerprint=?, command_json=?, runtime_config_path=?,
+                        revision_fingerprint=?,
+                        artifact_fingerprint=?, runtime_config_path=?,
                         memory_gb=MAX(memory_gb, ?), max_memory_gb=MAX(max_memory_gb, ?),
-                        input_paths_json=?, output_root=?, output_prefix=?,
+                        output_root=?, output_prefix=?,
                         expected_outputs_json=?,
                         artifact_state=CASE WHEN ? THEN 'stale' ELSE artifact_state END,
                         artifact_reason=CASE WHEN ? THEN 'Work-item contract changed' ELSE artifact_reason END,
@@ -191,13 +196,10 @@ def upsert_work_item_graph(
                         record["scope"],
                         record["resource_class"],
                         record["revision_fingerprint"],
-                        record["artifact_contract_json"],
                         record["artifact_fingerprint"],
-                        record["command_json"],
                         record["runtime_config_path"],
                         record["memory_gb"],
                         record["max_memory_gb"],
-                        record["input_paths_json"],
                         record["output_root"],
                         record["output_prefix"],
                         record["expected_outputs_json"],
@@ -207,6 +209,7 @@ def upsert_work_item_graph(
                         work_item_id,
                     ),
                 )
+                write_work_item_payload(database, work_item_id, record)
             if artifact_changed:
                 dependency_state.invalidate(
                     database,
@@ -227,12 +230,11 @@ def upsert_work_item_graph(
                 INSERT INTO work_items(
                     work_item_key, module, module_lineage_id, project, participant,
                     entities_json, scope, artifact_state, artifact_reason,
-                    resource_class, revision_fingerprint,
-                    artifact_contract_json, artifact_fingerprint,
-                    memory_gb, max_memory_gb, command_json, runtime_config_path, input_paths_json,
+                    resource_class, revision_fingerprint, artifact_fingerprint,
+                    memory_gb, max_memory_gb, runtime_config_path,
                     output_root, output_prefix, expected_outputs_json,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'missing', 'Not yet assessed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'missing', 'Not yet assessed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     spec.key,
@@ -244,13 +246,10 @@ def upsert_work_item_graph(
                     spec.scope,
                     spec.resource_class,
                     record["revision_fingerprint"],
-                    record["artifact_contract_json"],
                     record["artifact_fingerprint"],
                     record["memory_gb"],
                     record["max_memory_gb"],
-                    record["command_json"],
                     record["runtime_config_path"],
-                    record["input_paths_json"],
                     record["output_root"],
                     record["output_prefix"],
                     record["expected_outputs_json"],
@@ -259,6 +258,7 @@ def upsert_work_item_graph(
                 ),
             )
             work_item_id = int(cursor.lastrowid)
+            write_work_item_payload(database, work_item_id, record)
             replace_dependencies[work_item_id] = True
         work_item_ids[spec.key] = work_item_id
 

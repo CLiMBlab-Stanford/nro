@@ -509,8 +509,9 @@ def _migrate_registry_contracts_locked(registry, database, projects: tuple[str, 
     if not selected:
         return
     rows = database.execute(
-        f"""SELECT id,project,artifact_contract_json FROM work_items
-            WHERE project IN ({JSON_VALUES})""",
+        f"""SELECT item.id,item.project,payload.artifact_contract_json FROM work_items item
+            JOIN work_item_payloads payload ON payload.work_item_id=item.id
+            WHERE item.project IN ({JSON_VALUES})""",
         (json_values(sorted(selected)),),
     ).fetchall()
     selected_ids = {int(row["id"]) for row in rows}
@@ -529,9 +530,12 @@ def _migrate_registry_contracts_locked(registry, database, projects: tuple[str, 
         digest = fingerprint(contract)
         inputs = json.dumps(contract.get("inputs", ()))
         database.execute(
-            """UPDATE work_items SET artifact_contract_json=?,artifact_fingerprint=?,
-                      input_paths_json=? WHERE id=?""",
-            (rendered, digest, inputs, work_item_id),
+            "UPDATE work_items SET artifact_fingerprint=? WHERE id=?", (digest, work_item_id)
+        )
+        database.execute(
+            """UPDATE work_item_payloads SET artifact_contract_json=?,input_paths_json=?
+               WHERE work_item_id=?""",
+            (rendered, inputs, work_item_id),
         )
         completion = database.execute(
             "SELECT artifact_contract_json FROM completions WHERE work_item_id=?",
@@ -551,7 +555,7 @@ def _migrate_registry_contracts_locked(registry, database, projects: tuple[str, 
                 ),
             )
         execution = database.execute(
-            """SELECT scientific_contract_json FROM work_item_execution
+            """SELECT scientific_contract_json FROM work_item_execution_payloads
                WHERE work_item_id=?""",
             (work_item_id,),
         ).fetchone()
@@ -560,7 +564,7 @@ def _migrate_registry_contracts_locked(registry, database, projects: tuple[str, 
                 json.loads(execution["scientific_contract_json"]), project_root
             )
             database.execute(
-                """UPDATE work_item_execution SET scientific_contract_json=?
+                """UPDATE work_item_execution_payloads SET scientific_contract_json=?
                    WHERE work_item_id=?""",
                 (
                     json.dumps(scientific, sort_keys=True, separators=(",", ":")),
@@ -625,7 +629,10 @@ def _registry_contract_change_count(registry, projects: tuple[str, ...]) -> int:
     selected = set(projects)
     changed = 0
     with registry.connection() as database:
-        rows = database.execute("SELECT project,artifact_contract_json FROM work_items").fetchall()
+        rows = database.execute(
+            """SELECT item.project,payload.artifact_contract_json FROM work_items item
+               JOIN work_item_payloads payload ON payload.work_item_id=item.id"""
+        ).fetchall()
     for row in rows:
         if row["project"] not in selected:
             continue
