@@ -34,13 +34,14 @@ from nro.methods.software import (
 from nro.methods.templates import MethodsTemplate, module_templates, render_template
 from nro.methods.writers import EXTENSIONS, WRITERS, tsv
 
-SUPPORTED_MODULES = ("anat", "func", "clean", "dynconn", "networks")
+SUPPORTED_MODULES = ("anat", "func", "clean", "dynconn", "networks", "contrasts")
 MANIFEST_SUFFIXES = {
     "anat": "_desc-preprocessAnat_manifest.json",
     "func": "_desc-preprocessFunc_manifest.json",
     "clean": "_desc-clean_manifest.json",
     "dynconn": "_desc-dynamicConnectivity_manifest.yaml",
     "networks": "_desc-networks_manifest.yaml",
+    "contrasts": "_desc-contrasts_manifest.json",
 }
 RUN_COLUMNS = (*RUN_ENTITY_COLUMNS, "module", "field", "value")
 _ENTITY_NAMES = {
@@ -299,12 +300,17 @@ def registry_manifests(
 
 
 def _read_manifest(path: Path) -> Mapping[str, Any]:
-    """Read a JSON or YAML manifest, rejecting a document that is not a mapping."""
+    """Read a JSON or YAML manifest and resolve its portable path references.
+
+    Rejects a document that is not a mapping.
+    """
+    from nro.engine.references import resolve_public_payload
+
     text = path.read_text(encoding="utf-8")
     data = yaml.safe_load(text) if path.suffix == ".yaml" else json.loads(text)
     if not isinstance(data, Mapping):
         raise ValueError(f"Manifest is not a mapping: {path}")
-    return data
+    return resolve_public_payload(path, data)
 
 
 def no_manifests(lineage: Lineage, lineages: Sequence[Lineage]) -> LineageManifests:

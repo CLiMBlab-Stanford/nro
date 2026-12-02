@@ -17,6 +17,16 @@ from typing import Optional
 import numpy as np
 
 from nro.definitions.runtime import SETTINGS
+from nro.engine.confound_columns import (
+    ACOMPCOR_PREFIX,
+    COSINE_PREFIX,
+    EXPANSIONS,
+    MEAN_SIGNALS,
+    MOTION_PARAMETERS,
+    SPIKE_PREFIXES,
+    SUMMARY_COLUMNS,
+    classify,
+)
 from nro.engine.io import atomic_write_json
 from nro.engine.paths import resolve_project_path
 
@@ -546,14 +556,14 @@ def get_confounds(
     cols.update(_expanded_signal_columns("global_gm_signal", gm))
 
     for i in range(acomps.shape[1]):
-        cols[f"a_comp_cor_{i:02d}"] = acomps[:, i]
+        cols[f"{ACOMPCOR_PREFIX}{i:02d}"] = acomps[:, i]
     cosine_drift = _cosine_drift(
         t,
         repetition_time=repetition_time,
         high_pass_hz=cosine_high_pass_hz,
     )
     for i in range(cosine_drift.shape[1]):
-        cols[f"cosine{i:02d}"] = cosine_drift[:, i]
+        cols[f"{COSINE_PREFIX}{i:02d}"] = cosine_drift[:, i]
 
     fd = _fd_power(par, radius_mm=float(fd_radius_mm))
     cols["framewise_displacement"] = fd
@@ -591,24 +601,14 @@ def get_confounds(
         )
 
     # Stable column ordering: 36P signals first, then aCompCor/cosine/FD/spikes.
-    ordered: list[str] = []
-    for base in [f"trans_{a}" for a in "xyz"] + [f"rot_{a}" for a in "xyz"]:
-        ordered.append(base)
-        ordered.append(base + "_derivative1")
-        ordered.append(base + "_power2")
-        ordered.append(base + "_derivative1_power2")
-    for base in ("white_matter", "csf", "global_signal", "global_gm_signal"):
-        ordered.append(base)
-        ordered.append(base + "_derivative1")
-        ordered.append(base + "_power2")
-        ordered.append(base + "_derivative1_power2")
-    ordered += [f"a_comp_cor_{i:02d}" for i in range(acomps.shape[1])]
-    ordered += [f"cosine{i:02d}" for i in range(cosine_drift.shape[1])]
-    ordered += ["framewise_displacement", "dvars", "dvars_p_value", "dvars_delta_percent"]
-    ordered += sorted([k for k in cols.keys() if k.startswith("non_steady_state_outlier")])
-    ordered += sorted([k for k in cols.keys() if k.startswith("extreme_fd_outlier")])
-    ordered += sorted([k for k in cols.keys() if k.startswith("dvars_outlier")])
-    ordered += sorted([k for k in cols.keys() if k.startswith("motion_outlier")])
+    ordered = [base + suffix for base in MOTION_PARAMETERS + MEAN_SIGNALS for suffix in EXPANSIONS]
+    ordered += [f"{ACOMPCOR_PREFIX}{i:02d}" for i in range(acomps.shape[1])]
+    ordered += [f"{COSINE_PREFIX}{i:02d}" for i in range(cosine_drift.shape[1])]
+    ordered += list(SUMMARY_COLUMNS)
+    for prefix in SPIKE_PREFIXES:
+        ordered += sorted(
+            k for k in cols if classify(k).family == "spike" and classify(k).base == prefix
+        )
 
     df = pd.DataFrame({k: cols[k] for k in ordered if k in cols})
     out_tsv.parent.mkdir(parents=True, exist_ok=True)

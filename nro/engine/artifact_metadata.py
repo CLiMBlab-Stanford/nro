@@ -58,6 +58,8 @@ def _matches_kind(value: Any, kind: str) -> bool:
         return value is None or isinstance(value, str)
     if kind == "string_list":
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
+    if kind == "nullable_string_list":
+        return value is None or _matches_kind(value, "string_list")
     if kind == "list":
         return isinstance(value, list)
     if kind == "mapping":

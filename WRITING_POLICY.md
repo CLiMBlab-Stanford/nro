@@ -48,6 +48,14 @@ scan.
 * Separate distinct ideas into paragraphs instead of packing them into one dense sentence.
 * Use lists only when the items are genuinely parallel or easier to scan as a list.
 
+## Citations and references
+
+* Never write a bibliographic reference from memory, including authors, title, venue, year, volume, pages, DOI, or URL.
+* Retrieve every field from a reputable source, such as Crossref, the DOI resolver, the publisher's page, PubMed, DBLP, or the software project's official citation.
+* Use the retrieved record as given. Do not fill gaps or correct apparent errors by guessing.
+* When no reputable record can be retrieved, leave the citation out and say so to the requester instead of approximating it.
+* Apply the same rule to citations in documentation, docstrings, comments, and `nro/methods/references.bib`.
+
 ## Docstring requirements
 
 * Follow the language and repository’s established docstring format.

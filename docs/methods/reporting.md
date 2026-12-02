@@ -6,8 +6,8 @@ with a BibTeX file and supplementary tables. It is assembled from editable
 templates and the recorded configuration and derivative manifests. The same
 inputs always produce the same files.
 
-Templates currently exist for `anat`, `func`, `clean`, `dynconn`, and
-`networks`. The `networks` templates cover the `ica` and `clustering`
+Templates currently exist for `anat`, `func`, `clean`, `dynconn`, `networks`,
+and `contrasts`. The `networks` templates cover the `ica` and `clustering`
 strategies with a `dynconn` source, as in the `main` and `clustering`
 workflows. Requesting another module, or a module whose upstream lineage
 includes one without templates, fails with an error. The `oslom` workflow uses
@@ -91,6 +91,23 @@ which may differ from the one that produced the derivatives.
 A citation that appears only in an omitted section is not included. For
 example, the ICA-AROMA reference appears only when the workflow uses ICA-AROMA.
 
+The `clean` and `contrasts` sections describe confounds by meaning, not by
+column name. With `-P`, nro reads the columns each run recorded and pools them
+across runs. `contrasts` records them in each fitted run's node manifest, and
+`clean` in its published confounds sidecar. A clean run from an earlier release
+lists its columns without separating them, so its recorded patterns split
+them. With `--preview`, or when no run records its columns, nro applies the
+configured patterns to the columns that `func` writes, using the matching
+rules the module itself uses.
+
+The matched columns are grouped by family. Parameters that share expansions
+are described together, so the six motion parameters with their derivatives
+and quadratic terms become one phrase. Columns that the temporal mask matches
+are reported as censoring and are left out of the regressors. The number of
+aCompCor components comes from the recorded columns or the functional
+configuration. The number of cosine and outlier columns varies by run and is
+not stated.
+
 ## Templates
 
 Each module's templates live in `nro/methods/templates/MODULE/`. Files are
@@ -117,7 +134,7 @@ Frames with framewise displacement greater than
 
 The body is rendered by a sandboxed Jinja2 environment. Undefined fields raise
 an error instead of rendering blank text. The available filters are `num`,
-`pct`, `count_of`, `join_and`, `plural`, and `length`. A blank line in the
+`pct`, `count_of`, `join_and`, `join_series`, `plural`, and `length`. A blank line in the
 template source starts a new paragraph. Other line breaks, including the lines
 left by `{% if %}` tags, are joined with spaces.
 
