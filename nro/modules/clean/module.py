@@ -529,6 +529,8 @@ def build_module(
         metadata: dict[str, object] = {
             "TemporalMaskRegex": str(args.temporal_mask_regex),
             "TemporalMaskFile": str(confounds_out),
+            "NuisanceColumns": [str(name) for name in selected.columns],
+            "TemporalMaskColumns": [str(name) for name in outliers.columns],
             **projection.metadata(tr=tr, outlier_columns=len(outliers.columns)),
             "TemporalFilterMethod": "censored-fit clean-passband reconstruction",
         }

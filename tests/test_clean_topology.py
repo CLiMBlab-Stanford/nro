@@ -98,6 +98,9 @@ def test_clean_sidecar_validation_rejects_a_missing_contract_field() -> None:
 
     document: dict[str, object] = {}
     for path, kind in CLEAN_SIDECAR_FIELDS.items():
+        if isinstance(kind, dict):
+            # Defaulted fields may be absent; the validator fills them in.
+            continue
         target = document
         components = path.split(".")
         for component in components[:-1]:

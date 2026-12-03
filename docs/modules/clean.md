@@ -72,10 +72,17 @@ Sidecars report:
 
 * the temporal mask and retained-frame statistics;
 * passband and exact-design ranks;
-* the nuisance selection and the final algebraic rank;
+* the nuisance selection and the final algebraic rank, including the
+  confound columns each pattern matched (`NuisanceColumns` and
+  `TemporalMaskColumns`);
 * participation effective rank and dominant temporal variance fraction;
 * whether cleaning was defined;
 * the spatial sample used for the quality estimates.
+
+Sidecars written by earlier releases have null `NuisanceColumns` and
+`TemporalMaskColumns`. For those runs, the published
+`desc-confounds_timeseries` table and its sidecar still list every column the
+run used, and the recorded patterns separate the nuisance and mask columns.
 
 Downstream modules use these fields to admit or reject runs without reloading
 the data. The [clean contract](../autoapi/nro/modules/clean/contract/index.rst)

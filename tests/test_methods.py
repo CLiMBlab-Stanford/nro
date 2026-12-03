@@ -480,3 +480,140 @@ def test_connectivity_contexts_count_runs_and_report_strategy() -> None:
         networks_methods.methods(
             {**values["networks"], "parcellation_strategy": "oslom"}, records, workflow=values
         )
+
+
+def test_contrasts_context_counts_runs_models_and_hrfs() -> None:
+    from nro.methods.context import ManifestRecord
+    from nro.modules.contrasts import methods as contrasts_methods
+
+    workflow = ConfigStore().resolve("main")
+    values = {name: config.values for name, config in workflow.configurations.items()}
+
+    def record(space: str, smoothing: int, omitted: list[str]) -> ManifestRecord:
+        rules = {"default_hrf": "spm", "hrf_overrides": {"cue": "glover", "rest": None}}
+        return ManifestRecord(
+            {"project": "p", "participant": "01"},
+            {
+                "model": "lang/main",
+                "space": space,
+                "smoothing": smoothing,
+                "model_document": {"Nodes": [{"Model": {"Software": {"nro": rules}}}]},
+                "input_denoising": {"runs": {"run-1": {}, "run-2": {}}},
+                "omissions": [
+                    {"run": "run-2", "contrast": "a", "reason": "not_estimable"},
+                    *({"run": run, "contrast": None, "reason": "x"} for run in omitted),
+                ],
+            },
+        )
+
+    records = [record("fsnative", 4, ["run-2"]), record("T1w", 0, [])]
+    result = contrasts_methods.methods(values["contrasts"], records, workflow=values)
+    context = result.context
+
+    assert (context["participants"], context["runs"], context["omitted_runs"]) == (1, 2, 0)
+    assert context["models"] == ["lang/main"] and context["hrfs"] == ["Glover", "SPM"]
+    assert context["surface_smoothing"] and not context["volume_smoothing"]
+    assert result.images == ("qunex",)
+    context = contrasts_methods.methods(values["contrasts"], records[:1], workflow=values).context
+    assert context["omitted_runs"] == 1
+
+
+def test_confound_descriptions_collapse_families_and_expansions() -> None:
+    from nro.engine.confound_columns import classify, column_vocabulary
+    from nro.methods.confounds import configured_selection, describe_regressors
+
+    assert all(
+        classify(name).family != "unknown"
+        for name in column_vocabulary(n_acompcor=3, n_cosine=2, n_spikes=2)
+    )
+    workflow = {"func": {"confounds": {"n_acompcor": 10, "cosine_high_pass_hz": 0.01}}}
+    selection = configured_selection(
+        r"^(csf|white_matter|trans_[xyz]|rot_[xyz])(?:_derivative1)?(?:_power2)?$|a_comp_cor_0[0-4]",
+        ".*outlier.*",
+        workflow,
+    )
+    assert selection["regressors"] == [
+        "the six rigid-body head-motion parameters together with their first temporal "
+        "derivatives and the squares of these terms",
+        "the mean white-matter and cerebrospinal-fluid signals together with their first "
+        "temporal derivatives and the squares of these terms",
+        "the first five anatomical CompCor components [@behzadi2007compcor]",
+    ]
+    assert selection["outliers"] == [
+        "non-steady-state",
+        "extreme framewise-displacement",
+        "DVARS",
+    ]
+    assert describe_regressors(["trans_x", "trans_x_power2", "custom"]) == [
+        "the head-motion parameter for translation along the x axis together with its square",
+        "the confound column custom",
+    ]
+
+
+def test_join_series_separates_compound_phrases() -> None:
+    from nro.methods.templates import environment
+
+    env = environment()
+    assert env.from_string("{{ x | join_series }}").render(x=["a", "b", "c"]) == "a, b, and c"
+    render = env.from_string("{{ x | join_series }}").render
+    assert render(x=["a and b", "c"]) == "a and b, as well as c"
+    assert render(x=["a and b", "c", "d"]) == "a and b; c; and d"
+
+
+def test_clean_and_contrasts_describe_recorded_confound_columns(tmp_path) -> None:
+    from nro.methods.context import ManifestRecord
+    from nro.modules.clean import methods as clean_methods
+    from nro.modules.contrasts import methods as contrasts_methods
+
+    workflow = ConfigStore().resolve("main")
+    values = {name: config.values for name, config in workflow.configurations.items()}
+    motion = [f"{kind}_{axis}" for kind in ("trans", "rot") for axis in "xyz"]
+
+    current = tmp_path / "a_desc-confounds_timeseries.json"
+    current.write_text(
+        json.dumps(
+            {
+                "Columns": ["ignored"],
+                "TemporalMask": {
+                    "NuisanceColumns": [*motion, "dvars_outlier00"],
+                    "TemporalMaskColumns": ["dvars_outlier00"],
+                },
+            }
+        )
+    )
+    legacy = tmp_path / "b_desc-confounds_timeseries.json"
+    legacy.write_text(json.dumps({"Columns": ["task_a", "csf", "motion_outlier00"]}))
+    configuration = {"confounds_regex": "^(csf|trans_x)$", "temporal_mask_regex": "outlier"}
+    records = [
+        ManifestRecord(
+            {"project": "p", "participant": "01"},
+            {"run_stem": stem, "public_outputs": [str(path)], "configuration": configuration},
+        )
+        for stem, path in (("a", current), ("b", legacy))
+    ]
+    context = clean_methods.methods(values["clean"], records, workflow=values).context
+    assert context["confound_regressors"] == [
+        "the six rigid-body head-motion parameters",
+        "the mean cerebrospinal-fluid signal",
+    ]
+    assert context["outlier_kinds"] == ["DVARS", "motion (extreme framewise-displacement or DVARS)"]
+
+    run = tmp_path / "sub-01_task-x_run-1_manifest.json"
+    run.write_text(
+        json.dumps(
+            {
+                "design_metadata": {
+                    "NuisanceCandidates": ["white_matter", "white_matter_derivative1"],
+                    "TemporalMaskColumns": ["non_steady_state_outlier00"],
+                }
+            }
+        )
+    )
+    records = [
+        ManifestRecord({"project": "p", "participant": "01"}, {"public_outputs": [str(run)]})
+    ]
+    context = contrasts_methods.methods(values["contrasts"], records, workflow=values).context
+    assert context["confound_regressors"] == [
+        "the mean white-matter signal together with its first temporal derivative"
+    ]
+    assert context["outlier_kinds"] == ["non-steady-state"]

@@ -78,6 +78,16 @@ def _join_and(values: Iterable[object], conjunction: str = "and") -> str:
     return ", ".join(items[:-1]) + f", {conjunction} " + items[-1]
 
 
+def _join_series(values: Iterable[object]) -> str:
+    """Join phrases with ``and``, using semicolons or ``as well as`` when a phrase has its own comma or ``and``."""
+    items = [str(value) for value in values]
+    if len(items) > 1 and any("," in item or " and " in item for item in items):
+        if len(items) == 2:
+            return f"{items[0]}, as well as {items[1]}"
+        return "; ".join(items[:-1]) + "; and " + items[-1]
+    return _join_and(items)
+
+
 def _plural(count: object, singular: str, plural: str | None = None) -> str:
     return singular if int(count) == 1 else (plural or singular + "s")  # type: ignore[call-overload]
 
@@ -96,6 +106,7 @@ def environment() -> ImmutableSandboxedEnvironment:
             "num": _number,
             "count_of": _count_of,
             "join_and": _join_and,
+            "join_series": _join_series,
             "plural": _plural,
             "length": len,
         }
