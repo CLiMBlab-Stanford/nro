@@ -11,6 +11,7 @@ from typing import Iterable, Mapping
 
 from nro.orchestration import dependency_state
 from nro.orchestration.sql_values import JSON_VALUES, json_values
+from nro.orchestration.work_item_payloads import write_work_item_payload
 
 PROTOCOL_VERSION = 6
 
@@ -229,10 +230,12 @@ def _capture_locked(registry, db, *, work_item_ids=None, projects=None) -> Asses
     work_items = [
         dict(row)
         for row in db.execute(
-            f"""SELECT i.*, e.branch AS execution_branch,
+            f"""SELECT i.*, payload.artifact_contract_json, payload.command_json,
+                      payload.input_paths_json, e.branch AS execution_branch,
                       EXISTS(SELECT 1 FROM branch_work_items b
                              WHERE b.work_item_id=i.id) AS branch_owned
                FROM work_items i
+               JOIN work_item_payloads payload ON payload.work_item_id=i.id
                LEFT JOIN work_item_execution e ON e.work_item_id=i.id
                {item_filter}
                ORDER BY i.id""",
@@ -356,19 +359,25 @@ def apply_assessment(
                 contract_fingerprint = _fingerprint(update["contract"])
                 db.execute(
                     """UPDATE work_items SET artifact_state=?, artifact_reason=?,
-                              artifact_contract_json=?, artifact_fingerprint=?,
-                              command_json=COALESCE(?, command_json),
-                              input_paths_json=COALESCE(?, input_paths_json), updated_at=? WHERE id=?""",
-                    (
-                        update["state"],
-                        update["reason"],
-                        contract,
-                        contract_fingerprint,
-                        json.dumps(update["command"]) if update["command"] is not None else None,
-                        json.dumps(update["inputs"]) if update["inputs"] is not None else None,
-                        now,
-                        work_item_id,
-                    ),
+                              artifact_fingerprint=?, updated_at=? WHERE id=?""",
+                    (update["state"], update["reason"], contract_fingerprint, now, work_item_id),
+                )
+                write_work_item_payload(
+                    db,
+                    work_item_id,
+                    {
+                        "artifact_contract_json": contract,
+                        **(
+                            {"command_json": json.dumps(update["command"])}
+                            if update["command"] is not None
+                            else {}
+                        ),
+                        **(
+                            {"input_paths_json": json.dumps(update["inputs"])}
+                            if update["inputs"] is not None
+                            else {}
+                        ),
+                    },
                 )
                 db.execute(
                     """UPDATE attempts SET state='cancel_requested', error_type='WorkItemGraphChanged',
@@ -378,16 +387,14 @@ def apply_assessment(
                 )
             else:
                 db.execute(
-                    """UPDATE work_items SET artifact_state=?, artifact_reason=?,
-                              input_paths_json=COALESCE(?, input_paths_json), updated_at=? WHERE id=?""",
-                    (
-                        update["state"],
-                        update["reason"],
-                        json.dumps(update["inputs"]) if update["inputs"] is not None else None,
-                        now,
-                        work_item_id,
-                    ),
+                    """UPDATE work_items SET artifact_state=?, artifact_reason=?, updated_at=?
+                       WHERE id=?""",
+                    (update["state"], update["reason"], now, work_item_id),
                 )
+                if update["inputs"] is not None:
+                    write_work_item_payload(
+                        db, work_item_id, {"input_paths_json": json.dumps(update["inputs"])}
+                    )
             if update["state"] == "fresh":
                 db.executemany(
                     """UPDATE work_item_dependencies SET required_generation=?

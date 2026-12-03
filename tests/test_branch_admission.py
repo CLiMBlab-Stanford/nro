@@ -20,6 +20,7 @@ from nro.orchestration.execution_context import ExecutionContext
 from nro.orchestration.ownership import lineage_record_path, work_item_record_path
 from nro.orchestration.registry import Registry
 from nro.orchestration.source_snapshots import SourceStore
+from nro.orchestration.work_item_payloads import EXECUTION_ROWS
 from nro.orchestration.worker import Worker
 
 pytestmark = pytest.mark.integration
@@ -775,8 +776,8 @@ def test_equivalent_demand_updates_next_recipe_without_rewriting_attempt(setup, 
     attempt = registry.claim_ready_work_item(worker.worker_id, ("small",))
     assert attempt is not None
     with registry.connection() as db:
-        previous = dict(db.execute("SELECT * FROM work_item_execution").fetchone())
-        command = db.execute("SELECT command_json FROM work_items").fetchone()[0]
+        previous = dict(db.execute(EXECUTION_ROWS).fetchone())
+        command = db.execute("SELECT command_json FROM work_item_payloads").fetchone()[0]
         captured_attempt = dict(
             db.execute(
                 "SELECT * FROM attempt_execution WHERE attempt_id=?", (attempt.attempt_id,)
@@ -799,8 +800,8 @@ def test_equivalent_demand_updates_next_recipe_without_rewriting_attempt(setup, 
         selectors={},
     )
     with registry.connection() as db:
-        current = dict(db.execute("SELECT * FROM work_item_execution").fetchone())
-        current_command = db.execute("SELECT command_json FROM work_items").fetchone()[0]
+        current = dict(db.execute(EXECUTION_ROWS).fetchone())
+        current_command = db.execute("SELECT command_json FROM work_item_payloads").fetchone()[0]
         assert current != previous
         assert json.loads(current["provenance_json"])["source_digest"] == changed.digest
         assert current_command != command

@@ -197,7 +197,8 @@ def _prepare_journal(registry, chosen: list[dict]) -> tuple[Path, dict]:
         for sequence, item in enumerate(chosen):
             work_item_id = int(item["id"])
             row = db.execute(
-                "SELECT input_paths_json FROM work_items WHERE id=?", (work_item_id,)
+                "SELECT input_paths_json FROM work_item_payloads WHERE work_item_id=?",
+                (work_item_id,),
             ).fetchone()
             if row is None:
                 raise ValueError(f"Freshen work item disappeared: {work_item_id}")

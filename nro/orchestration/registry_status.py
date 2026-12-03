@@ -21,7 +21,14 @@ def work_item_rows(database: sqlite3.Connection, *, status_only: bool = False) -
     Status projections omit large scientific payloads that no status consumer
     reads. Full registry and assessment callers retain the complete rows.
     """
-    columns = _STATUS_WORK_ITEM_COLUMNS if status_only else "t.*"
+    columns = (
+        _STATUS_WORK_ITEM_COLUMNS
+        if status_only
+        else "t.*,payload.artifact_contract_json,payload.command_json,payload.input_paths_json"
+    )
+    payload_join = (
+        "" if status_only else "JOIN work_item_payloads payload ON payload.work_item_id=t.id"
+    )
     rows = database.execute(
         f"""
         WITH latest_attempt AS (
@@ -92,6 +99,7 @@ def work_item_rows(database: sqlite3.Connection, *, status_only: bool = False) -
                requests.workflow_ids
         FROM work_items t
         JOIN module_lineages lineage ON lineage.id=t.module_lineage_id
+        {payload_join}
         LEFT JOIN latest_attempt attempt ON attempt.work_item_id=t.id
         LEFT JOIN attempt_summary attempts ON attempts.work_item_id=t.id
         LEFT JOIN current_resource_step resource ON resource.work_item_id=t.id

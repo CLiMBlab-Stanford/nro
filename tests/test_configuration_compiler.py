@@ -477,8 +477,12 @@ def test_execution_edit_preserves_completed_registry_artifacts(
             (row["module_lineage_id"],),
         ).fetchone()[0]
         db.execute(
-            "UPDATE work_items SET artifact_state='fresh', artifact_contract_json=?, artifact_fingerprint=? WHERE id=?",
-            (json.dumps(contract), contract_hash, work_item_id),
+            "UPDATE work_items SET artifact_state='fresh', artifact_fingerprint=? WHERE id=?",
+            (contract_hash, work_item_id),
+        )
+        db.execute(
+            "UPDATE work_item_payloads SET artifact_contract_json=? WHERE work_item_id=?",
+            (json.dumps(contract), work_item_id),
         )
         db.execute(
             "UPDATE module_lineages SET resolved_yaml=?,config_fingerprint=? WHERE id=?",

@@ -14,6 +14,12 @@ from nro.orchestration.branch_store import BranchStore
 from nro.orchestration.execution_cache import cache_publication
 from nro.orchestration.registry import utcnow
 from nro.orchestration.request_plans import decode_plan, encode_plan
+from nro.orchestration.sql_values import JSON_VALUES, chunks, json_values
+from nro.orchestration.work_item_payloads import (
+    read_execution,
+    write_execution_payload,
+    write_work_item_payload,
+)
 
 
 def _replace_identities(value, mapping: dict[str, str]):
@@ -32,32 +38,44 @@ def _repair_renamed_work_item_identities(db, *, items, registry_id: str) -> int:
     must identify exactly one existing row. The batch repair reads retained
     request plans only once even when a large project graph needs correction.
     """
-    existing_keys = {str(row[0]) for row in db.execute("SELECT work_item_key FROM work_items")}
-    candidates = {}
-    for row in db.execute(
-        """SELECT item.id,item.work_item_key,item.module,item.module_lineage_id,
-                  item.project,item.participant,item.entities_json,item.output_root,
-                  item.output_prefix,execution.logical_key
-           FROM work_items item JOIN work_item_execution execution
-             ON execution.work_item_id=item.id
-           WHERE execution.registry_id=?""",
-        (registry_id,),
-    ):
-        identity = (
-            str(row["module"]),
-            int(row["module_lineage_id"]),
-            str(row["project"]),
-            str(row["participant"]),
-            json.dumps(json.loads(row["entities_json"]), separators=(",", ":"), sort_keys=True),
-            str(row["output_root"]),
-            row["output_prefix"],
+    items = tuple(items)
+    existing_keys: set[str] = set()
+    for chunk in chunks(sorted({spec.key for spec, _logical in items})):
+        existing_keys.update(
+            str(row[0])
+            for row in db.execute(
+                f"SELECT work_item_key FROM work_items WHERE work_item_key IN ({JSON_VALUES})",
+                (json_values(chunk),),
+            )
         )
-        candidates.setdefault(identity, []).append(row)
+    missing = [(spec, logical) for spec, logical in items if spec.key not in existing_keys]
+    if not missing:
+        return 0
+    # A match must share module and participant, so only those rows are read.
+    candidates = {}
+    for module, participant in sorted({(spec.module, spec.participant) for spec, _ in missing}):
+        for row in db.execute(
+            """SELECT item.id,item.work_item_key,item.module,item.module_lineage_id,
+                      item.project,item.participant,item.entities_json,item.output_root,
+                      item.output_prefix,execution.logical_key
+               FROM work_items item JOIN work_item_execution execution
+                 ON execution.work_item_id=item.id
+               WHERE item.module=? AND item.participant=? AND execution.registry_id=?""",
+            (module, participant, registry_id),
+        ):
+            identity = (
+                str(row["module"]),
+                int(row["module_lineage_id"]),
+                str(row["project"]),
+                str(row["participant"]),
+                json.dumps(json.loads(row["entities_json"]), separators=(",", ":"), sort_keys=True),
+                str(row["output_root"]),
+                row["output_prefix"],
+            )
+            candidates.setdefault(identity, []).append(row)
     repairs = []
     replacements = {}
-    for spec, logical_key in items:
-        if spec.key in existing_keys:
-            continue
+    for spec, logical_key in missing:
         identity = (
             spec.module,
             spec.module_lineage_id,
@@ -372,11 +390,32 @@ def _admit_resolved(
         if artifact is None:
             keys[item.spec.key] = item.spec.key if name == "main" else owner + ":" + item.spec.key
             continue
-        row = db.execute(
-            """SELECT i.* FROM work_items i LEFT JOIN work_item_execution e ON e.work_item_id=i.id
-            WHERE COALESCE(e.branch,'main')=? AND COALESCE(e.logical_key,i.work_item_key)=?""",
-            (artifact.branch, artifact.key),
-        ).fetchone()
+        # A row without an execution record belongs to main under its stored key.
+        # Two indexed lookups replace one predicate that SQLite cannot index.
+        row = min(
+            (
+                found
+                for found in (
+                    db.execute(
+                        """SELECT i.* FROM work_item_execution e
+                           JOIN work_items i ON i.id=e.work_item_id
+                           WHERE e.branch=? AND e.logical_key=? ORDER BY i.id LIMIT 1""",
+                        (artifact.branch, artifact.key),
+                    ).fetchone(),
+                    db.execute(
+                        """SELECT i.* FROM work_items i
+                           LEFT JOIN work_item_execution e ON e.work_item_id=i.id
+                           WHERE i.work_item_key=? AND e.work_item_id IS NULL""",
+                        (artifact.key,),
+                    ).fetchone()
+                    if artifact.branch == "main"
+                    else None,
+                )
+                if found is not None
+            ),
+            key=lambda found: int(found["id"]),
+            default=None,
+        )
         if (
             row is None
             or row["artifact_state"] != "fresh"
@@ -439,9 +478,7 @@ def _admit_resolved(
     )
     for item in plan.work:
         work_item_id = ids[keys[item.spec.key]]
-        previous = db.execute(
-            "SELECT * FROM work_item_execution WHERE work_item_id=?", (work_item_id,)
-        ).fetchone()
+        previous = read_execution(db, work_item_id)
         if previous is not None:
             from nro.orchestration import dependency_state
 
@@ -460,12 +497,17 @@ def _admit_resolved(
             # Every admission adopts the requesting checkout's captured source
             # even when its normalized scientific contract is unchanged.
             db.execute(
-                "UPDATE work_items SET command_json=?, runtime_config_path=? WHERE id=?",
-                (
-                    json.dumps(source.command((str(python), *item.spec.command[1:]), site=site)),
-                    str(item.spec.runtime_config),
-                    work_item_id,
-                ),
+                "UPDATE work_items SET runtime_config_path=? WHERE id=?",
+                (str(item.spec.runtime_config), work_item_id),
+            )
+            write_work_item_payload(
+                db,
+                work_item_id,
+                {
+                    "command_json": json.dumps(
+                        source.command((str(python), *item.spec.command[1:]), site=site)
+                    )
+                },
             )
         sources = []
         for key in dict.fromkeys(item.spec.dependencies):
@@ -475,20 +517,21 @@ def _admit_resolved(
             ).fetchone()[0]
             sources.append(dict(id=upstream, contract=contract, inherited=keys[key] in external))
         db.execute(
-            """INSERT INTO work_item_execution VALUES (?,?,?,?,?,?,?,?)
-            ON CONFLICT(work_item_id) DO UPDATE SET context_json=excluded.context_json,
-            binding_sources_json=excluded.binding_sources_json,
-            provenance_json=excluded.provenance_json, scientific_contract_json=excluded.scientific_contract_json""",
-            (
-                work_item_id,
-                name,
-                owner,
-                item.spec.key,
-                json.dumps(item.context.as_dict()),
-                json.dumps(sources),
-                json.dumps(dict(branch=name, source_digest=source.digest, release=release)),
-                json.dumps(item.contract),
-            ),
+            """INSERT INTO work_item_execution(work_item_id,branch,registry_id,logical_key)
+               VALUES (?,?,?,?) ON CONFLICT(work_item_id) DO NOTHING""",
+            (work_item_id, name, owner, item.spec.key),
+        )
+        write_execution_payload(
+            db,
+            work_item_id,
+            {
+                "context_json": json.dumps(item.context.as_dict()),
+                "binding_sources_json": json.dumps(sources),
+                "provenance_json": json.dumps(
+                    dict(branch=name, source_digest=source.digest, release=release)
+                ),
+                "scientific_contract_json": json.dumps(item.contract),
+            },
         )
     request_id = request_id or uuid.uuid4().hex
     request_state = (

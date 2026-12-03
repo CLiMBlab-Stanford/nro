@@ -27,7 +27,11 @@ from nro.orchestration.artifact_resolution import (
     scientific_contracts,
 )
 from nro.orchestration.branch_admission import _admit_resolved
-from nro.orchestration.branch_reconciliation import candidates_locked, resolve_payload
+from nro.orchestration.branch_reconciliation import (
+    candidates_locked,
+    remember_fingerprints,
+    resolve_payload,
+)
 from nro.orchestration.branch_store import BranchStore
 from nro.orchestration.compiled_request import decode_spec
 from nro.orchestration.execution_context import ExecutionContext
@@ -371,6 +375,7 @@ def admit_many(
 
     candidate_cache = {}
     reusable_ids: set[int] = set()
+    computed_fingerprints: dict[int, tuple[str, str]] = {}
     if requested_contracts:
         with registry.connection() as db:
             candidate_cache = {
@@ -379,6 +384,7 @@ def admit_many(
                     project,
                     fresh_only=False,
                     contract_fingerprints=fingerprints,
+                    computed=computed_fingerprints,
                 )
                 for project, fingerprints in requested_contracts.items()
             }
@@ -412,6 +418,7 @@ def admit_many(
     with _installation_access(checkout, payloads), branches._lock():
         topology = branches.read().topology
         with registry.connection(write=True) as db:
+            remember_fingerprints(db, computed_fingerprints)
             if candidate_cache:
                 current: dict[int, tuple[str, int]] = {}
                 ordered = tuple(sorted(reusable_ids))
@@ -439,14 +446,17 @@ def admit_many(
                     for project in dict.fromkeys(projects)
                 }
             else:
+                fallback_fingerprints: dict[int, tuple[str, str]] = {}
                 candidates = {
                     project: candidates_locked(
                         db,
                         project,
                         contract_fingerprints=requested_contracts.get(project),
+                        computed=fallback_fingerprints,
                     )
                     for project in dict.fromkeys(projects)
                 }
+                remember_fingerprints(db, fallback_fingerprints)
             for index, entry in enumerate(entries):
                 project = entry["project"]
                 project_registry = Registry.for_project(

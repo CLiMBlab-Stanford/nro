@@ -30,6 +30,7 @@ from nro.orchestration.contracts import WorkItemSpec
 from nro.orchestration.dependencies import primary_dependency
 from nro.orchestration.planning_context import work_item_key
 from nro.orchestration.sql_values import JSON_VALUES, chunks, json_values
+from nro.orchestration.work_item_payloads import read_execution
 from nro.orchestration.workflow_registry import (
     lineage_directory_label,
     unbound_lineage_fingerprint,
@@ -381,10 +382,12 @@ def write_work_item_ownership(
         work_item = dict(
             db.execute(
                 """
-                SELECT item.*, lineage.configuration_class, lineage.config_id,
+                SELECT item.*, payload.artifact_contract_json, payload.command_json,
+                       payload.input_paths_json, lineage.configuration_class, lineage.config_id,
                        lineage.config_fingerprint, lineage.lineage_fingerprint,
                        lineage.resolved_yaml, lineage.directory_label
                 FROM work_items item
+                JOIN work_item_payloads payload ON payload.work_item_id=item.id
                 JOIN module_lineages lineage
                   ON lineage.id=item.module_lineage_id
                 WHERE item.id=?
@@ -410,12 +413,7 @@ def write_work_item_ownership(
     provenance = None
     with registry.connection() as db:
         if attempt_id is None:
-            execution = db.execute(
-                """SELECT context_json, provenance_json, logical_key, branch,
-                          scientific_contract_json
-                   FROM work_item_execution WHERE work_item_id=?""",
-                (work_item_id,),
-            ).fetchone()
+            execution = read_execution(db, work_item_id)
         else:
             execution = db.execute(
                 """SELECT e.context_json,e.provenance_json
@@ -425,8 +423,11 @@ def write_work_item_ownership(
             ).fetchone()
             if execution is not None:
                 current = db.execute(
-                    """SELECT logical_key,scientific_contract_json,branch
-                       FROM work_item_execution WHERE work_item_id=?""",
+                    """SELECT e.logical_key,payload.scientific_contract_json,e.branch
+                       FROM work_item_execution e
+                       JOIN work_item_execution_payloads payload
+                         ON payload.work_item_id=e.work_item_id
+                       WHERE e.work_item_id=?""",
                     (work_item_id,),
                 ).fetchone()
                 execution = dict(execution)
@@ -578,10 +579,12 @@ def missing_work_item_ownership(
                 dict(row)
                 for row in db.execute(
                     f"""SELECT i.id,i.work_item_key,i.module,i.project,i.output_root,
-                               c.configuration_class,c.directory_label,e.context_json,e.logical_key
+                               c.configuration_class,c.directory_label,ep.context_json,
+                               e.logical_key
                         FROM work_items i
                         JOIN module_lineages c ON c.id=i.module_lineage_id
                         LEFT JOIN work_item_execution e ON e.work_item_id=i.id
+                        LEFT JOIN work_item_execution_payloads ep ON ep.work_item_id=i.id
                         WHERE i.id IN ({JSON_VALUES})""",
                     (json_values(batch),),
                 )

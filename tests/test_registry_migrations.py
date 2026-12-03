@@ -13,10 +13,12 @@ from nro.orchestration.migrations import (
     AddColumn,
     Column,
     CreateTable,
+    CreateTrigger,
     DropNotNull,
     ForeignKey,
     MapValues,
     Migration,
+    MoveColumns,
     RegistrySchema,
     migrate_database,
 )
@@ -245,6 +247,66 @@ def test_created_table_may_have_required_columns_without_defaults() -> None:
         database.execute("INSERT INTO parent VALUES (1)")
         database.execute("INSERT INTO child VALUES (1, 1)")
         assert database.execute("SELECT parent_id FROM child").fetchone() == (1,)
+    finally:
+        database.close()
+
+
+def test_created_trigger_runs_its_statements_for_named_columns() -> None:
+    database = sqlite3.connect(":memory:")
+    try:
+        database.execute("CREATE TABLE source (id INTEGER PRIMARY KEY, a TEXT, b TEXT)")
+        database.execute("CREATE TABLE derived (id INTEGER PRIMARY KEY)")
+        CreateTrigger(
+            "forget",
+            "source",
+            "UPDATE",
+            ("DELETE FROM derived WHERE id=OLD.id",),
+            columns=("a",),
+        ).apply(database)
+        database.execute("INSERT INTO source VALUES (1, 'x', 'y')")
+        database.execute("INSERT INTO derived VALUES (1)")
+        database.execute("UPDATE source SET b='z' WHERE id=1")
+        assert database.execute("SELECT count(*) FROM derived").fetchone() == (1,)
+        database.execute("UPDATE source SET a='z' WHERE id=1")
+        assert database.execute("SELECT count(*) FROM derived").fetchone() == (0,)
+    finally:
+        database.close()
+
+
+@pytest.mark.parametrize(
+    "trigger,message",
+    [
+        (CreateTrigger("t", "source", "SELECT", ("SELECT 1",)), "Unsupported trigger event"),
+        (CreateTrigger("t", "source", "INSERT", ("SELECT 1",), columns=("a",)), "UPDATE"),
+        (CreateTrigger("t", "source", "INSERT", ()), "at least one statement"),
+        (CreateTrigger("t", "source", "INSERT", ("SELECT 1; SELECT 2",)), "separated"),
+    ],
+)
+def test_created_trigger_rejects_malformed_declarations(trigger, message) -> None:
+    database = sqlite3.connect(":memory:")
+    try:
+        database.execute("CREATE TABLE source (id INTEGER PRIMARY KEY, a TEXT)")
+        with pytest.raises(ValueError, match=message):
+            trigger.apply(database)
+    finally:
+        database.close()
+
+
+def test_moved_columns_keep_every_row_and_leave_the_source() -> None:
+    database = sqlite3.connect(":memory:")
+    try:
+        database.execute("CREATE TABLE source (id INTEGER PRIMARY KEY, kept TEXT, moved TEXT)")
+        database.execute("CREATE TABLE target (source_id INTEGER PRIMARY KEY, moved TEXT)")
+        database.executemany("INSERT INTO source VALUES (?,?,?)", [(1, "a", "x"), (2, "b", "y")])
+        MoveColumns("source", "id", "target", "source_id", ("moved",)).apply(database)
+        assert [row[1] for row in database.execute("PRAGMA table_info(source)")] == ["id", "kept"]
+        assert database.execute("SELECT * FROM target ORDER BY source_id").fetchall() == [
+            (1, "x"),
+            (2, "y"),
+        ]
+        with pytest.raises(ValueError, match="not empty"):
+            database.execute("ALTER TABLE source ADD COLUMN moved TEXT")
+            MoveColumns("source", "id", "target", "source_id", ("moved",)).apply(database)
     finally:
         database.close()
 

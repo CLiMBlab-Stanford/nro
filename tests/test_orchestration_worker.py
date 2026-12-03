@@ -1975,11 +1975,16 @@ def test_stale_inherited_input_joins_active_request_closure(tmp_path: Path) -> N
             (request, "main", "main-registry"),
         )
         db.execute(
-            """INSERT INTO work_item_execution(
-                   work_item_id,branch,registry_id,logical_key,context_json,
-                   binding_sources_json,provenance_json,scientific_contract_json
-               ) VALUES (?,?,?,?,?,?,?,?)""",
-            (parent_id, "main", "main-registry", parent.key, "{}", "[]", "{}", "{}"),
+            """INSERT INTO work_item_execution(work_item_id,branch,registry_id,logical_key)
+               VALUES (?,?,?,?)""",
+            (parent_id, "main", "main-registry", parent.key),
+        )
+        db.execute(
+            """INSERT INTO work_item_execution_payloads(
+                   work_item_id,context_json,binding_sources_json,provenance_json,
+                   scientific_contract_json
+               ) VALUES (?,?,?,?,?)""",
+            (parent_id, "{}", "[]", "{}", "{}"),
         )
         db.execute("UPDATE work_items SET artifact_state='fresh' WHERE id=?", (parent_id,))
         registry._normalize_active_request_graph_locked(db)

@@ -227,7 +227,8 @@ def test_obsolete_reports_cannot_overwrite_newer_state(graph, mutation):
             )
         elif mutation == "inputs":
             db.execute(
-                "UPDATE work_items SET input_paths_json='[\"new-input\"]' WHERE id=?",
+                "UPDATE work_item_payloads SET input_paths_json='[\"new-input\"]' "
+                "WHERE work_item_id=?",
                 (ids["leaf"],),
             )
         elif mutation == "graph":
@@ -473,13 +474,18 @@ def test_worker_validates_registered_contract_without_scientific_catalog(graph, 
     with registry.connection(write=True) as db:
         contract = json.loads(
             db.execute(
-                "SELECT artifact_contract_json FROM work_items WHERE id=?", (ids["root"],)
+                "SELECT artifact_contract_json FROM work_item_payloads WHERE work_item_id=?",
+                (ids["root"],),
             ).fetchone()[0]
         )
         contract["module"] = "unknown_extension"
         db.execute(
-            "UPDATE work_items SET module=?,artifact_contract_json=?,artifact_fingerprint=? WHERE id=?",
-            ("unknown_extension", json.dumps(contract), fingerprint(contract), ids["root"]),
+            "UPDATE work_items SET module=?,artifact_fingerprint=? WHERE id=?",
+            ("unknown_extension", fingerprint(contract), ids["root"]),
+        )
+        db.execute(
+            "UPDATE work_item_payloads SET artifact_contract_json=? WHERE work_item_id=?",
+            (json.dumps(contract), ids["root"]),
         )
     monkeypatch.setattr(
         catalog,
@@ -504,8 +510,12 @@ def test_worker_validates_registered_contract_without_scientific_catalog(graph, 
     with registry.connection(write=True) as db:
         contract["processing"]["new_requirement"] = True
         db.execute(
-            "UPDATE work_items SET artifact_contract_json=?,artifact_fingerprint=? WHERE id=?",
-            (json.dumps(contract), fingerprint(contract), ids["root"]),
+            "UPDATE work_items SET artifact_fingerprint=? WHERE id=?",
+            (fingerprint(contract), ids["root"]),
+        )
+        db.execute(
+            "UPDATE work_item_payloads SET artifact_contract_json=? WHERE work_item_id=?",
+            (json.dumps(contract), ids["root"]),
         )
     assert (
         manifests.assess_registry(registry, work_item_ids=[ids["root"]], compiled=True)[

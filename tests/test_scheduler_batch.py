@@ -121,6 +121,7 @@ def test_batch_verifies_source_and_assesses_only_reusable_candidates(monkeypatch
                     fingerprint({"project": "one", "kind": "upstream"}),
                     fingerprint({"project": "one", "kind": "terminal"}),
                 },
+                "computed": {},
             },
         ),
         (
@@ -131,6 +132,7 @@ def test_batch_verifies_source_and_assesses_only_reusable_candidates(monkeypatch
                     fingerprint({"project": "two", "kind": "upstream"}),
                     fingerprint({"project": "two", "kind": "terminal"}),
                 },
+                "computed": {},
             },
         ),
     ]

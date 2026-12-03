@@ -207,6 +207,43 @@ class CreateIndex:
 
 
 @dataclass(frozen=True)
+class CreateTrigger:
+    """Create an ``AFTER`` row trigger whose body is fixed migration source.
+
+    A table rebuild drops its triggers, so a later migration that rebuilds
+    ``table`` must recreate them.
+    """
+
+    name: str
+    table: str
+    event: str
+    statements: tuple[str, ...]
+    columns: tuple[str, ...] = ()
+
+    def apply(self, database: sqlite3.Connection) -> None:
+        """Create the declared trigger."""
+        event = self.event.upper()
+        if event not in {"INSERT", "UPDATE", "DELETE"}:
+            raise ValueError(f"Unsupported trigger event: {self.event!r}")
+        if self.columns and event != "UPDATE":
+            raise ValueError("Only an UPDATE trigger can name columns")
+        if not self.statements:
+            raise ValueError("A trigger needs at least one statement")
+        if any(";" in statement for statement in self.statements):
+            raise ValueError("Trigger statements are separated by the migration engine")
+        columns = (
+            " OF " + ",".join(_identifier(column) for column in self.columns)
+            if self.columns
+            else ""
+        )
+        body = " ".join(f"{statement.strip()};" for statement in self.statements)
+        database.execute(
+            f"CREATE TRIGGER {_identifier(self.name)} AFTER {event}{columns} "
+            f"ON {_identifier(self.table)} FOR EACH ROW BEGIN {body} END"
+        )
+
+
+@dataclass(frozen=True)
 class DropIndex:
     """Remove a named index without changing table data."""
 
@@ -232,6 +269,41 @@ class DropColumn:
         database.execute(
             f"ALTER TABLE {_identifier(self.table)} DROP COLUMN {_identifier(self.column)}"
         )
+
+
+@dataclass(frozen=True)
+class MoveColumns:
+    """Move columns into an existing table keyed by the source's identifying column.
+
+    Every source row gains one target row, and the moved columns are then
+    dropped from the source. The target must already exist and be empty.
+    """
+
+    source: str
+    source_key: str
+    target: str
+    target_key: str
+    columns: tuple[str, ...]
+
+    def apply(self, database: sqlite3.Connection) -> None:
+        """Copy the columns, check that every row moved, and drop them from the source."""
+        if not self.columns:
+            raise ValueError("A column move needs at least one column")
+        source = _identifier(self.source)
+        target = _identifier(self.target)
+        names = ",".join(_identifier(column) for column in self.columns)
+        if database.execute(f"SELECT 1 FROM {target} LIMIT 1").fetchone() is not None:
+            raise ValueError(f"Column move target {self.target!r} is not empty")
+        database.execute(
+            f"INSERT INTO {target}({_identifier(self.target_key)},{names}) "
+            f"SELECT {_identifier(self.source_key)},{names} FROM {source}"
+        )
+        moved = database.execute(f"SELECT count(*) FROM {target}").fetchone()[0]
+        present = database.execute(f"SELECT count(*) FROM {source}").fetchone()[0]
+        if moved != present:
+            raise ValueError(f"Moved {moved} of {present} rows from {self.source!r}")
+        for column in self.columns:
+            database.execute(f"ALTER TABLE {source} DROP COLUMN {_identifier(column)}")
 
 
 def _column_spans(sql: str) -> list[tuple[int, int]]:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from nro.orchestration.artifact_resolution import (
     ArtifactCandidate,
+    fingerprint_canonicalization,
     scientific_contract_fingerprint,
     scientific_contracts,
 )
@@ -15,24 +16,29 @@ from nro.orchestration.contracts import WorkItemSpec
 from nro.orchestration.execution_cache import cache_publication
 from nro.orchestration.execution_context import ExecutionContext
 from nro.orchestration.request_plans import decode_plan, plan_reconciliation_summary
+from nro.orchestration.sql_values import JSON_VALUES, chunks, json_values
 
 
-def candidates_locked(
+def _reconstructed_candidates(
     db,
     project: str,
     *,
     fresh_only: bool = True,
     contract_fingerprints: set[str] | None = None,
 ) -> tuple[ArtifactCandidate, ...]:
-    """Read compiled producer contracts; no source or scientific module is loaded."""
+    """Read every project row, rebuilding contracts that older admissions did not store."""
     state_filter = " AND i.artifact_state='fresh' AND i.current_generation>=0" if fresh_only else ""
     rows = [
         dict(row)
         for row in db.execute(
-            """SELECT i.*, c.directory_label,c.config_fingerprint,
-        e.branch,e.logical_key,e.scientific_contract_json FROM work_items i
+            """SELECT i.*, payload.artifact_contract_json,payload.command_json,
+        payload.input_paths_json, c.directory_label,c.config_fingerprint,
+        e.branch,e.logical_key,ep.scientific_contract_json FROM work_items i
+        JOIN work_item_payloads payload ON payload.work_item_id=i.id
         JOIN module_lineages c ON c.id=i.module_lineage_id
-        LEFT JOIN work_item_execution e ON e.work_item_id=i.id WHERE i.project=?"""
+        LEFT JOIN work_item_execution e ON e.work_item_id=i.id
+        LEFT JOIN work_item_execution_payloads ep ON ep.work_item_id=i.id
+        WHERE i.project=?"""
             + state_filter,
             (project,),
         )
@@ -43,10 +49,14 @@ def candidates_locked(
         rows = [
             dict(row)
             for row in db.execute(
-                """SELECT i.*, c.directory_label,c.config_fingerprint,
-            e.branch,e.logical_key,e.scientific_contract_json FROM work_items i
+                """SELECT i.*, payload.artifact_contract_json,payload.command_json,
+            payload.input_paths_json, c.directory_label,c.config_fingerprint,
+            e.branch,e.logical_key,ep.scientific_contract_json FROM work_items i
+            JOIN work_item_payloads payload ON payload.work_item_id=i.id
             JOIN module_lineages c ON c.id=i.module_lineage_id
-            LEFT JOIN work_item_execution e ON e.work_item_id=i.id WHERE i.project=?""",
+            LEFT JOIN work_item_execution e ON e.work_item_id=i.id
+            LEFT JOIN work_item_execution_payloads ep ON ep.work_item_id=i.id
+            WHERE i.project=?""",
                 (project,),
             )
         ]
@@ -115,6 +125,174 @@ def candidates_locked(
             )
         )
     return tuple(candidates)
+
+
+# Columns needed to describe a candidate. Selecting them, rather than every
+# work-item column, avoids decoding the large command and contract documents.
+_CANDIDATE_COLUMNS = """i.id,i.work_item_key,i.artifact_state,i.current_generation,i.output_root,
+    e.branch,e.logical_key,ep.scientific_contract_json"""
+_CANDIDATE_JOINS = """JOIN work_item_execution e ON e.work_item_id=i.id
+    JOIN work_item_execution_payloads ep ON ep.work_item_id=i.id"""
+
+
+def _has_unbound_rows(db, project: str) -> bool:
+    """Return whether a project row has no stored scientific contract."""
+    return (
+        db.execute(
+            """SELECT 1 FROM work_items i
+               LEFT JOIN work_item_execution e ON e.work_item_id=i.id
+               WHERE i.project=? AND e.work_item_id IS NULL LIMIT 1""",
+            (project,),
+        ).fetchone()
+        is not None
+    )
+
+
+def _candidate(row, fingerprint: str) -> ArtifactCandidate:
+    return ArtifactCandidate(
+        row["branch"] or "main",
+        row["logical_key"] or row["work_item_key"],
+        json.loads(row["scientific_contract_json"]),
+        row["current_generation"],
+        Path(row["output_root"]),
+        {"work_item_id": row["id"]},
+        fingerprint,
+    )
+
+
+def candidates_locked(
+    db,
+    project: str,
+    *,
+    fresh_only: bool = True,
+    contract_fingerprints: set[str] | None = None,
+    computed: dict[int, tuple[str, str]] | None = None,
+) -> tuple[ArtifactCandidate, ...]:
+    """Read compiled producer contracts; no source or scientific module is loaded.
+
+    Fingerprints come from ``scientific_fingerprints`` when its entry was
+    computed by the running code. Others are computed here. When ``computed``
+    is given, it receives each newly computed fingerprint with the contract
+    text it hashed, keyed by work-item ID, for ``remember_fingerprints``.
+    With ``contract_fingerprints``, only matching contracts are decoded.
+    Candidates are ordered by work-item ID.
+    """
+    if _has_unbound_rows(db, project):
+        return _reconstructed_candidates(
+            db, project, fresh_only=fresh_only, contract_fingerprints=contract_fingerprints
+        )
+    tag = fingerprint_canonicalization()
+    fingerprints: dict[int, str] = {}
+    misses = db.execute(
+        """SELECT ep.work_item_id,ep.scientific_contract_json FROM work_items i
+           JOIN work_item_execution_payloads ep ON ep.work_item_id=i.id
+           LEFT JOIN scientific_fingerprints f ON f.work_item_id=i.id AND f.canonicalization=?
+           WHERE i.project=? AND f.work_item_id IS NULL""",
+        (tag, project),
+    )
+    for work_item_id, text in misses:
+        fingerprints[int(work_item_id)] = scientific_contract_fingerprint(json.loads(text))
+        if computed is not None:
+            computed[int(work_item_id)] = (fingerprints[int(work_item_id)], text)
+    state_filter = " AND i.artifact_state='fresh' AND i.current_generation>=0" if fresh_only else ""
+    if contract_fingerprints is None:
+        rows = db.execute(
+            f"""SELECT {_CANDIDATE_COLUMNS},f.fingerprint AS cached FROM work_items i
+                {_CANDIDATE_JOINS}
+                LEFT JOIN scientific_fingerprints f
+                  ON f.work_item_id=i.id AND f.canonicalization=?
+                WHERE i.project=?{state_filter} ORDER BY i.id""",
+            (tag, project),
+        ).fetchall()
+        return tuple(_candidate(row, row["cached"] or fingerprints[int(row["id"])]) for row in rows)
+    wanted = set(contract_fingerprints)
+    selected = {
+        int(row[0]): str(row[1])
+        for row in db.execute(
+            f"""SELECT f.work_item_id,f.fingerprint FROM scientific_fingerprints f
+                JOIN work_items i ON i.id=f.work_item_id
+                WHERE f.canonicalization=? AND i.project=?
+                  AND f.fingerprint IN ({JSON_VALUES})""",
+            (tag, project, json_values(sorted(wanted))),
+        )
+    }
+    selected.update(
+        (work_item_id, value) for work_item_id, value in fingerprints.items() if value in wanted
+    )
+    candidates = []
+    for chunk in chunks(sorted(selected)):
+        for row in db.execute(
+            f"""SELECT {_CANDIDATE_COLUMNS} FROM work_items i
+                {_CANDIDATE_JOINS}
+                WHERE i.id IN ({JSON_VALUES}){state_filter} ORDER BY i.id""",
+            (json_values(chunk),),
+        ):
+            candidates.append(_candidate(row, selected[int(row["id"])]))
+    return tuple(candidates)
+
+
+def remember_fingerprints(db, computed: dict[int, tuple[str, str]]) -> None:
+    """Store fingerprints from ``candidates_locked`` whose contracts are unchanged.
+
+    Call inside a write transaction. An entry is skipped when its work item's
+    contract changed after it was hashed, so a concurrent admission between the
+    read and this write cannot leave a stale fingerprint.
+    """
+    if not computed:
+        return
+    tag = fingerprint_canonicalization()
+    db.executemany(
+        """INSERT INTO scientific_fingerprints(work_item_id,canonicalization,fingerprint)
+           SELECT ?,?,? WHERE EXISTS (
+               SELECT 1 FROM work_item_execution_payloads
+               WHERE work_item_id=? AND scientific_contract_json=?)
+           ON CONFLICT(work_item_id) DO UPDATE SET
+               canonicalization=excluded.canonicalization, fingerprint=excluded.fingerprint""",
+        (
+            (work_item_id, tag, value, work_item_id, text)
+            for work_item_id, (value, text) in computed.items()
+        ),
+    )
+
+
+def warm_fingerprints(registry, *, batch_size: int = 2000, progress=None) -> int:
+    """Fill ``scientific_fingerprints`` for every stored contract the running code lacks.
+
+    Each batch reads and stores its fingerprints in one write transaction.
+    Batches advance by work-item ID, so an entry that cannot be stored does not
+    repeat. ``progress`` receives the running count after each batch. Returns
+    the number of fingerprints computed.
+    """
+    tag = fingerprint_canonicalization()
+    computed_total = 0
+    after = 0
+    while True:
+        with registry.connection(write=True) as db:
+            rows = db.execute(
+                """SELECT e.work_item_id,e.scientific_contract_json
+                   FROM work_item_execution_payloads e
+                   LEFT JOIN scientific_fingerprints f
+                     ON f.work_item_id=e.work_item_id AND f.canonicalization=?
+                   WHERE e.work_item_id>? AND f.work_item_id IS NULL
+                   ORDER BY e.work_item_id LIMIT ?""",
+                (tag, after, batch_size),
+            ).fetchall()
+            if not rows:
+                return computed_total
+            remember_fingerprints(
+                db,
+                {
+                    int(work_item_id): (
+                        scientific_contract_fingerprint(json.loads(text)),
+                        text,
+                    )
+                    for work_item_id, text in rows
+                },
+            )
+        after = int(rows[-1][0])
+        computed_total += len(rows)
+        if progress is not None:
+            progress(computed_total)
 
 
 def resolve_payload(topology, payload, candidates):
@@ -248,7 +426,21 @@ def reconcile_branch_requests(registry) -> int:
                 SourceSnapshot(
                     Path(payload["source"]["root"]), payload["source"]["digest"]
                 ).verify()
-                plan = resolve_payload(topology, payload, candidates_locked(db, payload["project"]))
+                # Selection admits only candidates whose fingerprint equals a
+                # requested contract's, so the others need not be decoded.
+                wanted = {
+                    scientific_contract_fingerprint(contract)
+                    for contract in (
+                        *contracts.values(),
+                        *(payload.get("contracts") or {}).values(),
+                    )
+                }
+                computed: dict[int, tuple[str, str]] = {}
+                candidates = candidates_locked(
+                    db, payload["project"], contract_fingerprints=wanted, computed=computed
+                )
+                remember_fingerprints(db, computed)
+                plan = resolve_payload(topology, payload, candidates)
                 _admit_resolved(registry, db, plan, payload, request_id=request["request_id"])
                 changed += 1
     return changed

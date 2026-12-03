@@ -976,15 +976,10 @@ def _rewrite_central(
         )
     json_columns = {
         "requests": (("selectors_json",), "project=?"),
-        "work_items": (
-            (
-                "entities_json",
-                "artifact_contract_json",
-                "command_json",
-                "input_paths_json",
-                "expected_outputs_json",
-            ),
-            "project=?",
+        "work_items": (("entities_json", "expected_outputs_json"), "project=?"),
+        "work_item_payloads": (
+            ("artifact_contract_json", "command_json", "input_paths_json"),
+            "work_item_id IN (SELECT id FROM work_items WHERE project=?)",
         ),
         "artifacts": (
             ("metadata_json",),
@@ -994,7 +989,7 @@ def _rewrite_central(
             ("artifact_contract_json", "provenance_json", "command_json"),
             "work_item_id IN (SELECT id FROM work_items WHERE project=?)",
         ),
-        "work_item_execution": (
+        "work_item_execution_payloads": (
             (
                 "context_json",
                 "binding_sources_json",
@@ -1089,7 +1084,10 @@ def _rewrite_central(
         )
     db.execute("UPDATE requests SET project=? WHERE project=?", (new, old))
     for row in db.execute(
-        "SELECT id,artifact_contract_json FROM work_items WHERE project=?", (new,)
+        """SELECT item.id,payload.artifact_contract_json FROM work_items item
+           JOIN work_item_payloads payload ON payload.work_item_id=item.id
+           WHERE item.project=?""",
+        (new,),
     ):
         value = json.loads(row["artifact_contract_json"])
         db.execute(

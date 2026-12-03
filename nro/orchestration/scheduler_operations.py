@@ -352,11 +352,14 @@ def require_environment_idle(registry, *, checkout: Path, environment: Path) -> 
     with registry.connection() as db:
         commands = [
             row[0]
-            for row in db.execute("""SELECT DISTINCT i.command_json FROM work_items i
-            JOIN request_work_items ri ON ri.work_item_id=i.id JOIN requests r ON r.id=ri.request_id
+            for row in db.execute("""SELECT DISTINCT payload.command_json
+            FROM work_item_payloads payload
+            JOIN request_work_items ri ON ri.work_item_id=payload.work_item_id
+            JOIN requests r ON r.id=ri.request_id
             WHERE r.state='active' AND ri.demand_state='active'
-            UNION SELECT COALESCE(e.command_json,i.command_json) FROM attempts a
-            JOIN work_items i ON i.id=a.work_item_id LEFT JOIN attempt_execution e ON e.attempt_id=a.id
+            UNION SELECT COALESCE(e.command_json,payload.command_json) FROM attempts a
+            JOIN work_item_payloads payload ON payload.work_item_id=a.work_item_id
+            LEFT JOIN attempt_execution e ON e.attempt_id=a.id
             WHERE a.state IN ('queued','running','cancel_requested')""")
         ]
         if any(

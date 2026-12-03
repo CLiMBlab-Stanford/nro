@@ -20,14 +20,17 @@ from nro.orchestration.manifests import (
     assess_registry,
 )
 from nro.orchestration.registry import require_request_owner, utcnow
+from nro.orchestration.work_item_payloads import EXECUTION_ROWS, WORK_ITEM_ROWS
 
 
 def _rows(db):
     return {
         row["id"]: dict(row)
-        for row in db.execute("""SELECT i.*,c.config_id,c.config_fingerprint,
+        for row in db.execute("""SELECT i.*,payload.artifact_contract_json,payload.command_json,
+                                         payload.input_paths_json,c.config_id,c.config_fingerprint,
                                          c.lineage_fingerprint,c.resolved_yaml
-        FROM work_items i JOIN module_lineages c ON c.id=i.module_lineage_id""")
+        FROM work_items i JOIN work_item_payloads payload ON payload.work_item_id=i.id
+        JOIN module_lineages c ON c.id=i.module_lineage_id""")
     }
 
 
@@ -72,10 +75,7 @@ def preview(
                 )
             )
         rows = _rows(db)
-        execution = {
-            row["work_item_id"]: dict(row)
-            for row in db.execute("SELECT * FROM work_item_execution")
-        }
+        execution = {row["work_item_id"]: dict(row) for row in db.execute(EXECUTION_ROWS)}
         candidates = [
             candidate
             for project in {rows[key]["project"] for key in ids}
@@ -197,7 +197,7 @@ def _committed(registry, event: str, target: int) -> bool:
     with registry.connection() as db:
         row = db.execute(
             """SELECT i.artifact_state,e.provenance_json FROM work_items i
-            JOIN work_item_execution e ON e.work_item_id=i.id WHERE i.id=?""",
+            JOIN work_item_execution_payloads e ON e.work_item_id=i.id WHERE i.id=?""",
             (target,),
         ).fetchone()
     if row is None or row["artifact_state"] != "fresh":
@@ -253,7 +253,7 @@ def publish(registry, *, checkout: Path, report: dict, replace: bool, attest: bo
             contexts = {
                 row["work_item_id"]: ExecutionContext.from_dict(json.loads(row["context_json"]))
                 for row in db.execute(
-                    "SELECT * FROM work_item_execution WHERE registry_id=?",
+                    EXECUTION_ROWS + " WHERE execution.registry_id=?",
                     (topology.records[target].registry_id,),
                 )
             }
@@ -305,10 +305,7 @@ def _publish(registry, *, checkout: Path, report: dict, replace: bool, attest: b
 
     with registry.connection() as db:
         rows = _rows(db)
-        execution = {
-            row["work_item_id"]: dict(row)
-            for row in db.execute("SELECT * FROM work_item_execution")
-        }
+        execution = {row["work_item_id"]: dict(row) for row in db.execute(EXECUTION_ROWS)}
     context = ExecutionContext.from_dict(json.loads(execution[copies[0]["target"]]["context_json"]))
     mappings = [
         (rows[item["source"]]["output_root"], rows[item["target"]]["output_root"])
@@ -386,11 +383,11 @@ def _publish(registry, *, checkout: Path, report: dict, replace: bool, attest: b
                 for kept in (item for item in report["items"] if item["action"] == "keep"):
                     row = dict(
                         db.execute(
-                            "SELECT * FROM work_items WHERE id=?", (kept["target"],)
+                            WORK_ITEM_ROWS + " WHERE item.id=?", (kept["target"],)
                         ).fetchone()
                     )
                     metadata = db.execute(
-                        "SELECT context_json FROM work_item_execution WHERE work_item_id=?",
+                        "SELECT context_json FROM work_item_execution_payloads WHERE work_item_id=?",
                         (kept["target"],),
                     ).fetchone()
                     if (
@@ -402,11 +399,11 @@ def _publish(registry, *, checkout: Path, report: dict, replace: bool, attest: b
                     for role in ("source", "target"):
                         row = dict(
                             db.execute(
-                                "SELECT * FROM work_items WHERE id=?", (item[role],)
+                                WORK_ITEM_ROWS + " WHERE item.id=?", (item[role],)
                             ).fetchone()
                         )
                         metadata = db.execute(
-                            "SELECT context_json FROM work_item_execution WHERE work_item_id=?",
+                            "SELECT context_json FROM work_item_execution_payloads WHERE work_item_id=?",
                             (item[role],),
                         ).fetchone()
                         if token(row, metadata[0] if metadata else None) != item[role + "_token"]:
@@ -541,7 +538,7 @@ def _publish(registry, *, checkout: Path, report: dict, replace: bool, attest: b
                             (generation, completed_at, key),
                         )
                         db.execute(
-                            "UPDATE work_item_execution SET provenance_json=? WHERE work_item_id=?",
+                            "UPDATE work_item_execution_payloads SET provenance_json=? WHERE work_item_id=?",
                             (json.dumps(provenance), key),
                         )
                         db.executemany(

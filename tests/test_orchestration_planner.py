@@ -879,7 +879,9 @@ def test_registration_migrates_completed_historical_module_configuration(tmp_pat
     old_contract["configuration"] = "historical-anat-scientific-fingerprint"
     with registry.connection(write=True) as database:
         row = database.execute(
-            "SELECT id,revision_fingerprint,command_json FROM work_items WHERE work_item_key=?",
+            """SELECT item.id,item.revision_fingerprint,payload.command_json FROM work_items item
+               JOIN work_item_payloads payload ON payload.work_item_id=item.id
+               WHERE item.work_item_key=?""",
             (work_item.key,),
         ).fetchone()
         lineage = database.execute(
@@ -889,10 +891,14 @@ def test_registration_migrates_completed_historical_module_configuration(tmp_pat
         serialized = json.dumps(old_contract, sort_keys=True, separators=(",", ":"))
         database.execute(
             """UPDATE work_items
-               SET artifact_contract_json=?,artifact_fingerprint=?,
+               SET artifact_fingerprint=?,
                    artifact_state='fresh',artifact_reason='Completed successfully'
                WHERE id=?""",
-            (serialized, fingerprint(old_contract), row["id"]),
+            (fingerprint(old_contract), row["id"]),
+        )
+        database.execute(
+            "UPDATE work_item_payloads SET artifact_contract_json=? WHERE work_item_id=?",
+            (serialized, row["id"]),
         )
         database.execute(
             """INSERT INTO completions(

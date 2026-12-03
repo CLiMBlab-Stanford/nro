@@ -20,6 +20,7 @@ from nro.orchestration.purge_paths import (
 )
 from nro.orchestration.registry import Registry, utcnow
 from nro.orchestration.sql_values import JSON_VALUES, json_values
+from nro.orchestration.work_item_payloads import EXECUTION_ROWS, WORK_ITEM_ROWS
 
 
 def _receipt_rows(
@@ -51,8 +52,13 @@ def _selected_rows(db, table: str, key: str, work_item_ids: set[int]):
     """Read selected work-item rows without scanning a complete registry table."""
     if not work_item_ids:
         return []
+    # The work-item and execution tables keep their documents beside them.
+    selection = {
+        ("work_items", "id"): WORK_ITEM_ROWS + " WHERE item.id",
+        ("work_item_execution", "work_item_id"): EXECUTION_ROWS + " WHERE execution.work_item_id",
+    }.get((table, key), f"SELECT * FROM {table} WHERE {key}")
     return db.execute(
-        f"SELECT * FROM {table} WHERE {key} IN ({JSON_VALUES})",
+        f"{selection} IN ({JSON_VALUES})",
         (json_values(sorted(work_item_ids)),),
     ).fetchall()
 
@@ -191,12 +197,13 @@ def snapshot(
                 SELECT item.id,item.work_item_key,item.module,item.module_lineage_id,
                        item.project,item.participant,item.entities_json,item.artifact_state,
                        item.current_generation,item.revision_fingerprint,
-                       item.artifact_fingerprint,item.input_paths_json,item.output_root,
+                       item.artifact_fingerprint,payload.input_paths_json,item.output_root,
                        item.output_prefix,item.expected_outputs_json,
                        lineage.config_id, lineage.directory_label,
                        lineage.lineage_fingerprint, lineage.configuration_class,
                        attempt.state AS attempt_state, requests.workflow_ids
                 FROM work_items item
+                JOIN work_item_payloads payload ON payload.work_item_id=item.id
                 JOIN module_lineages lineage ON lineage.id=item.module_lineage_id
                 LEFT JOIN latest_attempt attempt ON attempt.work_item_id=item.id
                 LEFT JOIN request_workflows requests ON requests.work_item_id=item.id
