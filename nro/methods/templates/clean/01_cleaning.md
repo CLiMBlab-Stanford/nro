@@ -1,7 +1,7 @@
 ---
 section: Nuisance regression and filtering
-context_version: 1
-requires: [observed, runs, participants, spaces, smoothing_mm, min_trs, gm_mask_threshold, default_temporal_mask, default_confounds, high_pass_hz, low_pass_hz, regress_out_task, detrend, nuisance_variance_explained, minimum_temporal_rank, minimum_temporal_rank_fraction, standardize]
+context_version: 2
+requires: [observed, runs, participants, spaces, smoothing_mm, min_trs, gm_mask_threshold, outlier_kinds, confound_regressors, high_pass_hz, low_pass_hz, regress_out_task, detrend, nuisance_variance_explained, minimum_temporal_rank, minimum_temporal_rank_fraction, standardize]
 ---
 {% if observed %}
 Denoising was applied to {{ runs }} {{ runs | plural("run") }} from
@@ -15,10 +15,12 @@ was positive, data were smoothed with Connectome Workbench
 modeling, and volumetric smoothing was restricted to a gray-matter mask
 thresholded at {{ gm_mask_threshold | num }}.
 
-Frames marked by {% if default_temporal_mask %}any outlier column{% else %}the configured outlier columns{% endif %}
-were censored: they were excluded from model fitting, and their output values
-are model reconstructions. Nuisance regressors were
-{% if default_confounds %}the mean cerebral-cortex signal, averaged over FreeSurfer cortical voxels after scaling each voxel to unit variance, FD, the six rigid-body motion parameters, the first five anatomical CompCor components, and the cosine drift terms{% else %}a configured selection of confound columns, recorded in the methods trace{% endif %}.
+{% if outlier_kinds %}Frames flagged as {{ outlier_kinds | join_and("or") }}
+outliers were censored: they were excluded from model fitting, and their
+output values are model reconstructions.{% endif %}
+{% if confound_regressors %}Nuisance regressors were
+{{ confound_regressors | join_series }}.{% else %}No confound regressors were
+selected.{% endif %}
 A real Fourier basis spanning {{ high_pass_hz | num }} to {{ low_pass_hz | num }} Hz
 was constructed{% if regress_out_task %}, together with task regressors where events were available{% endif %}{% if detrend %} and detrending terms{% endif %}.
 On retained frames, nuisance regressors were projected into this passband,

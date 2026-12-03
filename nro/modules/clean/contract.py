@@ -35,6 +35,11 @@ CLEAN_SIDECAR_FIELDS: dict[str, str] = {
     "Cleaning.LongestCensoredIntervalFrames": "integer",
     "Cleaning.LongestCensoredIntervalSeconds": "number",
     "Cleaning.TemporalMaskColumnCount": "integer",
+    # Confounds-table columns matched by each regex, in table order. Null marks a
+    # sidecar written before nro recorded them. The defaults keep those
+    # artifacts fresh; their published confounds sidecar still lists the columns.
+    "Cleaning.NuisanceColumns": {"kind": "nullable_string_list", "default": None},
+    "Cleaning.TemporalMaskColumns": {"kind": "nullable_string_list", "default": None},
     "Cleaning.PassbandBasisDimension": "integer",
     "Cleaning.PassbandBasisRank": "integer",
     "Cleaning.PassbandBasisConditionNumber": "nullable_number",

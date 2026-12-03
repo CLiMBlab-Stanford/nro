@@ -41,7 +41,10 @@ def _workbench() -> str | None:
     return None
 
 
-requires_workbench = pytest.mark.skipif(_workbench() is None, reason="wb_command unavailable")
+# Resolve once at import: the autouse test fixtures replace the site
+# configuration, so wb_command_path() inside a test names a fixture path.
+WORKBENCH = _workbench()
+requires_workbench = pytest.mark.skipif(WORKBENCH is None, reason="wb_command unavailable")
 
 
 def _options(**changes) -> WorkbenchConfig:
@@ -90,7 +93,7 @@ def _config(
         backend="workbench_correlation_gradient",
         surface_mesh=surface_mesh,
         workbench=options,
-        wb_command=_workbench() or "wb_command",
+        wb_command=WORKBENCH or "wb_command",
     )
 
 

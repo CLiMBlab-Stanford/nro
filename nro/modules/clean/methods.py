@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
+from nro.engine.io import read_public_json
+from nro.methods.confounds import configured_selection, recorded_selection
 from nro.methods.context import ManifestRecord, ModuleMethods, participants
 
 TITLE = "Denoising"
-CONTEXT_VERSION = 1
-
-DEFAULT_CONFOUNDS_REGEX = r"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$"
-DEFAULT_TEMPORAL_MASK_REGEX = ".*outlier.*"
+CONTEXT_VERSION = 2
 
 CONTEXT_FIELDS = {
     "observed": "boolean",
@@ -19,10 +20,8 @@ CONTEXT_FIELDS = {
     "participants": "integer",
     "spaces": "string_list",
     "smoothing_mm": "string_list",
-    "default_confounds": "boolean",
-    "confounds_regex": "string",
-    "default_temporal_mask": "boolean",
-    "temporal_mask_regex": "string",
+    "confound_regressors": "string_list",
+    "outlier_kinds": "string_list",
     "min_trs": "integer",
     "gm_mask_threshold": "number",
     "high_pass_hz": "number",
@@ -37,8 +36,8 @@ CONTEXT_FIELDS = {
 }
 
 CONFIGURATION_FIELDS = {
-    "confounds_regex": "confounds_regex",
-    "temporal_mask_regex": "temporal_mask_regex",
+    "confounds_regex": "confound_regressors",
+    "temporal_mask_regex": "outlier_kinds",
     "min_trs": "min_trs",
     "gm_mask_threshold": "gm_mask_threshold",
     "high_pass": "high_pass_hz",
@@ -62,6 +61,46 @@ METHODS_SILENT = {
 }
 
 
+_CONFOUNDS_SIDECAR = "_desc-confounds_timeseries.json"
+
+
+def _recorded_confounds(manifests: Sequence[ManifestRecord]) -> tuple[list[str], list[str]] | None:
+    """Pool the nuisance and temporal-mask columns that cleaned runs published.
+
+    Each run publishes the confounds it used with a JSON sidecar. Newer sidecars
+    name the two sets in ``TemporalMask.NuisanceColumns`` and
+    ``TemporalMask.TemporalMaskColumns``. Older ones list every published
+    column in ``Columns``, so the run's recorded patterns split them, as
+    cleaning itself selected them. Returns None when no sidecar is readable.
+    """
+    nuisance: list[str] = []
+    mask: list[str] = []
+    found = False
+    for record in manifests:
+        configuration = record.data.get("configuration") or {}
+        for path in record.data.get("public_outputs") or ():
+            if not str(path).endswith(_CONFOUNDS_SIDECAR):
+                continue
+            try:
+                sidecar = read_public_json(Path(str(path)))
+            except (OSError, ValueError):
+                continue
+            temporal = sidecar.get("TemporalMask") or {}
+            if temporal.get("NuisanceColumns") is not None:
+                nuisance.extend(map(str, temporal["NuisanceColumns"]))
+                mask.extend(map(str, temporal.get("TemporalMaskColumns") or ()))
+            elif isinstance(sidecar.get("Columns"), list) and configuration:
+                columns = [str(name) for name in sidecar["Columns"]]
+                confounds = re.compile(str(configuration["confounds_regex"]))
+                outliers = re.compile(str(configuration["temporal_mask_regex"]))
+                nuisance.extend(name for name in columns if confounds.search(name))
+                mask.extend(name for name in columns if outliers.search(name))
+            else:
+                continue
+            found = True
+    return (nuisance, mask) if found else None
+
+
 def methods(
     configuration: Mapping[str, Any],
     manifests: Sequence[ManifestRecord],
@@ -69,7 +108,6 @@ def methods(
     workflow: Mapping[str, Mapping[str, Any]],
 ) -> ModuleMethods:
     """Summarize the cleaning configuration and its fresh run manifests."""
-    del workflow
     spaces = sorted(
         {str(record.data.get("space")) for record in manifests if record.data.get("space")}
     )
@@ -91,18 +129,24 @@ def methods(
         )
         for record in manifests
     }
-    confounds_regex = str(configuration["confounds_regex"])
-    mask_regex = str(configuration["temporal_mask_regex"])
+    recorded = _recorded_confounds(manifests)
+    selection = (
+        recorded_selection(*recorded, workflow)
+        if recorded is not None
+        else configured_selection(
+            str(configuration["confounds_regex"]),
+            str(configuration["temporal_mask_regex"]),
+            workflow,
+        )
+    )
     context = {
         "observed": bool(manifests),
         "runs": len(runs),
         "participants": participants(manifests),
         "spaces": spaces,
         "smoothing_mm": smoothing,
-        "default_confounds": confounds_regex == DEFAULT_CONFOUNDS_REGEX,
-        "confounds_regex": confounds_regex,
-        "default_temporal_mask": mask_regex == DEFAULT_TEMPORAL_MASK_REGEX,
-        "temporal_mask_regex": mask_regex,
+        "confound_regressors": selection["regressors"],
+        "outlier_kinds": selection["outliers"],
         "min_trs": int(configuration["min_trs"]),
         "gm_mask_threshold": float(configuration["gm_mask_threshold"]),
         "high_pass_hz": float(configuration["high_pass"]),
