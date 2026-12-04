@@ -24,6 +24,18 @@ for argument do
 done
 if [ "$upgrade" = true ]; then
     fail() { echo "Upgrade incomplete: $*" >&2; exit 1; }
+    # Without --maintain, ./install in a shared checkout only connects the
+    # caller, so moving the shared code would leave the installation running
+    # its old release. Refuse before changing the checkout.
+    if [ -r "$root/.nro-installation.json" ] &&
+        grep -Eq '"mode"[[:space:]]*:[[:space:]]*"shared"' "$root/.nro-installation.json"; then
+        maintaining=false
+        for argument do
+            if [ "$argument" = --maintain ]; then maintaining=true; fi
+        done
+        [ "$maintaining" = true ] ||
+            fail "a shared installation upgrades only with --maintain; run nro install --upgrade --maintain"
+    fi
     command -v git >/dev/null 2>&1 || fail "--upgrade needs git"
     top=$(git -C "$root" rev-parse --show-toplevel 2>/dev/null) ||
         fail "$root is not a Git checkout"

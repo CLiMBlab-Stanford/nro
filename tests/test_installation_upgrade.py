@@ -79,6 +79,19 @@ def test_upgrade_refuses_changes_and_development_branches(checkout):
     assert "the checkout is on dev" in result.stderr
 
 
+def test_shared_upgrade_requires_maintenance_before_moving_the_checkout(checkout):
+    origin, clone = checkout
+    (clone / ".nro-installation.json").write_text('{\n  "mode": "shared"\n}\n')
+    before = _git(clone, "rev-parse", "HEAD")
+    result = _install(clone, "--upgrade")
+    assert result.returncode != 0
+    assert "upgrades only with --maintain" in result.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+    maintained = _install(clone, "--upgrade", "--maintain")
+    assert "Updated main to v0.2.0" in maintained.stdout
+    assert _git(clone, "rev-parse", "HEAD") == _git(origin, "rev-parse", "v0.2.0^{commit}")
+
+
 def test_nro_install_runs_the_checkouts_install(monkeypatch, capsys):
     from nro.bin import install
 
