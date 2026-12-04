@@ -12,5 +12,8 @@ the configured number of top candidates.
 
 The files were copied byte-for-byte from `climbprep/climbprep/resources/`,
 where they support the reference-correlation code in `climbprep.parcellate`.
-They are scientific inputs. Do not modify or silently replace them, because
-changing one changes the inputs of every networks work item.
+They are scientific inputs, but artifact contracts identify them by
+`LABELING_REFERENCES_VERSION` in `nro/definitions/network_references.py`, not by
+path. Do not modify or replace a map without incrementing that version and
+adding a networks contract migration. Otherwise existing labeled networks stay
+fresh even though their labels came from the old map.

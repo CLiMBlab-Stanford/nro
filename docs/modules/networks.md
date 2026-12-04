@@ -139,14 +139,24 @@ reproducibility between fits.
 
 ## Labels
 
-When `labeling.enabled` is true, nro projects the 15 DU15 maps and the LanA
-reference into the target geometry, using anatomical transforms and surface
+When `labeling.enabled` is true, nro projects the reference maps listed in
+`labeling.references` into the target geometry. The default list selects all
+16 packaged maps: `lana` for the LanA language atlas, and `aud`, `cgop`,
+`datna`, `datnb`, `dna`, `dnb`, `fpna`, `fpnb`, `lang`, `pmppr`, `salpmn`,
+`smota`, `smotb`, `visc`, and `visp` for the 15 DU15 networks. Projection uses
+anatomical transforms and surface sampling as needed. using anatomical transforms and surface
 sampling as needed. It averages reference values within microparcels and
 computes spatial correlations with each candidate network map. For each
 reference it keeps the `candidates_per_reference` most similar networks
 (default three), in order. One network can receive labels from several
 references, and networks that no reference selects keep numeric identifiers.
 The correlations and ranks are retained.
+
+The labels sidecar records the selected identifiers, the SHA-256 digest of each
+map, and the reference version. The maps ship with nro, so freshness does not
+track their file paths. Changing `labeling.references` changes the networks
+configuration. A change to a map's contents comes with a new reference version
+in nro, which makes earlier networks artifacts stale.
 
 These labels are spatial heuristics. They are not functional localizer results
 or ground truth.

@@ -7,6 +7,7 @@ from typing import Any
 
 from nro.methods.context import ManifestRecord, ModuleMethods, participants
 from nro.methods.report import MethodsReportError
+from nro.modules.networks.references import REFERENCE_ATLASES, REFERENCE_IDENTIFIERS
 
 TITLE = "Individualized networks"
 CONTEXT_VERSION = 1
@@ -33,6 +34,9 @@ CONTEXT_FIELDS = {
     "clustering_reassignment_ratio": "number",
     "labeling": "boolean",
     "candidates_per_reference": "integer",
+    "all_references": "boolean",
+    "du15_references": "string_list",
+    "language_reference": "boolean",
 }
 
 _SEED = "Fixed seed for reproducibility; recorded in the configuration and manifests."
@@ -55,6 +59,7 @@ CONFIGURATION_FIELDS = {
     "clustering.reassignment_ratio": "clustering_reassignment_ratio",
     "labeling.enabled": "labeling",
     "labeling.candidates_per_reference": "candidates_per_reference",
+    "labeling.references": "all_references",
 }
 
 METHODS_SILENT = {
@@ -66,6 +71,13 @@ METHODS_SILENT = {
 }
 
 SUPPORTED_STRATEGIES = ("ica", "ica_correlation", "clustering")
+
+# Network abbreviations as they appear in the packaged DU15 file names.
+_DU15_NAMES = {
+    atlas.identifier: atlas.filename.removeprefix("DU15_").split(".")[0].replace("_", "-")
+    for atlas in REFERENCE_ATLASES
+    if atlas.filename.startswith("DU15_")
+}
 
 
 def methods(
@@ -98,6 +110,7 @@ def methods(
     ica = configuration["ica"]
     clustering = configuration["clustering"]
     labeling = configuration["labeling"]
+    selected = tuple(labeling["references"])
     source = workflow.get(str(configuration["connectivity_source"]), {})
     context = {
         "observed": bool(manifests),
@@ -121,5 +134,10 @@ def methods(
         "clustering_reassignment_ratio": float(clustering["reassignment_ratio"]),
         "labeling": bool(labeling["enabled"]),
         "candidates_per_reference": int(labeling["candidates_per_reference"]),
+        "all_references": list(selected) == list(REFERENCE_IDENTIFIERS),
+        "du15_references": [
+            _DU15_NAMES[identifier] for identifier in selected if identifier in _DU15_NAMES
+        ],
+        "language_reference": "lana" in selected,
     }
     return ModuleMethods(context=context)

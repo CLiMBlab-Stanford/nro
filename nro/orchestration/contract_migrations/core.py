@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
@@ -190,7 +191,47 @@ class MapValues:
         """Leave current values unchanged."""
 
 
-Operation = AddField | AddFieldWhen | RenameField | RemoveField | MapValues
+@dataclass(frozen=True)
+class RemoveInputs:
+    """Remove recorded inputs that a contract no longer identifies by path.
+
+    Use this only for files that now enter the contract by another identity,
+    such as resources packaged with the nro source and identified by a
+    version number. ``pattern`` is a regular expression searched in each
+    recorded input path.
+    """
+
+    pattern: str
+    replacement: str
+
+    def __init__(self, pattern: str, *, replacement: str) -> None:
+        """Declare the removed paths and the field that now identifies them."""
+        re.compile(pattern)
+        if not replacement.strip():
+            raise ValueError("Removed contract inputs must name their replacement identity")
+        object.__setattr__(self, "pattern", pattern)
+        object.__setattr__(self, "replacement", replacement)
+
+    def apply_historical(self, document: dict[str, Any]) -> None:
+        """Drop matching paths from a recorded ``inputs`` list."""
+        inputs = document.get("inputs")
+        if isinstance(inputs, list):
+            document["inputs"] = [
+                item
+                for item in inputs
+                if not (isinstance(item, str) and re.search(self.pattern, item))
+            ]
+
+    def apply_default(self, document: dict[str, Any]) -> None:
+        """Drop matching paths from current input as well."""
+        self.apply_historical(document)
+
+    def matches(self, path: str) -> bool:
+        """Return whether one recorded input path is removed."""
+        return re.search(self.pattern, path) is not None
+
+
+Operation = AddField | AddFieldWhen | RenameField | RemoveField | MapValues | RemoveInputs
 
 
 @dataclass(frozen=True)

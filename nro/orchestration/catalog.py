@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Mapping
 
+from nro.definitions.network_references import LABELING_REFERENCES_VERSION
 from nro.modules import MODULE_NAMES
 from nro.modules.anat.contract import (
     anatomical_output_contract,
@@ -81,7 +82,12 @@ def _microparcellation_processing_contract() -> Mapping[str, object]:
 
 
 def _networks_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": networks_output_contract()}
+    # Packaged reference maps are versioned with the source, not planned as
+    # inputs. The version is recorded whether or not labeling is enabled.
+    return {
+        "output_metadata": networks_output_contract(),
+        "labeling_references": LABELING_REFERENCES_VERSION,
+    }
 
 
 def _fcgradients_processing_contract() -> Mapping[str, object]:

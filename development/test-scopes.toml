@@ -72,8 +72,8 @@ boundaries = ["tests/test_networks_module.py", "tests/test_scene.py"]
 downstream = ["networks"]
 
 [scope.networks]
-paths = ["nro/modules/networks/**", "tests/test_networks_module.py"]
-tests = ["tests/test_networks_module.py"]
+paths = ["nro/modules/networks/**", "tests/test_networks_module.py", "tests/test_networks_references.py"]
+tests = ["tests/test_networks_module.py", "tests/test_networks_references.py"]
 boundaries = ["tests/test_scene.py", "tests/test_render.py"]
 
 [scope.contrasts]

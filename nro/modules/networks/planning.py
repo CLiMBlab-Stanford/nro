@@ -9,7 +9,6 @@ from nro.engine.targets import is_surface_space, smoothing_entity_value
 from nro.modules.dynconn.contract import dynconn_output_paths
 from nro.modules.microparcellation.contract import microparcellation_output_paths
 from nro.modules.networks.paths import fixed_output_paths
-from nro.modules.networks.references import reference_paths
 from nro.orchestration.contracts import WorkItemSpec
 from nro.orchestration.planning_context import SubjectPlanningContext
 
@@ -33,7 +32,6 @@ def plan_work_items(
         bids_root=context.bids_root,
     )
     base_prefix = context.sub_id
-    labeling_enabled = bool(values["labeling"]["enabled"])
     anat = upstream["anat"][0]
     anat_label = context.registered.directories["anat"]
     result: list[WorkItemSpec] = []
@@ -74,7 +72,6 @@ def plan_work_items(
                         anat_id=anat_label,
                         bids_root=context.bids_root,
                     ),
-                    *(reference_paths() if labeling_enabled else ()),
                 ),
                 output_root=output_root,
                 output_prefix=prefix,

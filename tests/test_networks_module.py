@@ -17,6 +17,7 @@ from nro.engine.cifti import (
 )
 from nro.engine.images import write_cifti_dense_scalar
 from nro.modules.microparcellation.cifti import write_pconn, write_volume_dlabel
+from nro.modules.networks import references as references_module
 from nro.modules.networks.clustering import clustering_membership
 from nro.modules.networks.config import (
     ClusteringConfig,
@@ -603,9 +604,8 @@ def test_projects_mni_reference_onto_volumetric_cifti(tmp_path: Path, monkeypatc
     reference_data = np.arange(8, dtype=np.float32).reshape(mask.shape)
     reference_path = tmp_path / "reference.nii.gz"
     nib.save(nib.Nifti1Image(reference_data, np.eye(4)), reference_path)
-    monkeypatch.setattr(
-        "nro.modules.networks.references.REFERENCE_ATLASES",
-        (ReferenceAtlas("test", str(reference_path)),),
+    monkeypatch.setitem(
+        references_module._BY_IDENTIFIER, "test", ReferenceAtlas("test", str(reference_path))
     )
 
     projected = project_references_to_cifti(
@@ -614,6 +614,7 @@ def test_projects_mni_reference_onto_volumetric_cifti(tmp_path: Path, monkeypatc
         source_surfaces=(),
         anatomical_reference=None,
         mni_to_t1w_transform=None,
+        identifiers=("test",),
     )
 
     np.testing.assert_array_equal(projected["test"], reference_data[mask])
@@ -630,9 +631,8 @@ def test_native_reference_projection_loads_ants_composite_transform(
     nib.save(nib.Nifti1Image(reference_data, np.eye(4)), reference_path)
     transform_path = tmp_path / "mni_to_t1w.h5"
     transform_path.touch()
-    monkeypatch.setattr(
-        "nro.modules.networks.references.REFERENCE_ATLASES",
-        (ReferenceAtlas("test", str(reference_path)),),
+    monkeypatch.setitem(
+        references_module._BY_IDENTIFIER, "test", ReferenceAtlas("test", str(reference_path))
     )
 
     calls: list[tuple[str, str | None]] = []
@@ -656,6 +656,7 @@ def test_native_reference_projection_loads_ants_composite_transform(
         source_surfaces=(),
         anatomical_reference=reference_path,
         mni_to_t1w_transform=transform_path,
+        identifiers=("test",),
     )
 
     assert calls == [(str(transform_path), None)]
