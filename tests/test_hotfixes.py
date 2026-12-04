@@ -1197,3 +1197,100 @@ def test_purge_hotfix_runs_through_branch_purge(monkeypatch) -> None:
     assert args.project == ["ev"] and args.dry_run and not args.force
     assert kwargs["defect_roots"].__name__ == "purge_roots"
     assert "v0480-afni-oblique-grid" in kwargs["title"]
+
+
+def _legacy_graph(tmp_path: Path):
+    """Return a clean parent in its pre-0.54.4 form and a child citing it by raw fingerprint."""
+    from copy import deepcopy
+
+    from nro.orchestration.artifact_resolution import scientific_contracts
+    from nro.orchestration.catalog import module_descriptor
+    from tests.test_artifact_resolution import graph
+
+    current = module_descriptor("clean").processing_contract()
+    legacy = deepcopy(current)
+    for name in ("Cleaning.NuisanceColumns", "Cleaning.TemporalMaskColumns"):
+        del legacy["output_metadata"]["sidecar_fields"][name]
+    parent, child = graph(tmp_path)
+    parent = parent.evolve(module="clean", processing=current)
+    expected = scientific_contracts((parent, child))
+    old_parent = scientific_contracts((parent.evolve(processing=legacy), child))["parent"]
+    old_child = deepcopy(expected["child"])
+    old_child["dependencies"] = [fingerprint(old_parent)]
+    old_child["inputs"] = [{**old_child["inputs"][0], "artifact": fingerprint(old_parent)}]
+    return old_parent, expected["parent"], old_child, expected["child"]
+
+
+def test_canonical_parent_reference_hotfix_rewrites_identified_citations(tmp_path: Path) -> None:
+    from nro.orchestration.hotfixes.v0544_canonical_parent_references import _Item, plan_rewrite
+
+    old_parent, new_parent, old_child, new_child = _legacy_graph(tmp_path)
+    table = "work_item_execution_payloads"
+
+    def items(parent_contract, *, fresh=True, source="parent-artifact"):
+        return {
+            1: _Item({table: parent_contract}, fresh, "parent-artifact", {}),
+            2: _Item({table: old_child}, True, "child-artifact", {1: source}, parents=(1,)),
+        }
+
+    # The child cites the recorded legacy parent form.
+    rewrite = plan_rewrite(items(old_parent))
+    assert rewrite.contracts == {(table, 2): new_child} and not rewrite.unresolved
+    # The parent was re-recorded in its new form, but the child read that same artifact.
+    assert plan_rewrite(items(new_parent)).contracts == {(table, 2): new_child}
+    # Applying the result again changes nothing.
+    rewritten = items(old_parent)
+    rewritten[2].contracts[table] = new_child
+    assert plan_rewrite(rewritten).contracts == {}
+    # A parent rebuilt or invalidated since the child read it is not vouched for.
+    for changed in (items(new_parent, source="older-artifact"), items(new_parent, fresh=False)):
+        rewrite = plan_rewrite(changed)
+        assert rewrite.contracts == {} and 2 in rewrite.unresolved
+
+
+def test_canonical_parent_reference_hotfix_rewrites_matching_receipts(tmp_path: Path) -> None:
+    from nro.orchestration.hotfixes.v0544_canonical_parent_references import (
+        _Item,
+        plan_receipts,
+        plan_rewrite,
+    )
+    from nro.orchestration.ownership import ownership_record_fingerprint
+
+    old_parent, _new_parent, old_child, new_child = _legacy_graph(tmp_path)
+    table = "work_item_execution_payloads"
+    lineage = tmp_path / "derivatives/nro/child/main-x"
+    (lineage / ".nro").mkdir(parents=True)
+    (lineage / ".nro/lineage.json").write_text("{}")
+    receipt_path = lineage / ".nro/work_items/child/abc.json"
+    receipt_path.parent.mkdir(parents=True)
+
+    def write(contract):
+        receipt = {"owner": "nro", "scientific_contract": contract, "recorded_at": "then"}
+        receipt["record_fingerprint"] = ownership_record_fingerprint(receipt)
+        receipt_path.write_text(json.dumps(receipt))
+
+    items = {
+        1: _Item({table: old_parent}, True, "parent-artifact", {}),
+        2: _Item(
+            {table: old_child},
+            True,
+            "child-artifact",
+            {1: "parent-artifact"},
+            parents=(1,),
+            module="child",
+            receipt_key="child:abc",
+            output_root=lineage / "sub-01",
+        ),
+    }
+    rewrite = plan_rewrite(items)
+    write(old_child)
+    receipts, outcomes = plan_receipts(items, rewrite)
+    assert outcomes == {"rewritten": 1}
+    updated = receipts[receipt_path]
+    assert updated["scientific_contract"]["dependencies"] == new_child["dependencies"]
+    assert updated["scientific_contract"]["inputs"] == new_child["inputs"]
+    assert updated["record_fingerprint"] == ownership_record_fingerprint(updated)
+    write(updated["scientific_contract"])
+    assert plan_receipts(items, rewrite) == ({}, {"current": 1})
+    write({**old_child, "dependencies": ["unrelated"]})
+    assert plan_receipts(items, rewrite) == ({}, {"unmatched": 1})

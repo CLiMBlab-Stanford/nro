@@ -398,6 +398,29 @@ nro hotfix v0480-afni-oblique-grid -P PROJECT --dry-run
 nro hotfix v0480-afni-oblique-grid -P PROJECT
 ```
 
+`v0544-canonical-parent-references` is a record-repair hotfix that also
+rewrites ownership receipts. Before 0.54.4, a scientific contract cited each
+parent by the fingerprint of the parent's stored contract. A compatible change
+to a parent's recorded form then made every consumer look stale, although the
+parent stayed fresh. In December 2026 a new `clean` sidecar field caused
+`dynconn` and `networks` work to rerun this way. Since 0.54.4, contracts cite
+the parent's canonical fingerprint. The hotfix rewrites the citations in the
+scheduler's recorded contracts and in each work item's ownership receipt to
+that form. It recomputes nothing and changes no work-item state.
+
+The hotfix rewrites a citation only when it identifies the parent. Either it
+equals the fingerprint of a recorded form of the parent's contract, or the
+consumer recorded reading the parent's current work-item contract and the
+parent is still fresh. A receipt is rewritten only when its citations equal the
+recorded ones. Anything else is left alone and counted in the preview. Run it
+right after installing 0.54.4 and before submitting new requests, since an
+admission in between invalidates the consumers once more:
+
+```bash
+nro hotfix v0544-canonical-parent-references -P PROJECT --dry-run
+nro hotfix v0544-canonical-parent-references -P PROJECT
+```
+
 ## `nro publish`
 
 `nro publish` copies the public outputs of a completed request into a new

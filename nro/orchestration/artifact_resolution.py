@@ -126,7 +126,8 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
 
     Output members retain their relative paths. Direct source/resource paths
     remain exact. Paths inside a declared upstream artifact become references
-    to that producer's scientific contract and relative member. No arbitrary
+    to the canonical fingerprint of that producer's scientific contract and
+    a relative member. No arbitrary
     path prefix, processing field, or dependency is discarded.
     """
     by_key = {item.key: item for item in work_items}
@@ -134,6 +135,9 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
         raise ValueError("Work-item graph contains duplicate keys")
     validate_output_ownership(work_items)
     result: dict[str, dict] = {}
+    # Children cite a parent by its canonical fingerprint, so a compatible
+    # migration of the parent's stored form does not change the child.
+    references: dict[str, str] = {}
     pending = set(by_key)
     while pending:
         ready = sorted(key for key in pending if set(by_key[key].dependencies) <= result.keys())
@@ -145,7 +149,7 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
             inputs = []
             for path in spec.input_paths:
                 resolved = _logical_path(path)
-                references = []
+                producers = []
                 for parent in parents:
                     root = _logical_path(parent.output_root)
                     if not resolved.is_relative_to(root):
@@ -155,15 +159,15 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
                         resolved.name == prefix or resolved.name.startswith(prefix + "_")
                     ):
                         continue
-                    references.append(
+                    producers.append(
                         {
-                            "artifact": fingerprint(result[parent.key]),
+                            "artifact": references[parent.key],
                             "member": str(resolved.relative_to(root)),
                         }
                     )
-                if len(references) > 1:
+                if len(producers) > 1:
                     raise ValueError(f"Direct input has ambiguous producer ownership: {path}")
-                inputs.append(references[0] if references else {"source": str(resolved)})
+                inputs.append(producers[0] if producers else {"source": str(resolved)})
             root = _logical_path(spec.output_root)
             members = []
             for path in spec.expected_outputs:
@@ -177,7 +181,7 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
                 "module": spec.module,
                 "entities": dict(sorted(spec.entities.items())),
                 "configuration": spec.config_fingerprint,
-                "dependencies": sorted(fingerprint(result[parent.key]) for parent in parents),
+                "dependencies": sorted(references[parent.key] for parent in parents),
                 "inputs": sorted(inputs, key=fingerprint),
                 "output": {
                     "prefix": spec.output_prefix,
@@ -186,6 +190,7 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
                 },
                 "processing": dict(spec.contract.processing),
             }
+            references[key] = scientific_contract_fingerprint(result[key])
             pending.remove(key)
     return result
 

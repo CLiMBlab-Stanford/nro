@@ -480,12 +480,12 @@ def _assess_direct_inputs(
 ) -> tuple[str | None, str | None]:
     """Compare one work item's selected source universe with its compiled graph.
 
-    A project-scope work item selects no raw source files, so there is nothing
-    to compare.
+    A project-scope work item or a study analysis selects no raw source files,
+    so there is nothing to compare.
     """
     from nro.orchestration.contracts import is_project_scope
 
-    if registered_only or is_project_scope(row):
+    if registered_only or is_project_scope(row) or row["module"] == "analyses":
         return None, None
 
     from nro.definitions.hardware import gradient_unwarping_records

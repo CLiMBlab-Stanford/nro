@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from nro.definitions.store import fingerprint
 from nro.orchestration.artifact_resolution import (
     ArtifactCandidate,
     scientific_contract_fingerprint,
@@ -60,7 +59,7 @@ def test_contracts_ignore_owned_locations_and_registry_keys(tmp_path):
     assert first["child"] == second["feature:child"]
     assert first["child"]["inputs"] == [
         {
-            "artifact": fingerprint(first["parent"]),
+            "artifact": scientific_contract_fingerprint(first["parent"]),
             "member": "sub-01_result.nii",
         }
     ]
@@ -272,3 +271,22 @@ def test_debug_bids_cannot_supply_scientific_inputs(tmp_path):
     raw.symlink_to(debug, target_is_directory=True)
     with pytest.raises(ValueError, match="not selected"):
         context.input_path(raw / "sub-01_T1w.nii.gz")
+
+
+def test_compatible_parent_migration_keeps_child_contract(tmp_path):
+    """Dec 2026: a new clean sidecar-field kind made every dynconn item look stale."""
+    from copy import deepcopy
+
+    from nro.orchestration.catalog import module_descriptor
+
+    current = module_descriptor("clean").processing_contract()
+    legacy = deepcopy(current)
+    fields = legacy["output_metadata"]["sidecar_fields"]
+    for name in ("Cleaning.NuisanceColumns", "Cleaning.TemporalMaskColumns"):
+        del fields[name]
+    parent, child = graph(tmp_path)
+    parent = parent.evolve(module="clean", processing=current)
+    old = parent.evolve(processing=legacy)
+    before, after = scientific_contracts((old, child)), scientific_contracts((parent, child))
+    assert before["parent"] != after["parent"]
+    assert before["child"] == after["child"]
