@@ -181,6 +181,7 @@ explicitly. nro does not orthogonalize modulators automatically.
 | `Sum` | Sum aligned event variables into required `Output`; optional `Weights` must match inputs. |
 | `Product` | Multiply aligned event variables into required `Output`. |
 | `Rename` | Rename each exact `Input` to the matching name in `Output`. Inputs that share an output are added. Absent inputs are skipped. |
+| `Replace` | Recode values of exact event columns with the `Replace` mapping, before `Factor`. Only `Attribute: value` is supported. Unnamed values are unchanged, and mapping keys absent from a run have no effect. |
 | `Select` | Keep only the named variables. Select indicators after `Factor` to restrict modeled categories. |
 | `Convolve` | Apply explicit `Model: spm` or `glover`. No amplitude transformations may follow convolution. |
 
@@ -208,33 +209,39 @@ zero amplitude. A selected predictor with nonfinite values is an error.
 
 ### Standard names across task variants
 
-Task variants often label the same condition differently. `Rename` gives each
-label one standard name, so a pooled model can define its contrasts once:
+Task variants often label the same condition differently. `Replace` recodes
+each label to one standard value before `Factor`, so a pooled model can define
+its contrasts once:
 
 ```yaml
 tasks: [LangLoc, SWJNDeluxe]
-predictors: [S, N, trial_type.*]
+predictors: [trial_type.*]
 transformations:
+  - Name: Replace
+    Input: trial_type
+    Replace: {NW: N, S_1: S, S_2: S, N_1: N, N_2: N}
   - Name: Factor
     Input: trial_type
-  - Name: Rename
-    Input: [trial_type.S, trial_type.N, trial_type.NW]
-    Output: [S, N, N]
 contrasts:
-  S-N: {S: 1, N: -1}
+  S-N: {trial_type.S: 0.5, trial_type.N: -0.5}
 ```
 
-`Input` and `Output` are parallel lists of exact variable names; a renamed
-input no longer exists afterwards. Each run uses whichever inputs it has. A
-`LangLoc` run gets `N` from `N`, and a `SWJNDeluxe` run gets it from `NW`. An
-output whose inputs are all absent from a run is treated like an absent factor
-level: a predictor list or contrast may still name it.
+Each run uses whichever labels it has. A `SWJNDeluxe` run gets `trial_type.N`
+from `NW`, and a block-coded run gets `trial_type.S` from every `S_` block.
+Labels recoded to the same value become one category. Replacement is
+simultaneous, so `{A: B, B: A}` swaps two labels. `Replace` must precede the
+`Factor` of its column. A numeric column needs numeric keys and values; other
+columns need strings and match exact text. This is the pybids `Replace`
+transformation, so the model is portable to other pybids-based tools.
 
-When a run has several inputs that share an output, their amplitudes are added,
-which collapses those conditions into one predictor. This lets a model fit a
-coarser contrast without editing `events.tsv`. Repeated outputs are an nro
-extension to the pybids `Rename` transformation. An output that already names
-another variable is an error.
+`Rename` can also merge conditions after `Factor`. Its `Input` and `Output` are
+parallel lists of exact variable names, and a renamed input no longer exists
+afterwards. Inputs absent from a run are skipped, and an output whose inputs
+are all absent is treated like an absent factor level. When a run has several
+inputs that share an output, their amplitudes are added. Repeated outputs are
+an nro extension: pybids `Rename` keeps only the last such input, so a model
+that relies on them fits a different design under pybids. An output that
+already names another variable is an error.
 
 ## Advanced Stats Models blocks
 

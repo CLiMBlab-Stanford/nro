@@ -1343,6 +1343,97 @@ def test_rename_maps_and_collapses_event_variables():
     assert_allclose(swapped["x"], [3, 4])
 
 
+def test_replace_merges_categories_before_factor():
+    from nro.modules.contrasts.models import event_design
+    from nro.modules.contrasts.transforms import canonical_transform, event_variables
+
+    mapping = {f"S_{i}": "S" for i in range(1, 9)} | {"NW": "N"}
+    mapping |= {f"N_{i}": "N" for i in range(1, 9)}
+    replace = {"Name": "Replace", "Input": "trial_type", "Replace": mapping}
+    factor = {"Name": "Factor", "Input": "trial_type"}
+    blocks = pd.DataFrame({"trial_type": ["S_1", "N_1", "S_2", "N_2", "W"]})
+    sparse, absent, _ = event_variables(blocks, {"Instructions": [replace, factor]})
+    assert set(sparse) == {"trial_type.S", "trial_type.N", "trial_type.W"}
+    assert_allclose(sparse["trial_type.S"], [1, 0, 1, 0, 0])
+    assert_allclose(sparse["trial_type.N"], [0, 1, 0, 1, 0])
+    # Mapping keys that a run lacks change nothing.
+    plain = pd.DataFrame({"trial_type": ["S", "NW", None]})
+    sparse, _, _ = event_variables(plain, {"Instructions": [replace, factor]})
+    assert set(sparse) == {"trial_type.S", "trial_type.N"}
+    assert_allclose(sparse["trial_type.N"], [0, 1, 0])
+
+    # The design matches the equivalent repeated-output Rename.
+    rename = {
+        "Name": "Rename",
+        "Input": [f"trial_type.{k}" for k in mapping],
+        "Output": list(mapping.values()),
+    }
+    timed = blocks.assign(onset=[0.0, 10.0, 20.0, 30.0, 40.0], duration=4.0)
+    frames = pd.DataFrame(index=np.arange(30))
+    replaced = event_design(
+        {
+            "Transformations": {"Instructions": [replace, factor]},
+            "Model": {"X": ["trial_type.S", "trial_type.N", 1]},
+        },
+        timed,
+        frames,
+        2.0,
+    )
+    renamed = event_design(
+        {"Transformations": {"Instructions": [factor, rename]}, "Model": {"X": ["S", "N", 1]}},
+        timed,
+        frames,
+        2.0,
+    )
+    assert_allclose(replaced.to_numpy(), renamed.to_numpy())
+
+    # Replacement is simultaneous, so swapped labels do not chain.
+    swap = {"Name": "Replace", "Input": "trial_type", "Replace": {"A": "B", "B": "A"}}
+    sparse, _, _ = event_variables(
+        pd.DataFrame({"trial_type": ["A", "B", "B"]}), {"Instructions": [swap, factor]}
+    )
+    assert_allclose(sparse["trial_type.A"], [0, 1, 1])
+
+    numeric = pd.DataFrame({"code": [1, 2, 3], "label": ["a", "b", "c"]})
+    recode = {"Name": "Replace", "Input": "code", "Replace": {1: 10, 3: 30.5}}
+    sparse, _, _ = event_variables(numeric, {"Instructions": [recode]})
+    assert_allclose(sparse["code"], [10, 2, 30.5])
+
+    assert canonical_transform(
+        {"Name": "Replace", "Input": "trial_type", "Replace": {"b": "x", "a": "x"}}
+    ) == canonical_transform(
+        {
+            "Name": "Replace",
+            "Input": ["trial_type"],
+            "Replace": {"a": "x", "b": "x"},
+            "Attribute": "value",
+        }
+    )
+
+    def run(instructions, events=numeric):
+        return event_variables(events, {"Instructions": instructions})
+
+    with pytest.raises(ValueError, match="Replace must precede Factor of trial_type"):
+        run([factor, replace], blocks)
+    with pytest.raises(ValueError, match="only Attribute: value"):
+        run([{**recode, "Attribute": "onset"}])
+    with pytest.raises(ValueError, match="Missing event column for Replace: q"):
+        run([{**recode, "Input": "q"}])
+    with pytest.raises(ValueError, match="distinct exact column names"):
+        run([{**recode, "Input": "co*"}])
+    with pytest.raises(ValueError, match="nonempty mapping"):
+        run([{**recode, "Replace": {}}])
+    with pytest.raises(ValueError, match="nonempty strings or finite numbers"):
+        run([{**recode, "Replace": {1: True}}])
+    with pytest.raises(ValueError, match="column code must be numbers"):
+        run([{**recode, "Replace": {1: "one"}}])
+    with pytest.raises(ValueError, match="column label must be strings"):
+        run([{**recode, "Input": "label", "Replace": {1: "one"}}])
+    convolve = {"Name": "Convolve", "Input": "code"}
+    with pytest.raises(ValueError, match="precede convolution"):
+        run([convolve, recode])
+
+
 def test_node_prefixes_keep_the_task_only_for_multi_task_models(tmp_path: Path) -> None:
     prefix = "sub-01_task-taskB_model-main_smoothing-2_space-fsnative"
     node = {"Name": "run", "Level": "Run"}
