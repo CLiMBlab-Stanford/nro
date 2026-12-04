@@ -2,8 +2,9 @@
 
 ``nro install`` runs the ``./install`` script of the checkout that the current
 ``nro`` command runs from, with the given options. ``nro install --upgrade``
-first moves the checkout to the newest release on ``main``; add ``--maintain``
-for a shared installation. A first installation runs ``./install`` from the
+first moves the checkout to the newest release on ``main``. A shared
+installation requires ``--maintain`` with ``--upgrade`` and refuses before
+moving its checkout without it. A first installation runs ``./install`` from the
 repository root instead.
 """
 

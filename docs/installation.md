@@ -385,8 +385,10 @@ from `origin`, then fast-forwards `main` to the newest release tag on
 It then runs the new release's own `./install` with the other options, because
 the installer may differ between releases. It refuses a checkout with
 uncommitted changes to tracked files, and one on another branch: development
-checkouts follow their branch instead. If the checkout already includes the
-newest release, it reinstalls the current one.
+checkouts follow their branch instead. In a shared checkout it also requires
+`--maintain`. Without it, `./install` only connects the calling user, so moving
+the shared code would leave the installation running its old release. If the
+checkout already includes the newest release, it reinstalls the current one.
 
 Before it activates a release, maintenance caches a fingerprint of every
 registered work item's scientific contract, computed by the new release. Later
