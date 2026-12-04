@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 from dataclasses import dataclass
@@ -76,6 +77,8 @@ class SnapshotIndex:
         """Use the given rows, or read the site snapshot on first use."""
         self._rows = rows
         self.branch = branch
+        self._by_unit: dict[tuple, list[dict]] | None = None
+        self._lineages: dict[tuple, list[dict]] = {}
 
     @property
     def rows(self) -> list[dict]:
@@ -93,6 +96,12 @@ class SnapshotIndex:
 
     def lineages(self, project, module, *, workflow, config):
         """Return the lineages that a workflow or configuration ID selects."""
+        key = (project, module, workflow, config)
+        if key not in self._lineages:
+            self._lineages[key] = self._find_lineages(project, module, workflow, config)
+        return self._lineages[key]
+
+    def _find_lineages(self, project, module, workflow, config):
         found = {}
         for row in self.rows:
             if row.get("module") != module or row.get("project") != project:
@@ -113,15 +122,18 @@ class SnapshotIndex:
 
     def work_items(self, project, module, directory_label, participant):
         """Return one participant's work items for one lineage."""
+        if self._by_unit is None:
+            self._by_unit = {}
+            for row in self.rows:
+                unit = (
+                    row.get("project"),
+                    row.get("module"),
+                    row.get("directory_label"),
+                    str(row.get("participant")),
+                )
+                self._by_unit.setdefault(unit, []).append(row)
         result = []
-        for row in self.rows:
-            if (
-                row.get("project") != project
-                or row.get("module") != module
-                or row.get("directory_label") != directory_label
-                or str(row.get("participant")) != participant
-            ):
-                continue
+        for row in self._by_unit.get((project, module, directory_label, participant), ()):
             entities = row.get("entities")
             if entities is None:
                 entities = json.loads(row.get("entities_json") or "{}")
@@ -238,8 +250,31 @@ def resolve_lineage(
 
 
 def _upstream_files(item: Mapping[str, Any]) -> list[Path]:
-    root = Path(item["output_root"])
-    prefix = item.get("output_prefix")
+    """List an upstream work item's output files.
+
+    A finished generation's files do not change, so listings of fresh items
+    with a known fingerprint are cached.
+    """
+    if item.get("artifact_state") == "fresh" and item.get("artifact_fingerprint"):
+        return list(
+            _cached_files(
+                str(item["output_root"]),
+                item.get("output_prefix"),
+                str(item.get("key")),
+                int(item.get("generation") or 0),
+                str(item["artifact_fingerprint"]),
+            )
+        )
+    return _list_files(str(item["output_root"]), item.get("output_prefix"))
+
+
+@functools.lru_cache(maxsize=65536)
+def _cached_files(root, prefix, key, generation, fingerprint) -> tuple[Path, ...]:
+    return tuple(_list_files(root, prefix))
+
+
+def _list_files(output_root: str, prefix: str | None) -> list[Path]:
+    root = Path(output_root)
     if not root.is_dir():
         return []
     paths = [

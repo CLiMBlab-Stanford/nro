@@ -194,6 +194,8 @@ class _Planner:
         self.index = index
         self.bids_root = bids_root
         self._upstream: dict[tuple, list[AnalysisWorkItem]] = {}
+        # Each cached upstream plan indexed by participant, keyed by the plan's id.
+        self._by_participant: dict[int, dict[str | None, list[AnalysisWorkItem]]] = {}
         self._active: list[str] = []
 
     def upstream_items(
@@ -215,9 +217,12 @@ class _Planner:
             if upstream.name in self._active:
                 cycle = " -> ".join([*self._active, upstream.name])
                 raise ManifestError(f"Analysis inputs form a cycle: {cycle}")
-            self._upstream[key] = self.plan(
-                upstream, projects=(project,), participants=participants
-            )
+            items = self.plan(upstream, projects=(project,), participants=participants)
+            self._upstream[key] = items
+            grouped: dict[str | None, list[AnalysisWorkItem]] = {}
+            for item in items:
+                grouped.setdefault(item.participant, []).append(item)
+            self._by_participant[id(items)] = grouped
         return self._upstream[key]
 
     def resolve(
@@ -248,6 +253,7 @@ class _Planner:
             items = self.upstream_items(analysis, spec.analysis, project, upstream_participants)
         except (ManifestError, ValueError) as error:
             return Resolution(spec.name, "error", message=f"input {spec.name}: {error}")
+        items = self._by_participant[id(items)].get(participant, [])
         lineage = f"{analysis.study.name}/{spec.analysis}"
         candidates: list[Artifact] = []
         pending: list[str] = []

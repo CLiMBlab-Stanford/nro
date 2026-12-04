@@ -743,6 +743,31 @@ def test_scheduled_project_scope_reads_a_planned_analysis(study_roots, upstream)
         )
 
 
+def test_scheduled_selectors_match_recorded_smoothing_in_mm(tmp_path):
+    from nro.modules.analyses.planning import _matches_unit
+
+    spec = _upstream_spec(tmp_path, "sub-01")
+    # Work items record smoothing in mm without the unit; selectors use filenames' 0mm.
+    assert _matches_unit(spec, {"smoothing": "0mm", "space": "fsLR32k"}, {})
+    assert not _matches_unit(spec, {"smoothing": "2mm"}, {})
+    assert _matches_unit(spec, {"smoothing": ["0mm", "2mm"]}, {})
+
+
+def test_scheduled_project_scope_plans_upstream_for_selected_participants_once(
+    study_roots, upstream
+):
+    from nro.orchestration.study_planning import plan_request
+
+    bids, index = upstream
+    _group_study(study_roots)
+    group = load_analysis(StudySource.at("s1"), "group")
+    item = index.items[0]
+    planner = _StubPlanner(bids, _upstream_spec(Path(item["output_root"]), item["output_prefix"]))
+    plan_request(planner, _StubRegistry(), group, _Store())
+    (call,) = planner.calls
+    assert call["requested_participants"] == ("01", "02")
+
+
 def test_project_scope_work_item_identity():
     from nro.orchestration.contracts import subject_label
     from nro.orchestration.registry_work_items import work_item_relative_directory

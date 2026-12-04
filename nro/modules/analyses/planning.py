@@ -16,6 +16,7 @@ from nro.analysis.planning import _placeholders, _scope_units
 from nro.definitions.store import fingerprint
 from nro.engine.bids import matches_filter
 from nro.engine.paths import study_work_root
+from nro.engine.targets import smoothing_entity_value
 from nro.orchestration.contracts import PROJECT_SCOPE, WorkItemSpec
 from nro.orchestration.planning_context import work_item_key
 
@@ -76,6 +77,14 @@ def upstream_targets(analysis: LoadedAnalysis, module: str, workflow: str):
     return tuple(dict.fromkeys(spaces)), tuple(dict.fromkeys(smoothing))
 
 
+def _by_participant(items) -> dict[tuple[str, str], list[WorkItemSpec]]:
+    """Index work items by ``(project, participant)`` for per-participant lookups."""
+    index: dict[tuple[str, str], list[WorkItemSpec]] = {}
+    for item in items:
+        index.setdefault((item.project, item.participant), []).append(item)
+    return index
+
+
 def _matches_unit(
     spec: WorkItemSpec, select: Mapping[str, Any], run_entities: Mapping[str, str]
 ) -> bool:
@@ -85,6 +94,10 @@ def _matches_unit(
     compared; files are chosen when the analysis runs.
     """
     recorded = {str(key): str(value) for key, value in spec.entities.items()}
+    # Work items record smoothing as a number of mm; selectors and filenames
+    # spell it with the unit, as in smoothing-2mm.
+    if recorded.get("smoothing", "").isdigit():
+        recorded["smoothing"] = smoothing_entity_value(int(recorded["smoothing"]))
     shared = {key: value for key, value in select.items() if key in recorded}
     if not matches_filter(recorded, shared):
         return False
@@ -150,10 +163,13 @@ def _input_entry(
     project: str,
     participant: str,
     run_entities: Mapping[str, str],
-    by_selection: Mapping[tuple[str, str], UpstreamRequest],
-    analysis_specs: Mapping[str, Sequence[WorkItemSpec]],
+    by_selection: Mapping[tuple[str, str], Mapping[tuple[str, str], Sequence[WorkItemSpec]]],
+    analysis_specs: Mapping[str, Mapping[tuple[str, str], Sequence[WorkItemSpec]]],
 ) -> tuple[dict, list[str], str | None]:
     """Plan one input for one participant.
+
+    ``by_selection`` and ``analysis_specs`` index upstream work items by
+    ``(project, participant)``; see ``_by_participant``.
 
     Returns the specification entry, the upstream work-item keys it depends on,
     and a reason when no upstream work item can supply it.
@@ -170,11 +186,11 @@ def _input_entry(
     }
     if spec.module is not None:
         workflow = (spec.workflow or "").format(**parameters)
-        candidates = by_selection[(spec.module, workflow)].work_items.values()
+        candidates = by_selection[(spec.module, workflow)].get((project, participant), ())
         entry["workflow"] = workflow
         source = f"workflow {workflow} plans no {spec.module} work"
     elif spec.analysis is not None:
-        candidates = analysis_specs[spec.analysis]
+        candidates = analysis_specs[spec.analysis].get((project, participant), ())
         entry["analysis"] = spec.analysis
         source = f"analysis {spec.analysis} plans no work"
     else:
@@ -401,7 +417,10 @@ def plan_work_items(
     members = tuple(
         project for project in analysis.study.projects if not projects or project in projects
     )
-    by_selection = {(item.module, item.workflow): item for item in upstream}
+    by_selection = {
+        (item.module, item.workflow): _by_participant(item.work_items.values()) for item in upstream
+    }
+    indexed_specs = {name: _by_participant(specs) for name, specs in analysis_specs.items()}
     results: list[WorkItemSpec] = []
     unavailable: list[tuple[str, str, str]] = []
     for project in members:
@@ -415,7 +434,7 @@ def plan_work_items(
                     lineage=lineage,
                     snapshot=snapshot,
                     by_selection=by_selection,
-                    analysis_specs=analysis_specs,
+                    analysis_specs=indexed_specs,
                     bids_root=bids_root,
                     memory_gb=memory_gb,
                     max_memory_gb=max_memory_gb,
@@ -458,7 +477,7 @@ def plan_work_items(
                         participant=participant,
                         run_entities=run_entities,
                         by_selection=by_selection,
-                        analysis_specs=analysis_specs,
+                        analysis_specs=indexed_specs,
                     )
                     inputs[name] = entry
                     dependencies.extend(found)
