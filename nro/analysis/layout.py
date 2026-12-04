@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 import subprocess
 import tarfile
@@ -58,6 +59,30 @@ def run_git(repository: Path, *arguments: str, text: bool = True) -> str | bytes
     return result.stdout
 
 
+@functools.lru_cache(maxsize=4096)
+def _committed_text(repository: str, commit: str, relative: str) -> str | None:
+    """Return one file's text at a commit; commits never change, so results are cached."""
+    result = subprocess.run(
+        ("git", "-C", repository, "show", f"{commit}:{relative}"),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+@functools.lru_cache(maxsize=4096)
+def _committed_tree(repository: str, commit: str, relative: str) -> str | None:
+    """Return a directory's tree hash at a commit, cached like ``_committed_text``."""
+    result = subprocess.run(
+        ("git", "-C", repository, "rev-parse", f"{commit}:{relative}"),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
 @dataclass(frozen=True)
 class StudySource:
     """Read study files from one commit, or from the working tree.
@@ -91,13 +116,7 @@ class StudySource:
         if self.is_worktree:
             path = self.repository / relative
             return path.read_text(encoding="utf-8") if path.is_file() else None
-        result = subprocess.run(
-            ("git", "-C", str(self.repository), "show", f"{self.commit}:{relative}"),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return result.stdout if result.returncode == 0 else None
+        return _committed_text(str(self.repository), self.commit, relative)
 
     def analyses(self) -> tuple[str, ...]:
         """Return the analysis directories that contain a manifest."""
@@ -125,13 +144,7 @@ class StudySource:
         """
         if self.is_worktree:
             return WORKTREE if (self.repository / relative).exists() else None
-        result = subprocess.run(
-            ("git", "-C", str(self.repository), "rev-parse", f"{self.commit}:{relative}"),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return result.stdout.strip() if result.returncode == 0 else None
+        return _committed_tree(str(self.repository), self.commit, relative)
 
     def snapshot(self) -> Path:
         """Return a directory holding the study files that execution reads.
@@ -234,7 +247,21 @@ class LoadedAnalysis:
 
 
 def load_analysis(source: StudySource, analysis: str) -> LoadedAnalysis:
-    """Read and validate one analysis, including its entry function, without running it."""
+    """Read and validate one analysis, including its entry function, without running it.
+
+    A committed analysis is read once per process; working-tree reads are not cached.
+    """
+    if source.is_worktree:
+        return _load_analysis(source, analysis)
+    return _load_committed_analysis(source, analysis)
+
+
+@functools.lru_cache(maxsize=256)
+def _load_committed_analysis(source: StudySource, analysis: str) -> LoadedAnalysis:
+    return _load_analysis(source, analysis)
+
+
+def _load_analysis(source: StudySource, analysis: str) -> LoadedAnalysis:
     study = parse_study_config(source.read_text("study.yml"), study=source.study)
     text = source.read_text(f"analyses/{analysis}/analysis.yml")
     if text is None:
