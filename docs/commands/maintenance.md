@@ -421,6 +421,23 @@ nro hotfix v0544-canonical-parent-references -P PROJECT --dry-run
 nro hotfix v0544-canonical-parent-references -P PROJECT
 ```
 
+`v0545-networks-packaged-references` completes the 0.54.2 migration to
+packaged network-labeling references. That migration did not reach the
+scientific contracts that admission compares, so the next request for a
+`networks` item marked it and its consumers stale. The hotfix rewrites each
+`networks` contract to its migrated form, using the resolved configuration
+stored with the item's completion, and updates the citations of its consumers.
+An item marked stale for this reason becomes fresh again when its receipt is
+scientifically equivalent to the migrated contract, its completion is the
+current generation, its published files are unchanged, and its parents are
+fresh. Receipts are then rewritten from the registry. Run it after installing
+0.54.5 and before submitting new requests:
+
+```bash
+nro hotfix v0545-networks-packaged-references -P PROJECT --dry-run
+nro hotfix v0545-networks-packaged-references -P PROJECT
+```
+
 ## `nro publish`
 
 `nro publish` copies the public outputs of a completed request into a new

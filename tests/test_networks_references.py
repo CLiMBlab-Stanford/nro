@@ -128,3 +128,17 @@ def test_packaged_resources_have_portable_public_references(tmp_path: Path):
     assert uri == "nro-site:package:modules/networks/resources/LanA_n806.nii"
     assert resolve_reference(uri, roots) == atlas
     assert omit_private_path_values({"atlas": str(atlas)}, roots) == {"atlas": str(atlas)}
+
+
+def test_scientific_contracts_drop_packaged_reference_sources():
+    """Scientific contracts record direct inputs as sources; 0.54.2 matched only paths."""
+    output_metadata = module_descriptor("networks").processing_contract()["output_metadata"]
+    contract = _contract(
+        4,
+        [{"source": BIDS_INPUT}, {"source": CACHED_ATLAS}, {"source": CHECKOUT_ATLAS}],
+        {"output_metadata": output_metadata},
+    )
+    migrated, _values = migrate_contract(contract, None)
+    assert migrated["inputs"] == [{"source": BIDS_INPUT}]
+    member = {"artifact": "parent", "member": "sub-01_desc-anat_manifest.yaml"}
+    assert migrate_contract({**contract, "inputs": [member]}, None)[0]["inputs"] == [member]
