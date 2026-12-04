@@ -98,17 +98,26 @@ class ExecutionContext:
         if ".." in logical_path.parts:
             raise ValueError("Artifact inputs require normalized absolute paths")
         source = self.paths.source_project(self.project)
+        studies = self.paths.studies
         matches = []
         for binding in self.inputs:
             value = binding.resolve(logical_path)
             if value is None:
                 continue
-            if not logical_path.is_relative_to(source / "derivatives"):
-                raise ValueError("Artifact bindings cannot redirect raw scientific inputs")
             producer = BranchPaths(
-                binding.branch, self.paths.bids, self.paths.work, self.paths.development
+                binding.branch,
+                self.paths.bids,
+                self.paths.work,
+                self.paths.development,
+                studies,
             )
-            producer.require_output(value, self.project)
+            if logical_path.is_relative_to(source / "derivatives"):
+                producer.require_output(value, self.project)
+            elif studies is not None and logical_path.is_relative_to(studies):
+                # A study analysis may read another analysis's published results.
+                producer.require_study_output(value)
+            else:
+                raise ValueError("Artifact bindings cannot redirect raw scientific inputs")
             matches.append(value)
         if len(matches) > 1:
             raise ValueError(f"Ambiguous artifact input binding: {logical_path}")

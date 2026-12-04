@@ -917,3 +917,18 @@ def test_subject_signatures_match_releases_before_project_scope(study_roots, ups
     }
     expected = hashlib.sha256(json.dumps(legacy, sort_keys=True).encode("utf-8")).hexdigest()
     assert work_item_signature(item) == expected == item.signature
+
+
+def test_assessment_skips_direct_inputs_of_subject_scope_analyses():
+    """Scheduler maintenance once failed on analyses rows: they select no raw sources."""
+    from nro.orchestration.manifests import _assess_direct_inputs
+
+    row = {
+        "id": 1,
+        "project": "p1",
+        "participant": "01",
+        "module": "analyses",
+        "scope": "subject",
+        "artifact_contract_json": json.dumps({"scope": "subject"}),
+    }
+    assert _assess_direct_inputs(None, row, [], registered_only=False) == (None, None)

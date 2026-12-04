@@ -199,3 +199,31 @@ def test_two_pinned_catalogs_execute_with_distinct_contexts(tmp_path):
         assert context.output_path(logical).read_text() == branch + ":shared input"
         assert not logical.exists()
     assert (main / "input.txt").read_text() == "shared input"
+
+
+def test_payload_accepts_study_result_bindings(tmp_path):
+    """An analysis may read another analysis's results, but not raw or foreign paths."""
+    paths = BranchPaths(
+        "main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV", tmp_path / "RESULTS"
+    )
+    paths.studies.mkdir(parents=True)
+    root = paths.studies / "s1/analyses/similarity/sub-01"
+
+    def context(physical, logical=root):
+        return ExecutionContext(
+            paths, "demo", "group", (InputBinding("main", "up", 1, logical, physical, None),)
+        )
+
+    encode_payload(
+        module="nro.modules.analyses",
+        argv=[],
+        runtime_config=tmp_path / "runtime.json",
+        configuration="science",
+        context=context(root),
+    )
+    assert context(root).input_path(root / "a.tsv") == root / "a.tsv"
+    with pytest.raises(ValueError, match="study results root"):
+        context(tmp_path / "elsewhere").input_path(root / "a.tsv")
+    raw = paths.bids / "demo/sub-01"
+    with pytest.raises(ValueError, match="raw scientific inputs"):
+        context(raw, raw).input_path(raw / "a.nii")
