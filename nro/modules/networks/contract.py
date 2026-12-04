@@ -11,6 +11,8 @@ NETWORK_LABEL_METADATA_FIELDS = {
     "method": "string",
     "candidates_per_reference": "integer",
     "references": "string_list",
+    "reference_digests": {"kind": "mapping", "default": {}},
+    "labeling_references": {"kind": "integer", "default": 1},
     "map_names": "string_list",
 }
 

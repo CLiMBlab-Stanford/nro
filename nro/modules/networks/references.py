@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
+
+from nro.definitions.network_references import (
+    LABELING_REFERENCES_VERSION,
+    REFERENCE_FILES,
+    REFERENCE_IDENTIFIERS,
+)
 
 _RESOURCE_DIR = Path(__file__).with_name("resources")
 
@@ -21,29 +30,49 @@ class ReferenceAtlas:
         return _RESOURCE_DIR / self.filename
 
 
-REFERENCE_ATLASES = (
-    ReferenceAtlas("lana", "LanA_n806.nii"),
-    ReferenceAtlas("aud", "DU15_AUD.nii.gz"),
-    ReferenceAtlas("cgop", "DU15_CG_OP.nii.gz"),
-    ReferenceAtlas("datna", "DU15_dATN_A.nii.gz"),
-    ReferenceAtlas("datnb", "DU15_dATN_B.nii.gz"),
-    ReferenceAtlas("dna", "DU15_DN_A.nii.gz"),
-    ReferenceAtlas("dnb", "DU15_DN_B.nii.gz"),
-    ReferenceAtlas("fpna", "DU15_FPN_A.nii.gz"),
-    ReferenceAtlas("fpnb", "DU15_FPN_B.nii.gz"),
-    ReferenceAtlas("lang", "DU15_LANG.nii.gz"),
-    ReferenceAtlas("pmppr", "DU15_PM_PPr.nii.gz"),
-    ReferenceAtlas("salpmn", "DU15_SAL_PMN.nii.gz"),
-    ReferenceAtlas("smota", "DU15_SMOT_A.nii.gz"),
-    ReferenceAtlas("smotb", "DU15_SMOT_B.nii.gz"),
-    ReferenceAtlas("visc", "DU15_VIS_C.nii.gz"),
-    ReferenceAtlas("visp", "DU15_VIS_P.nii.gz"),
+REFERENCE_ATLASES = tuple(
+    ReferenceAtlas(identifier, filename) for identifier, filename in REFERENCE_FILES
 )
+__all__ = [
+    "LABELING_REFERENCES_VERSION",
+    "REFERENCE_ATLASES",
+    "REFERENCE_IDENTIFIERS",
+    "ReferenceAtlas",
+    "reference_atlases",
+    "reference_digests",
+    "reference_paths",
+]
+
+_BY_IDENTIFIER = {atlas.identifier: atlas for atlas in REFERENCE_ATLASES}
 
 
-def reference_paths() -> tuple[Path, ...]:
-    """Return the complete packaged functional-reference atlas set."""
-    paths = tuple(atlas.path for atlas in REFERENCE_ATLASES)
+def reference_atlases(
+    identifiers: Iterable[str] = REFERENCE_IDENTIFIERS,
+) -> tuple[ReferenceAtlas, ...]:
+    """Return the selected packaged atlases in the order given.
+
+    Raises ValueError for an unknown or repeated identifier.
+    """
+    selected = tuple(identifiers)
+    unknown = [identifier for identifier in selected if identifier not in _BY_IDENTIFIER]
+    if unknown:
+        raise ValueError(
+            "Unknown network-labeling reference(s): "
+            + ", ".join(unknown)
+            + "; choose from "
+            + ", ".join(REFERENCE_IDENTIFIERS)
+        )
+    if len(set(selected)) != len(selected):
+        raise ValueError("Network-labeling references must not repeat")
+    return tuple(_BY_IDENTIFIER[identifier] for identifier in selected)
+
+
+def reference_paths(identifiers: Iterable[str] = REFERENCE_IDENTIFIERS) -> tuple[Path, ...]:
+    """Return installed paths for the selected packaged atlases.
+
+    Raises FileNotFoundError when an installed resource is absent.
+    """
+    paths = tuple(atlas.path for atlas in reference_atlases(identifiers))
     missing = tuple(path for path in paths if not path.is_file())
     if missing:
         raise FileNotFoundError(
@@ -51,3 +80,15 @@ def reference_paths() -> tuple[Path, ...]:
             + ", ".join(str(path) for path in missing)
         )
     return paths
+
+
+@lru_cache(maxsize=None)
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def reference_digests(identifiers: Iterable[str] = REFERENCE_IDENTIFIERS) -> dict[str, str]:
+    """Return the SHA-256 digest of each selected atlas, keyed by identifier."""
+    atlases = reference_atlases(identifiers)
+    reference_paths(atlas.identifier for atlas in atlases)
+    return {atlas.identifier: _digest(atlas.path) for atlas in atlases}

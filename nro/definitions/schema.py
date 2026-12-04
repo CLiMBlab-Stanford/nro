@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from .annotation_levels import ANNOTATION_LEVELS
+from .network_references import REFERENCE_IDENTIFIERS
 from .parsing import DefinitionError
 
 
@@ -397,7 +398,11 @@ SCHEMAS = {
             "homeless_threshold": FRACTION,
             "minimum_match_jaccard": FRACTION,
         },
-        "labeling": {"enabled": BOOL, "candidates_per_reference": COUNT},
+        "labeling": {
+            "enabled": BOOL,
+            "candidates_per_reference": COUNT,
+            "references": Field("list", item=enum(*REFERENCE_IDENTIFIERS), nonempty=True),
+        },
     },
     "fcgradients": {
         "markup": OPTIONAL_TEXT,

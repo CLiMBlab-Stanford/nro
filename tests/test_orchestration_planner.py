@@ -1174,6 +1174,7 @@ def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatc
     )
     assert by_module["networks"][0].work_item_contract["processing"] == {
         "output_metadata": networks_output_contract(),
+        "labeling_references": 1,
     }
     assert registered.directories["anat"].startswith("main-")
     assert registered.directories["func"].startswith("main-")

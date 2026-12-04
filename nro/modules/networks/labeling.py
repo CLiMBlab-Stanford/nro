@@ -26,17 +26,20 @@ def rank_reference_candidates(
     reference_maps: dict[str, np.ndarray],
     candidates_per_reference: int,
 ) -> list[dict[str, int | float | str]]:
-    """Rank individualized maps independently against every reference map."""
+    """Rank individualized maps independently against each projected reference map.
+
+    References are ranked in the order of ``reference_maps``.
+    """
     networks = np.asarray(network_maps, dtype=np.float32)
     if networks.ndim != 2:
         raise ValueError("Network maps must have shape networks by brainordinates")
     count = min(int(candidates_per_reference), networks.shape[0])
     records: list[dict[str, int | float | str]] = []
-    for atlas in references.REFERENCE_ATLASES:
-        reference = np.asarray(reference_maps[atlas.identifier], dtype=np.float32).reshape(-1)
+    for identifier, values in reference_maps.items():
+        reference = np.asarray(values, dtype=np.float32).reshape(-1)
         if reference.shape[0] != networks.shape[1]:
             raise ValueError(
-                f"Reference {atlas.identifier} has {reference.shape[0]} values; "
+                f"Reference {identifier} has {reference.shape[0]} values; "
                 f"expected {networks.shape[1]}"
             )
         scores = np.asarray([_pearson(reference, network) for network in networks])
@@ -44,8 +47,8 @@ def rank_reference_candidates(
         for rank, network_index in enumerate(order, start=1):
             records.append(
                 {
-                    "reference": atlas.identifier,
-                    "candidate": f"{atlas.identifier}{rank:03d}",
+                    "reference": identifier,
+                    "candidate": f"{identifier}{rank:03d}",
                     "network": int(network_index) + 1,
                     "similarity_rank": rank,
                     "similarity_score": float(scores[network_index]),
@@ -76,8 +79,9 @@ def project_references_to_cifti(
     source_surfaces: tuple[Path, ...],
     anatomical_reference: Path | None,
     mni_to_t1w_transform: Path | None,
+    identifiers: tuple[str, ...] = references.REFERENCE_IDENTIFIERS,
 ) -> dict[str, np.ndarray]:
-    """Project MNI reference volumes onto a CIFTI brain-model axis."""
+    """Project the selected MNI reference volumes onto a CIFTI brain-model axis."""
     import nibabel as nib
     from nilearn import image, surface
 
@@ -103,7 +107,7 @@ def project_references_to_cifti(
         transform = manip.load(str(mni_to_t1w_transform), fmt=None)
 
     projected: dict[str, np.ndarray] = {}
-    for atlas in references.REFERENCE_ATLASES:
+    for atlas in references.reference_atlases(identifiers):
         atlas_image = nib.load(str(atlas.path))
         if target_image is not None:
             assert transform is not None

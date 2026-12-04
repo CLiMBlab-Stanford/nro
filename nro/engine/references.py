@@ -16,6 +16,10 @@ _BIDS_URI = re.compile(r"^bids:(?P<dataset>[^:]*):(?P<path>.*)$")
 _SITE_URI = re.compile(r"^nro-site:(?P<root>[^:]+):(?P<path>.*)$")
 
 
+PACKAGE_ROOT = Path(os.path.abspath(Path(__file__).parents[1]))
+"""Directory of the running ``nro`` package; the ``package`` site root."""
+
+
 def _absolute(path: str | Path) -> Path:
     """Normalize a host path lexically without dereferencing symlinks."""
     return Path(os.path.abspath(Path(path).expanduser()))
@@ -78,6 +82,9 @@ def configured_reference_roots(
     if Path(runtime).is_absolute():
         roots["runtime"] = Path(runtime)
     roots["checkout"] = CHECKOUT
+    # Resources packaged with nro resolve against the running source, which may
+    # be an implementation-cache snapshot instead of the checkout.
+    roots["package"] = PACKAGE_ROOT
     return ReferenceRoots.for_project(
         project_root,
         derivative_root=derivative_root,
@@ -219,6 +226,9 @@ def _private_public_value(value: object, roots: ReferenceRoots) -> bool:
     if not isinstance(value, (str, Path)) or not Path(value).is_absolute():
         return False
     path = _absolute(value)
+    package = roots.site.get("package")
+    if package is not None and path.is_relative_to(package):
+        return False
     for name in ("work", "registry"):
         root = roots.site.get(name)
         if root is not None and path.is_relative_to(root):

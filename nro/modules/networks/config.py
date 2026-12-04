@@ -10,6 +10,7 @@ from nro.definitions.schema import validate_parameters
 from nro.definitions.store import main_configuration_factory
 from nro.engine.paths import optional_path
 from nro.engine.targets import DEFAULT_SMOOTHING_MM
+from nro.modules.networks.references import reference_atlases
 
 networks_default = partial(main_configuration_factory, "networks")
 
@@ -141,6 +142,10 @@ class LabelingConfig:
     candidates_per_reference: int = field(
         default_factory=networks_default("labeling", "candidates_per_reference")
     )
+    references: tuple[str, ...] = field(default_factory=networks_default("labeling", "references"))
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "references", tuple(self.references))
 
 
 @dataclass(frozen=True)
@@ -208,6 +213,8 @@ def validate_config(cfg: ModuleConfig) -> None:
             },
         },
     )
+    if cfg.labeling.enabled:
+        reference_atlases(cfg.labeling.references)
     if cfg.inputs.source != cfg.connectivity_source:
         raise ValueError("Networks input source differs from connectivity_source")
     if cfg.labeling.enabled and cfg.inputs.space in {"T1w", "fsnative"}:

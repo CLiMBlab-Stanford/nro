@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from nro.definitions.network_references import REFERENCE_IDENTIFIERS
 from nro.modules import MODULE_NAMES
 
 from .anat import CHAIN as ANAT_CHAIN
@@ -16,6 +17,7 @@ from .core import (
     ContractMigrationChain,
     MapValues,
     RemoveField,
+    RemoveInputs,
     RenameField,
 )
 
@@ -60,6 +62,32 @@ CLEAN_CHAIN = _source_selection_chain(
     ),
 )
 
+# Packaged network-labeling reference maps, whether run from a checkout or
+# from an implementation-cache snapshot.
+NETWORKS_PACKAGED_REFERENCES = RemoveInputs(
+    r"/nro/modules/networks/resources/[^/]+$",
+    replacement="processing.labeling_references",
+)
+
+NETWORKS_CHAIN = _source_selection_chain(
+    "networks",
+    ContractMigration(
+        destination=5,
+        summary="Identify packaged labeling references by version instead of path",
+        contract=(
+            NETWORKS_PACKAGED_REFERENCES,
+            AddField("processing.labeling_references", default=1, historical=1),
+        ),
+        configuration=(
+            AddField(
+                "labeling.references",
+                default=list(REFERENCE_IDENTIFIERS),
+                historical=list(REFERENCE_IDENTIFIERS),
+            ),
+        ),
+    ),
+)
+
 CHAINS = {
     module: ANAT_CHAIN
     if module == "anat"
@@ -67,6 +95,8 @@ CHAINS = {
     if module == "fcgradients"
     else CLEAN_CHAIN
     if module == "clean"
+    else NETWORKS_CHAIN
+    if module == "networks"
     else _source_selection_chain(module)
     for module in MODULE_NAMES
 }
@@ -75,6 +105,22 @@ CHAINS = {
 def current_contract_schema(module: str) -> int:
     """Return a built-in schema, or the baseline for a branch extension."""
     return CHAINS.get(module, ContractMigrationChain(module=module)).current_version
+
+
+def retired_input(module: str, path: str) -> bool:
+    """Return whether a migration removed this recorded input from ``module`` contracts.
+
+    Freshness checks use this to ignore the same paths in recorded input
+    inventories.
+    """
+    chain = CHAINS.get(module)
+    if chain is None:
+        return False
+    return any(
+        isinstance(operation, RemoveInputs) and operation.matches(path)
+        for migration in chain.migrations
+        for operation in migration.contract
+    )
 
 
 def migrate_contract(
@@ -97,7 +143,9 @@ __all__ = [
     "ContractMigrationChain",
     "MapValues",
     "RemoveField",
+    "RemoveInputs",
     "RenameField",
     "current_contract_schema",
     "migrate_contract",
+    "retired_input",
 ]

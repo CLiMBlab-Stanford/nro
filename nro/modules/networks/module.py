@@ -54,7 +54,7 @@ from .labeling import (
 from .leiden import leiden_partition, write_hint
 from .oslom import parse_tp, resolve_oslom_executable, run_oslom, write_oslom_graph
 from .paths import fixed_output_paths
-from .references import REFERENCE_ATLASES, reference_paths
+from .references import LABELING_REFERENCES_VERSION, reference_digests, reference_paths
 
 LOG = logging.getLogger(__name__)
 
@@ -167,7 +167,7 @@ def build_module(
     work = cfg.output.work_directory
     manifest_path = fixed_output_paths(out, cfg.output.prefix)["manifest"]
     publication_breadcrumb = out / f".{cfg.output.prefix}_complete"
-    labeling_inputs = reference_paths() if cfg.labeling.enabled else ()
+    labeling_inputs = reference_paths(cfg.labeling.references) if cfg.labeling.enabled else ()
     # The anatomical manifest resolves these paths before graph construction.
     # Track only the concrete products used for labeling so unrelated anatomy
     # additions do not invalidate network estimation.
@@ -755,6 +755,7 @@ def build_module(
                 source_surfaces=cfg.inputs.source_surfaces,
                 anatomical_reference=cfg.inputs.anatomical_reference,
                 mni_to_t1w_transform=cfg.inputs.mni_to_t1w_transform,
+                identifiers=cfg.labeling.references,
             )
             records = rank_reference_candidates(
                 vertex_stability.T,
@@ -801,7 +802,10 @@ def build_module(
             ),
             force=bool(cfg.output.overwrite),
             action=compute_labels,
-            parameters=config_payload["labeling"],
+            parameters={
+                **config_payload["labeling"],
+                "labeling_references": LABELING_REFERENCES_VERSION,
+            },
         )
     )
 
@@ -960,9 +964,11 @@ def build_module(
         label_metadata = {
             "method": "independent spatial correlation with population reference maps",
             "candidates_per_reference": cfg.labeling.candidates_per_reference,
-            "references": [atlas.identifier for atlas in REFERENCE_ATLASES]
+            "references": list(cfg.labeling.references) if cfg.labeling.enabled else [],
+            "reference_digests": reference_digests(cfg.labeling.references)
             if cfg.labeling.enabled
-            else [],
+            else {},
+            "labeling_references": LABELING_REFERENCES_VERSION,
             "map_names": map_names,
         }
         validate_network_label_metadata(label_metadata)

@@ -32,6 +32,7 @@ from nro.orchestration.assessment import (
     apply_assessment,
     capture_assessment,
 )
+from nro.orchestration.contract_migrations import retired_input
 from nro.orchestration.ownership import missing_work_item_ownership, write_work_item_ownership
 from nro.orchestration.registry import Registry
 
@@ -971,7 +972,14 @@ def evaluate_assessment(
                         except (OSError, ValueError) as error:
                             current_inputs = []
                             input_error = f"Direct input is missing or unreadable: {error}"
-                        recorded_inputs = manifest.get("inputs", [])
+                        recorded_inputs = [
+                            record
+                            for record in manifest.get("inputs", [])
+                            if not (
+                                isinstance(record, dict)
+                                and retired_input(str(row["module"]), str(record.get("path", "")))
+                            )
+                        ]
                         if input_error:
                             state = ("stale", input_error)
                         elif not inventories_match(current_inputs, recorded_inputs):

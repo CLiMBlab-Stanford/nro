@@ -48,3 +48,4 @@ consensus:
 labeling:
   enabled: true
   candidates_per_reference: 3
+  references: [lana, aud, cgop, datna, datnb, dna, dnb, fpna, fpnb, lang, pmppr, salpmn, smota, smotb, visc, visp]
