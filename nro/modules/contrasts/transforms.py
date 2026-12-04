@@ -41,6 +41,9 @@ def canonical_transform(instruction: dict) -> dict:
         result.setdefault("Groupby", [])
     if name == "Rename" and isinstance(result["Output"], str):
         result["Output"] = [result["Output"]]
+    if name == "Replace":
+        result.setdefault("Attribute", "value")
+        result["Replace"] = dict(sorted(result["Replace"].items(), key=lambda item: str(item[0])))
     if name == "Sum" and "Weights" in result:
         result["Weights"] = [float(value) for value in result["Weights"]]
     return result
@@ -56,12 +59,13 @@ def validate_transform(instruction: dict) -> None:
         "Sum": {"Output", "Weights"},
         "Product": {"Output"},
         "Rename": {"Output"},
+        "Replace": {"Replace", "Attribute"},
         "Select": set(),
     }
     if not isinstance(instruction, dict) or instruction.get("Name") not in options:
         raise ValueError(
-            "Supported transformations: Factor, Demean, Scale, Sum, Product, Rename, Select, "
-            "Convolve"
+            "Supported transformations: Factor, Demean, Scale, Sum, Product, Rename, Replace, "
+            "Select, Convolve"
         )
     name = instruction["Name"]
     if set(instruction) - ({"Name", "Input"} | options[name]):
@@ -95,6 +99,16 @@ def validate_transform(instruction: dict) -> None:
             raise ValueError("Rename requires one Output name for each Input")
         if any(c in v for v in inputs for c in "*?[") or len(set(inputs)) != len(inputs):
             raise ValueError("Rename inputs must be distinct exact variable names")
+    if name == "Replace":
+        if instruction.get("Attribute", "value") != "value":
+            raise ValueError("Replace supports only Attribute: value")
+        mapping = instruction.get("Replace")
+        if not isinstance(mapping, dict) or not mapping:
+            raise ValueError("Replace requires a nonempty mapping from old to new values")
+        if any(not _replace_value(v) for pair in mapping.items() for v in pair):
+            raise ValueError("Replace values must be nonempty strings or finite numbers")
+        if any(c in v for v in inputs for c in "*?[") or len(set(inputs)) != len(inputs):
+            raise ValueError("Replace inputs must be distinct exact column names")
     if name in {"Sum", "Product"} and not isinstance(instruction.get("Output"), str):
         raise ValueError(f"{name} requires one Output name")
     if (
@@ -126,8 +140,11 @@ def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, 
     Arithmetic operates on event rows before convolution. Scale uses sample
     standard deviations within the run or the specified event groups.
     Rename replaces each input with its output. Inputs that share an output
-    are added together, and inputs absent from the run are skipped.
+    are added together, and inputs absent from the run are skipped. Replace
+    recodes column values before Factor, so values recoded to the same label
+    become one category.
     """
+    columns = events.copy()
     sparse = {
         name: events[name].to_numpy(float)
         for name in events
@@ -143,11 +160,11 @@ def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, 
             if convolutions:
                 raise ValueError("Event transformations must precede convolution")
             for column in patterns:
-                if column not in events or column in {"onset", "duration"}:
+                if column not in columns or column in {"onset", "duration"}:
                     raise ValueError(f"Missing categorical event variable: {column}")
                 factors.append(column)
                 sparse.pop(column, None)
-                for value in sorted(events[column].dropna().unique(), key=str):
+                for value in sorted(columns[column].dropna().unique(), key=str):
                     if (
                         instruction.get("Constraint") == "drop_one"
                         and value == instruction["RefLevel"]
@@ -156,7 +173,19 @@ def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, 
                     name = f"{column}.{value}"
                     if name in sparse:
                         raise ValueError(f"Factor output already exists: {name}")
-                    sparse[name] = (events[column] == value).to_numpy(float)
+                    sparse[name] = (columns[column] == value).to_numpy(float)
+            continue
+        if operation == "Replace":
+            if convolutions:
+                raise ValueError("Event transformations must precede convolution")
+            for column in patterns:
+                if column in factors:
+                    raise ValueError(f"Replace must precede Factor of {column}")
+                if column not in columns or column in {"onset", "duration"}:
+                    raise ValueError(f"Missing event column for Replace: {column}")
+                columns[column] = _replace(columns[column], instruction["Replace"], column)
+                if column in sparse:
+                    sparse[column] = columns[column].to_numpy(float)
             continue
         absent = AbsentNames(tuple(factors), frozenset(renamed))
         if operation == "Rename":
@@ -239,6 +268,31 @@ def event_variables(events: pd.DataFrame, transformations: dict) -> tuple[dict, 
                     raise ValueError("Sum Weights must match expanded inputs")
                 sparse[output] = weights @ values
     return sparse, AbsentNames(tuple(factors), frozenset(renamed)), convolutions
+
+
+def _replace_value(value) -> bool:
+    """Return whether a Replace key or value is a nonempty string or finite number."""
+    if isinstance(value, str):
+        return bool(value)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and np.isfinite(value)
+
+
+def _replace(values: pd.Series, mapping: dict, column: str) -> pd.Series:
+    """Recode a column's values, all at once and never in a chain.
+
+    Numeric columns need numeric keys and values. Other columns need string
+    keys and values and are matched by exact text. Values that the mapping
+    does not name, including missing values, are unchanged.
+    """
+    numeric = pd.api.types.is_numeric_dtype(values)
+    for pair in mapping.items():
+        if any(isinstance(v, str) == numeric for v in pair):
+            kind = "numbers" if numeric else "strings"
+            raise ValueError(f"Replace keys and values for column {column} must be {kind}")
+    result = values.astype(float) if numeric else values.astype(object)
+    for old, new in mapping.items():
+        result[values == old] = new
+    return result
 
 
 def _rename(sparse: dict, inputs: list, outputs, absent: AbsentNames) -> None:
