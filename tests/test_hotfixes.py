@@ -1294,3 +1294,73 @@ def test_canonical_parent_reference_hotfix_rewrites_matching_receipts(tmp_path: 
     assert plan_receipts(items, rewrite) == ({}, {"current": 1})
     write({**old_child, "dependencies": ["unrelated"]})
     assert plan_receipts(items, rewrite) == ({}, {"unmatched": 1})
+
+
+def test_networks_reference_hotfix_migrates_contracts_and_checks_completions() -> None:
+    from nro.orchestration.catalog import module_descriptor
+    from nro.orchestration.hotfixes.v0545_networks_packaged_references import (
+        _completed_current,
+        _Item,
+        _uncited,
+        migrate_networks,
+    )
+
+    atlas = "/site/.nro/shared/cache/implementations/abc/nro/modules/networks/resources/X.nii"
+    raw = "/data/BIDS/p/sub-01/func/sub-01_bold.nii.gz"
+    old = {
+        "project": "p",
+        "participant": "01",
+        "module": "networks",
+        "entities": {},
+        "configuration": "c",
+        "dependencies": ["a"],
+        "inputs": [{"source": raw}, {"source": atlas}, {"artifact": "a", "member": "m"}],
+        "output": {"prefix": "sub-01", "expected": [], "format": "f"},
+        "processing": module_descriptor("networks").processing_contract(),
+    }
+    migrated = migrate_networks(old, None)
+    assert {"source": atlas} not in migrated["inputs"] and "contract_schema" not in migrated
+    assert migrate_networks(migrated, None) == migrated
+    cited = {
+        **migrated,
+        "dependencies": ["z"],
+        "inputs": [
+            {**entry, "artifact": "z"} if "artifact" in entry else entry
+            for entry in migrated["inputs"]
+        ],
+    }
+    assert _uncited(cited) == _uncited(migrated)
+    assert _uncited({**migrated, "dependencies": []}) != _uncited(migrated)
+
+    def item(generation, fingerprint, contract):
+        completion = {
+            "generation": 2,
+            "artifact_fingerprint": "recorded",
+            "artifact_contract_json": json.dumps({"module": "networks", "inputs": []}),
+            "config_id": "main",
+            "config_fingerprint": "f",
+            "resolved_yaml": "{}",
+        }
+        return _Item(
+            1,
+            "networks",
+            "p",
+            "stale",
+            None,
+            generation,
+            fingerprint,
+            contract,
+            {},
+            None,
+            None,
+            (),
+            completion,
+            False,
+            None,
+            "networks:x",
+        )
+
+    assert _completed_current(item(2, "recorded", {}))
+    assert _completed_current(item(2, "rerecorded", {"module": "networks", "inputs": []}))
+    assert not _completed_current(item(2, "rerecorded", {"module": "networks", "inputs": ["x"]}))
+    assert not _completed_current(item(3, "recorded", {}))

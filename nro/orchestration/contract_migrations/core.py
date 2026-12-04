@@ -213,14 +213,19 @@ class RemoveInputs:
         object.__setattr__(self, "replacement", replacement)
 
     def apply_historical(self, document: dict[str, Any]) -> None:
-        """Drop matching paths from a recorded ``inputs`` list."""
+        """Drop matching paths from a recorded ``inputs`` list.
+
+        Work-item contracts record each input as a path. Scientific contracts
+        record a direct input as ``{"source": path}``; both forms are removed.
+        """
         inputs = document.get("inputs")
         if isinstance(inputs, list):
-            document["inputs"] = [
-                item
-                for item in inputs
-                if not (isinstance(item, str) and re.search(self.pattern, item))
-            ]
+            document["inputs"] = [item for item in inputs if not self._removed(item)]
+
+    def _removed(self, item: Any) -> bool:
+        if isinstance(item, dict) and set(item) == {"source"}:
+            item = item["source"]
+        return isinstance(item, str) and re.search(self.pattern, item) is not None
 
     def apply_default(self, document: dict[str, Any]) -> None:
         """Drop matching paths from current input as well."""
