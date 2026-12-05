@@ -430,8 +430,11 @@ stored with the item's completion, and updates the citations of its consumers.
 An item marked stale for this reason becomes fresh again when its receipt is
 scientifically equivalent to the migrated contract, its completion is the
 current generation, its published files are unchanged, and its parents are
-fresh. Receipts are then rewritten from the registry. Run it after installing
-0.54.5 and before submitting new requests:
+fresh. Receipts are then rewritten from the registry. A receipt is also
+rewritten when it differs from what the receipt writer would record now,
+ignoring timestamps; since 0.54.6 a repeated preview therefore reports no
+receipts once they are current. Run it after installing 0.54.5 and before
+submitting new requests:
 
 ```bash
 nro hotfix v0545-networks-packaged-references -P PROJECT --dry-run
