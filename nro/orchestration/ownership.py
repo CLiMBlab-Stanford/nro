@@ -7,6 +7,7 @@ import sys
 from collections import abc
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator, Mapping
@@ -374,10 +375,65 @@ def _lineage_rows(registry: "Registry", lineage_id: int) -> tuple[dict, list[dic
     return lineage, upstream
 
 
+@dataclass(frozen=True)
+class WorkItemOwnership:
+    """Ownership records for one work item and the paths that store them."""
+
+    project_root: Path
+    owner_root: Path | None
+    root_path: Path
+    root_record: dict
+    receipt_path: Path
+    receipt: dict
+
+
+_VOLATILE_RECEIPT_FIELDS = frozenset({"recorded_at", "record_fingerprint"})
+
+
 def write_work_item_ownership(
     registry: "Registry", work_item_id: int, *, attempt_id: int | None = None
 ) -> Path:
     """Store enough public metadata to recover a work item after registry repair."""
+    records = build_work_item_ownership(registry, work_item_id, attempt_id=attempt_id)
+    if records.owner_root is None:
+        ensure_derivative_dataset(records.project_root, version=application_version())
+    records.root_path.parent.mkdir(parents=True, exist_ok=True, mode=0o2775)
+    atomic_write_json(
+        records.root_path, records.root_record, sort_keys=True, mode=0o664, durable=True
+    )
+    records.receipt_path.parent.mkdir(parents=True, exist_ok=True, mode=0o2775)
+    atomic_write_json(
+        records.receipt_path, records.receipt, sort_keys=True, mode=0o664, durable=True
+    )
+    return records.receipt_path
+
+
+def work_item_ownership_current(
+    registry: "Registry", work_item_id: int, *, attempt_id: int | None = None
+) -> bool:
+    """Return whether a stored receipt matches what the writer would record now.
+
+    Timestamps and the record fingerprint that covers them are ignored.
+    """
+    records = build_work_item_ownership(registry, work_item_id, attempt_id=attempt_id)
+    try:
+        stored = json.loads(records.receipt_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(stored, dict):
+        return False
+
+    def stable(record: Mapping) -> dict:
+        return {key: value for key, value in record.items() if key not in _VOLATILE_RECEIPT_FIELDS}
+
+    # Compare through JSON so tuples and lists in the built record match storage.
+    return stable(stored) == stable(json.loads(json.dumps(records.receipt)))
+
+
+def build_work_item_ownership(
+    registry: "Registry", work_item_id: int, *, attempt_id: int | None = None
+) -> WorkItemOwnership:
+    """Return the ownership records the writer would store, without writing them."""
     with registry.connection() as db:
         work_item = dict(
             db.execute(
@@ -463,8 +519,6 @@ def write_work_item_ownership(
     if work_item["configuration_class"] == "analyses" and owner_root is None:
         owner_root = analysis_ownership_root(Path(work_item["output_root"]))
     roots = _reference_roots(project_root, source_project_root=source_project_root)
-    if owner_root is None:
-        ensure_derivative_dataset(project_root, version=application_version())
     now = datetime.now(timezone.utc).isoformat()
     configuration = {
         "id": lineage["config_id"],
@@ -494,8 +548,6 @@ def write_work_item_ownership(
         str(lineage["directory_label"]),
         root=owner_root,
     )
-    root_path.parent.mkdir(parents=True, exist_ok=True, mode=0o2775)
-    atomic_write_json(root_path, root_record, sort_keys=True, mode=0o664, durable=True)
 
     runtime_path = Path(work_item["runtime_config_path"])
     runtime_configuration = yaml.safe_load(runtime_path.read_text(encoding="utf-8")) or {}
@@ -560,9 +612,14 @@ def write_work_item_ownership(
         logical_key,
         root=owner_root,
     )
-    receipt_path.parent.mkdir(parents=True, exist_ok=True, mode=0o2775)
-    atomic_write_json(receipt_path, receipt, sort_keys=True, mode=0o664, durable=True)
-    return receipt_path
+    return WorkItemOwnership(
+        project_root=project_root,
+        owner_root=owner_root,
+        root_path=root_path,
+        root_record=root_record,
+        receipt_path=receipt_path,
+        receipt=receipt,
+    )
 
 
 def missing_work_item_ownership(

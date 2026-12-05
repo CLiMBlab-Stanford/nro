@@ -14,6 +14,7 @@ from nro.orchestration.ownership import (
     complete_ownership_records,
     lineage_record_path,
     read_ownership_records,
+    work_item_ownership_current,
     work_item_record_path,
     write_work_item_ownership,
 )
@@ -73,6 +74,36 @@ def test_discovery_rejects_duplicate_roots_for_one_lineage(tmp_path: Path) -> No
     assert len(lineages) == 1
     assert lineages[0]["directory_label"] == registered.directories["anat"]
     assert any("nondeterministic" in error for error in errors)
+
+
+def test_receipt_currency_ignores_timestamps_and_detects_changes(tmp_path: Path) -> None:
+    bids = tmp_path / "bids"
+    _write(bids / "demo/sub-01/anat/sub-01_T1w.nii.gz")
+    registry = Registry.for_project("demo", bids_root=bids)
+    workflow = ConfigStore().resolve("main")
+    registered = registry.register_workflow(workflow)
+    work_items = build_subject_work_items(
+        project="demo",
+        participant="01",
+        module="anat",
+        workflow=workflow,
+        registered=registered,
+        registry=registry,
+        bids_root=bids,
+    )
+    work_item_id = registry.register_work_items(work_items)[work_items[0].key]
+    assert not work_item_ownership_current(registry, work_item_id)
+
+    path = write_work_item_ownership(registry, work_item_id)
+    receipt = json.loads(path.read_text())
+    receipt["recorded_at"] = "2000-01-01T00:00:00+00:00"
+    receipt["record_fingerprint"] = "stale"
+    path.write_text(json.dumps(receipt))
+    assert work_item_ownership_current(registry, work_item_id)
+
+    receipt["scientific_contract"]["contract_schema"] = 0
+    path.write_text(json.dumps(receipt))
+    assert not work_item_ownership_current(registry, work_item_id)
 
 
 def _historical_store(tmp_path: Path) -> ConfigStore:

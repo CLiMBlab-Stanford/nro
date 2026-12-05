@@ -248,12 +248,21 @@ def _files_unchanged(database, item: _Item) -> bool:
     return bool(rows) and all(_same_file(row)[0] for row in rows)
 
 
+def _completion_attempts(database) -> dict[int, int]:
+    """Return the attempt that produced each completed work item."""
+    return {
+        int(row[0]): int(row[1])
+        for row in database.execute("SELECT work_item_id,attempt_id FROM completions")
+    }
+
+
 def plan(database, registry, projects: tuple[str, ...]) -> Plan:
     """Return the rewrites and restorations for the selected projects."""
-    from nro.orchestration.ownership import _reference_roots
+    from nro.orchestration.ownership import _reference_roots, work_item_ownership_current
 
     items = _scope(database, projects)
     result = Plan()
+    recorded_receipts: list[int] = []
     citations: dict[str, str] = {}
     final: dict[int, str] = {}
     fresh = {
@@ -308,8 +317,7 @@ def plan(database, registry, projects: tuple[str, ...]) -> Plan:
                     item.completion,
                 )
             equivalent = _uncited(_view(previous, roots)) == _uncited(_view(target, roots))
-            if _view(target, roots) != decoded:
-                result.receipts.append(work_item_id)
+            recorded_receipts.append(work_item_id)
             if item.state == "fresh":
                 continue
             if item.reason != _INVALIDATION:
@@ -327,6 +335,19 @@ def plan(database, registry, projects: tuple[str, ...]) -> Plan:
             else:
                 result.restore.append(work_item_id)
                 fresh.add(work_item_id)
+    # A receipt records the contract in its own form: logical dependency keys,
+    # portable paths, and, without attempt context, the work-item contract.
+    # Compare it with what the receipt writer would record now instead.
+    attempts = _completion_attempts(database)
+    changed = set(result.contracts) | set(result.restore)
+    result.receipts.extend(
+        work_item_id
+        for work_item_id in recorded_receipts
+        if work_item_id in changed
+        or not work_item_ownership_current(
+            registry, work_item_id, attempt_id=attempts.get(work_item_id)
+        )
+    )
     result.outcomes["contracts rewritten"] = len(result.contracts)
     result.outcomes["restored fresh"] = len(result.restore)
     return result
@@ -373,10 +394,7 @@ def run(registry, *, projects: tuple[str, ...], execute: bool) -> HotfixReport:
         # Receipts are written from the committed registry. A rerun after a
         # partial write finds the receipts that still differ and finishes them.
         with registry.connection() as database:
-            attempts = {
-                int(row[0]): int(row[1])
-                for row in database.execute("SELECT work_item_id,attempt_id FROM completions")
-            }
+            attempts = _completion_attempts(database)
         for work_item_id in result.receipts:
             write_work_item_ownership(registry, work_item_id, attempt_id=attempts.get(work_item_id))
             receipts += 1
