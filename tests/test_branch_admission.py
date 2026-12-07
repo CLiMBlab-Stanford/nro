@@ -996,7 +996,12 @@ def test_work_only_purge_keeps_public_outputs_records_and_state(setup):
             "SELECT artifact_state FROM work_items WHERE id=?", (row["id"],)
         ).fetchone()[0]
 
-    item = {"id": row["id"], "token": row["purge_token"], "public": [], "private": [str(private[0])]}
+    item = {
+        "id": row["id"],
+        "token": row["purge_token"],
+        "public": [],
+        "private": [str(private[0])],
+    }
     with pytest.raises(ValueError, match="public"):
         purge(
             registry,

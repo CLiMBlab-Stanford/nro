@@ -410,9 +410,7 @@ def purge(
                     (json_values(sorted(ids)),),
                 ).fetchone():
                     raise ValueError("Stop target attempts before purging their WORK paths")
-        with (
-            nullcontext() if dry_run or work_only else registry.artifact_mutation(ids)
-        ):
+        with nullcontext() if dry_run or work_only else registry.artifact_mutation(ids):
             with registry.connection() as db:
                 validate(db, phase="Revalidating purge selection")
             groups = []

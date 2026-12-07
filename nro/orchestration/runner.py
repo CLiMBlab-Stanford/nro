@@ -70,6 +70,7 @@ _CONTRACT_CHANGE_REASONS = {
     "unrecorded_step": "Re-running because this step did not complete under the saved contract.",
 }
 
+
 def _forward_nonblank_output(stream: TextIO) -> None:
     """Forward substantive streaming output while suppressing empty log lines."""
     for line in stream:
