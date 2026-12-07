@@ -949,3 +949,84 @@ def test_central_status_and_stop_are_branch_scoped(setup, monkeypatch):
             db.execute("SELECT state FROM requests WHERE id=?", (two[-1],)).fetchone()[0]
             == "active"
         )
+
+
+def test_work_only_purge_keeps_public_outputs_records_and_state(setup):
+    from nro.orchestration.branch_purge import purge, snapshot
+
+    registry, _branches, _site, prepare = setup
+    checkout, paths, spec, _plan, _registered, *_ = prepare("one")
+    worker = Worker(registry, resource_class="large", poll_interval=0.01)
+    registry.register_worker(worker.worker_id, resource_class="large")
+    claim = registry.claim_ready_work_item(worker.worker_id, ("small",))
+    assert claim is not None
+    worker._execute(claim)
+    site_values = {
+        "bids": str(paths.bids),
+        "work": str(paths.work),
+        "development": str(paths.development),
+    }
+    row = next(
+        item
+        for item in snapshot(registry, checkout=checkout, site_values=site_values)["rows"]
+        if item["module"] == spec.module
+    )
+    context = ExecutionContext.from_dict(row["execution_context"])
+    facade = SimpleNamespace(
+        paths=SimpleNamespace(
+            project=row["project"],
+            control=registry.paths.control,
+            project_root=context.paths.output_project(row["project"]),
+        )
+    )
+    public, private = work_item_paths(
+        row,
+        registry=facade,
+        work_root=context.paths.private_project(row["project"]).parent,
+    )
+    public = [path for path in public if path.exists()]
+    private = [
+        context.paths.private_project(row["project"]) / "derivatives" / "nro" / "scratch-item"
+    ]
+    scratch = private[0] / "scratch.txt"
+    scratch.parent.mkdir(parents=True, exist_ok=True)
+    scratch.write_text("intermediate")
+    with registry.connection() as db:
+        state = db.execute(
+            "SELECT artifact_state FROM work_items WHERE id=?", (row["id"],)
+        ).fetchone()[0]
+
+    item = {
+        "id": row["id"],
+        "token": row["purge_token"],
+        "public": [],
+        "private": [str(private[0])],
+    }
+    with pytest.raises(ValueError, match="public"):
+        purge(
+            registry,
+            checkout=checkout,
+            site_values=site_values,
+            plan=[{**item, "public": list(map(str, public))}],
+            logs_only=False,
+            dry_run=False,
+            work_only=True,
+        )
+    result = purge(
+        registry,
+        checkout=checkout,
+        site_values=site_values,
+        plan=[item],
+        logs_only=False,
+        dry_run=False,
+        work_only=True,
+    )
+
+    assert result["work_paths"] == 1
+    assert not private[0].exists()
+    assert public and all(path.exists() for path in public)
+    with registry.connection() as db:
+        after = db.execute(
+            "SELECT artifact_state FROM work_items WHERE id=?", (row["id"],)
+        ).fetchone()
+    assert after is not None and after[0] == state

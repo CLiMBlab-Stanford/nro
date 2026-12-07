@@ -60,6 +60,17 @@ _RUNNER_EXECUTION: ContextVar[Optional[_RunnerExecutionState]] = ContextVar(
 )
 
 
+_ABSENT_PREFIX = "Intermediate outputs are absent and no running step needs them: "
+
+_CONTRACT_CHANGE_REASONS = {
+    "declaration_changed": "Re-running because this step's scientific declaration changed.",
+    "missing_contract": "Re-running because this existing output has no successful step contract.",
+    "unreadable_contract": "Re-running because the saved step contract is unreadable.",
+    "invalid_contract": "Re-running because the saved step contract is invalid.",
+    "unrecorded_step": "Re-running because this step did not complete under the saved contract.",
+}
+
+
 def _forward_nonblank_output(stream: TextIO) -> None:
     """Forward substantive streaming output while suppressing empty log lines."""
     for line in stream:
@@ -264,48 +275,14 @@ class Runner:
                         )
                 return states
 
+        decisions = self._plan_steps(
+            graph,
+            contract_changes=contract_changes,
+            completed_resource_steps=completed_resource_steps,
+        )
         for step in ordered_steps:
-            upstream_dirty = any(
-                states[parent] is NodeState.DIRTY for parent in graph.dependencies(step)
-            )
-            contract_change = contract_changes.get(step.id)
-            missing_outputs = [
-                str(path) for path in step.outputs if not path.exists() or path.stat().st_size == 0
-            ]
-            should_run, reason = artifact_decision(
-                step.outputs,
-                (step.force and step.id not in completed_resource_steps)
-                or upstream_dirty
-                or contract_change is not None,
-                inputs=step.inputs,
-                freshness_marker=step.freshness_marker,
-            )
-            if missing_outputs:
-                reason = "Missing or empty outputs: " + ", ".join(missing_outputs)
-            elif upstream_dirty:
-                reason = "Re-running because an upstream step produced new artifacts."
-            elif contract_change == "declaration_changed":
-                reason = "Re-running because this step's scientific declaration changed."
-            elif contract_change == "missing_contract":
-                reason = "Re-running because this existing output has no successful step contract."
-            elif contract_change == "unreadable_contract":
-                reason = "Re-running because the saved step contract is unreadable."
-            elif contract_change == "invalid_contract":
-                reason = "Re-running because the saved step contract is invalid."
-            elif contract_change == "unrecorded_step":
-                reason = "Re-running because this step did not complete under the saved contract."
+            should_run, reason = decisions[step.id]
             graph.record_decision(step, should_run=should_run, reason=reason)
-
-            if not should_run and step.validate is not None:
-                valid, validation_reason = step.validate()
-                if not valid:
-                    should_run = True
-                    reason = validation_reason
-                    graph.revise_decision(
-                        step,
-                        should_run=True,
-                        reason=validation_reason,
-                    )
 
             if should_run:
                 required_resource = step.resource_class
@@ -354,6 +331,133 @@ class Runner:
             if target_step_id == step.id:
                 return states
         return states
+
+    def _intermediate_root(self) -> Path | None:
+        """Return the private derivative root whose files are intermediates.
+
+        Without an execution context, the runner cannot distinguish private work
+        from public products, so every output is treated as public.
+        """
+        context = self._execution_context
+        if context is None:
+            return None
+        return context.paths.private_project(context.project) / "derivatives"
+
+    def _is_intermediate(self, path: Path) -> bool:
+        """Return whether a declared output is a private intermediate."""
+        root = self._intermediate_root()
+        if root is None:
+            return False
+        location = Path(path).expanduser().absolute()
+        return location.parent.resolve(strict=False).is_relative_to(root)
+
+    def _plan_steps(
+        self,
+        graph: RunnerGraph,
+        *,
+        contract_changes: dict[str, str],
+        completed_resource_steps: frozenset[str],
+    ) -> dict[str, tuple[bool, str]]:
+        """Decide which steps run before any step executes.
+
+        A missing intermediate is never, by itself, a reason to run its producer
+        or its dependents. Producers of missing intermediates run only when a
+        step that will run consumes those files. A regenerated producer is an
+        ordinary run, so its dependents rerun as well.
+        """
+        ordered = graph.ordered_steps()
+        reasons: dict[str, str] = {}
+        absent: dict[str, str] = {}
+        for step in ordered:
+            reason = self._own_run_reason(
+                step,
+                contract_change=contract_changes.get(step.id),
+                forced=step.force and step.id not in completed_resource_steps,
+            )
+            if reason is None:
+                pass
+            elif reason.startswith(_ABSENT_PREFIX):
+                absent[step.id] = reason
+            else:
+                reasons[step.id] = reason
+
+        def mark_dirty(step_id: str) -> None:
+            for child in graph.descendants(step_id):
+                reasons.setdefault(
+                    child, "Re-running because an upstream step produced new artifacts."
+                )
+
+        for step_id in tuple(reasons):
+            mark_dirty(step_id)
+        by_id = {step.id: step for step in ordered}
+        changed = True
+        while changed:
+            changed = False
+            for step_id in tuple(reasons):
+                for path in by_id[step_id].inputs:
+                    if path.exists():
+                        continue
+                    producer = graph.producer(path)
+                    if producer is None or producer not in absent or producer in reasons:
+                        continue
+                    reasons[producer] = (
+                        "Regenerating missing intermediate outputs needed by "
+                        f"{by_id[step_id].name}: {path}"
+                    )
+                    mark_dirty(producer)
+                    changed = True
+
+        decisions: dict[str, tuple[bool, str]] = {}
+        for step in ordered:
+            if step.id in reasons:
+                decisions[step.id] = (True, reasons[step.id])
+            elif step.id in absent:
+                decisions[step.id] = (False, absent[step.id])
+            else:
+                decisions[step.id] = (False, "Output(s) exist and are up to date.")
+        return decisions
+
+    def _own_run_reason(
+        self,
+        step: Step,
+        *,
+        contract_change: str | None,
+        forced: bool,
+    ) -> str | None:
+        """Return why a step must run regardless of its dependencies.
+
+        Return None when the step is fresh. A reason beginning with
+        ``_ABSENT_PREFIX`` means only intermediate outputs are missing; the caller
+        decides whether another step needs them.
+        """
+        missing = [path for path in step.outputs if not path.exists()]
+        empty = [path for path in step.outputs if path.exists() and path.stat().st_size == 0]
+        missing_public = [path for path in missing if not self._is_intermediate(path)]
+        if forced:
+            return "Forced re-run requested."
+        if missing_public or empty:
+            return "Missing or empty outputs: " + ", ".join(
+                str(path) for path in (*missing_public, *empty)
+            )
+        if contract_change is not None:
+            return _CONTRACT_CHANGE_REASONS.get(
+                contract_change, "Re-running because the saved step contract changed."
+            )
+        if missing:
+            return _ABSENT_PREFIX + ", ".join(str(path) for path in missing)
+        should_run, reason = artifact_decision(
+            step.outputs,
+            False,
+            inputs=step.inputs,
+            freshness_marker=step.freshness_marker,
+        )
+        if should_run:
+            return reason
+        if step.validate is not None:
+            valid, validation_reason = step.validate()
+            if not valid:
+                return validation_reason
+        return None
 
     @staticmethod
     def _request_resource_handoff(*, path: str | None, handoff: ResourceHandoff) -> None:

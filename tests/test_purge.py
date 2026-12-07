@@ -838,3 +838,53 @@ def test_excluded_selection_reads_lineage_configurations_and_keeps_outside_consu
         bids_root=bids,
         configurations={"7": "markup: main\n"},
     ) == {1, 9}
+
+
+def test_work_only_purge_removes_only_work_paths(tmp_path: Path, capsys) -> None:
+    _bids, registry, _work_items, _request = _registry_with_two_runs(tmp_path)
+    work = tmp_path / "work"
+    func1 = _work_item_row(registry, "func", "1")
+    public = _write(
+        Path(func1["output_root"])
+        / "func"
+        / f"{func1['output_prefix']}_space-T1w_desc-preproc_bold.nii.gz"
+    )
+    func_work = _write(
+        work
+        / "demo"
+        / "derivatives"
+        / "nro"
+        / "func"
+        / func1["directory_label"]
+        / "sub-01"
+        / "func"
+        / f"{func1['output_prefix']}_bold"
+        / "reg"
+        / "resampled.nii"
+    ).parents[1]
+    state = func1["artifact_state"]
+    selection = ["-p", "01", "-P", "demo", "-m", "func", "-r", "run=1", "--work-root", str(work)]
+
+    purge_main([*selection, "--work-only", "--retention-level", "all"])
+    assert "nothing to remove" in capsys.readouterr().out
+    assert func_work.exists()
+
+    with pytest.raises(SystemExit, match="not supported yet"):
+        purge_main([*selection, "--retention-level", "all", "-f"])
+    assert func_work.exists() and public.exists()
+
+    purge_main([*selection, "--work-only", "--retention-level", "0", "-f", "--json"])
+    result = json.loads(capsys.readouterr().out)
+
+    assert result["mode"] == "work-only"
+    assert result["work_paths"] == 1
+    assert not func_work.exists()
+    assert public.exists()
+    assert _work_item_row(registry, "func", "1")["artifact_state"] == state
+
+
+def test_retention_level_rejects_invalid_values() -> None:
+    with pytest.raises(SystemExit):
+        purge_main(["--retention-level", "-1"])
+    with pytest.raises(SystemExit):
+        purge_main(["--work-only", "--logs"])

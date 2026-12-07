@@ -296,6 +296,14 @@ def create_lesion_excluded_mask_step(
         os.replace(temporary, output)
 
     def validate() -> tuple[bool, str]:
+        if not scaffold_mask.exists():
+            # The scaffold is a removable intermediate. Without it, only the
+            # published mask itself can be checked.
+            try:
+                nib.load(str(output)).get_fdata()
+            except (OSError, ValueError) as error:
+                return False, f"Lesion-excluded mask is absent or invalid: {error}"
+            return True, "Lesion-excluded mask is readable; its scaffold was removed."
         try:
             output_image = nib.load(str(output))
             scaffold_image = nib.load(str(scaffold_mask))
@@ -662,6 +670,15 @@ def create_cut_surfaces_step(
         )
 
     def validate() -> tuple[bool, str]:
+        sources = (scaffold_surface, lesion_metric, *metrics)
+        if not all(Path(path).exists() for path in sources):
+            # The scaffold surface and metrics are removable intermediates.
+            # Without them, check only that every published file is present.
+            published = (*surfaces.values(), *metrics.values(), mapping, summary)
+            missing = [str(path) for path in published if not Path(path).is_file()]
+            if missing:
+                return False, "Cut-surface publication is absent: " + ", ".join(missing)
+            return True, "Cut-surface publication is present; its scaffold sources were removed."
         try:
             retained, triangles = retained_surface_vertices(scaffold_surface, lesion_metric)
             mapping_rows = mapping.read_text(encoding="utf-8").splitlines()

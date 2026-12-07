@@ -302,12 +302,17 @@ def purge(
     logs_only: bool,
     dry_run: bool,
     progress: Callable[[str, int, int], None] | None = None,
+    work_only: bool = False,
 ) -> dict:
     """Delete confirmed owned paths after fencing all affected readers.
 
     The branch computes paths using its own module definitions. Central code
     checks ownership, generation, overlap, and shutdown before removing them.
     It never interprets a branch's module catalog.
+
+    With `work_only`, the plan may name only private WORK paths. Those paths
+    are removed under the same fence, but public derivatives, artifact states,
+    demand, logs, and scheduler records are left unchanged.
     """
     view = snapshot(registry, checkout=checkout, site_values=site_values)
     owned = {row["id"]: row for row in view["rows"]}
@@ -319,6 +324,10 @@ def purge(
             raise ValueError("Purge targets changed; generate and confirm a new report")
         if logs_only and (item["public"] or item["private"]):
             raise ValueError("Log-only purge cannot delete derivative paths")
+        if work_only and item["public"]:
+            raise ValueError("A WORK-only purge cannot delete public derivative paths")
+    if work_only and logs_only:
+        raise ValueError("A WORK-only purge cannot also be log-only")
 
     deletable_ids, _retained_ids = registry.purge_record_partition(ids)
     topology = BranchStore(registry.paths.control).read().topology
@@ -389,7 +398,19 @@ def purge(
     if not logs_only:
         from contextlib import nullcontext
 
-        with nullcontext() if dry_run else registry.artifact_mutation(ids):
+        if work_only and not dry_run:
+            # Public artifacts stay valid, so their consumers are not fenced.
+            # Only attempts of the selected work items can write these paths.
+            from nro.orchestration import dependency_state
+
+            with registry.connection() as db:
+                if db.execute(
+                    f"SELECT 1 FROM attempts WHERE work_item_id IN ({JSON_VALUES}) "
+                    f"AND state IN {dependency_state.ACTIVE}",
+                    (json_values(sorted(ids)),),
+                ).fetchone():
+                    raise ValueError("Stop target attempts before purging their WORK paths")
+        with nullcontext() if dry_run or work_only else registry.artifact_mutation(ids):
             with registry.connection() as db:
                 validate(db, phase="Revalidating purge selection")
             groups = []
@@ -428,6 +449,8 @@ def purge(
                     or receipt_locations[work_item_id][0].is_symlink()
                 )
             }
+            if work_only:
+                planned_receipts = set()
             total_paths = sum(len(targets) for _counter, targets in groups) + len(planned_receipts)
             completed_paths = 0
             report("Removing artifact paths", 0, total_paths)
@@ -443,7 +466,9 @@ def purge(
                     completed_paths += 1
                     if completed_paths % 25 == 0 or completed_paths == total_paths:
                         report("Removing artifact paths", completed_paths, total_paths)
-            if dry_run:
+            if work_only:
+                pass
+            elif dry_run:
                 counts["derivative_paths"] += len(planned_receipts)
                 completed_paths += len(planned_receipts)
                 if planned_receipts:
@@ -457,6 +482,8 @@ def purge(
                     from nro.orchestration.registry_work_items import cancel_purged_demand
 
                     counts["demand_links"] = cancel_purged_demand(db, ids, now=utcnow())
+    if work_only:
+        return counts
     from nro.orchestration.control_paths import ControlPaths
 
     scoped = Registry(

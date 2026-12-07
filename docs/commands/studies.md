@@ -217,8 +217,9 @@ from nro.analysis import Inputs, Outputs
 
 def run(inputs: Inputs, params: dict, outputs: Outputs) -> None:
     maps = {
-        f"ses-{artifact.entities['ses']}_run-{artifact.entities['run']}":
-            artifact.load().map(Contrast=params["contrast"])
+        f"ses-{artifact.entities['ses']}_run-{artifact.entities['run']}": artifact.load().map(
+            Contrast=params["contrast"]
+        )
         for artifact in inputs["tmaps"]
     }
     runs = sorted(maps)
@@ -261,9 +262,14 @@ small, or not fresh:
 ```python
 from nro.analysis import query
 
-tmaps = query(project="a001", participant="004", module="contrasts",
-              workflow="main", select={"model": "main", "stat": "t", "node": "run"},
-              many=True)
+tmaps = query(
+    project="a001",
+    participant="004",
+    module="contrasts",
+    workflow="main",
+    select={"model": "main", "stat": "t", "node": "run"},
+    many=True,
+)
 ```
 
 ## Viewer pages

@@ -148,6 +148,36 @@ selector. Work configured with `markup: null` is unaffected. `--excluded`
 cannot be combined with `--logs` or `--cache`, and it still refuses work with
 active attempts.
 
+### Removing only intermediates
+
+`--work-only` removes private `WORK` intermediates from the selected work items
+and leaves their public derivatives, scheduler records, artifact states, and
+logs in place:
+
+```bash
+nro purge -P climb -m func --work-only --dry-run
+nro purge -P climb -m func --work-only
+```
+
+It removes each selected work item's whole `WORK` directory, including files
+that no step declares. Removed intermediates do not make the work items stale.
+If a later run must rebuild a product, it regenerates the intermediates that
+product needs. This mode refuses work with active attempts and cannot be
+combined with `--logs` or `--cache`.
+
+`--retention-level LEVEL` keeps the intermediates that `LEVEL` keeps. `LEVEL`
+is a non-negative integer or `all`. Level 0 keeps no intermediates, each higher
+level keeps more, and `all` keeps every intermediate, so
+`--work-only --retention-level all` removes nothing. Only level 0 and `all` are
+defined so far; any integer above 0 currently means `all`. The levels are not
+part of any scientific contract, so adding levels changes what a number keeps
+but never makes an artifact stale.
+
+Without `--work-only`, `--retention-level 0` is an ordinary purge. Keeping
+intermediates while removing public derivatives is not supported yet, because
+the purge also removes the step contracts the next run would need to reuse
+them, so `--retention-level all` without `--work-only` is refused.
+
 ### Removing unused source snapshots
 
 `--cache` removes unused executable-source snapshots and captured site settings
