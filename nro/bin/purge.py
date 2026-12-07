@@ -438,6 +438,68 @@ def _render_plan(
     return "\n".join(lines).rstrip() + "\n"
 
 
+def _render_work_plan(private: list[Path]) -> str:
+    lines = [
+        "Planned WORK purge (public derivatives, records, and logs are kept)",
+        "",
+        f"WORK paths ({len(private)}):",
+        *(f"  {path}" for path in private),
+    ]
+    if not private:
+        lines.append("  (none)")
+    return "\n".join(lines) + "\n"
+
+
+def _report_work_purge(args, result: dict, private) -> None:
+    payload = {
+        "mode": "work-only",
+        "retention_level": args.retention_level,
+        "dry_run": args.dry_run,
+        "work_items": int(result.get("work_items", 0)),
+        "work_paths": int(result.get("work_paths", 0)),
+        "planned_private_paths": [str(path) for path in sorted(private)],
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return
+    verb = "Would remove" if args.dry_run else "Removed"
+    print(f"{verb} {payload['work_paths']} WORK path(s) from {payload['work_items']} work item(s).")
+
+
+def _local_work_purge(args, planned, *, work_root: Path) -> None:
+    """Remove only WORK paths of selected work items in a local installation."""
+    targets: dict[Path, Path] = {}
+    for item_registry, work_items in planned:
+        boundary = work_root / item_registry.paths.project / "derivatives" / "nro"
+        for work_item in work_items:
+            _derivatives, work = _work_item_paths(
+                work_item,
+                registry=item_registry,
+                work_root=work_root,
+                include_public=False,
+            )
+            for path in work:
+                if path.exists() or path.is_symlink():
+                    targets[path.absolute()] = boundary
+    if args.json and not args.force and not args.dry_run:
+        raise SystemExit("--json requires --force when purge is not a dry run")
+    if not args.json:
+        page_text(_render_work_plan(sorted(targets)))
+    if not args.force and not args.dry_run and not confirm("Proceed with purge?"):
+        print("Purge cancelled.")
+        return
+    ids = {int(item["id"]) for _registry, items in planned for item in items}
+    if ids:
+        active = _active_work_items(planned[0][0], ids)
+        if active:
+            raise SystemExit(_active_error(active))
+    removed = sum(
+        int(_remove_path(path, dry_run=args.dry_run, prune_root=boundary))
+        for path, boundary in sorted(targets.items())
+    )
+    _report_work_purge(args, {"work_items": len(ids), "work_paths": removed}, sorted(targets))
+
+
 def build_parser(*, prog: str = "nro.bin.purge") -> argparse.ArgumentParser:
     """Construct the purge parser without executing the command."""
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
@@ -460,6 +522,23 @@ def build_parser(*, prog: str = "nro.bin.purge") -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "Remove work using currently excluded BIDS inputs and all of its downstream dependents"
+        ),
+    )
+    parser.add_argument(
+        "--work-only",
+        action="store_true",
+        help=(
+            "Remove only WORK intermediates of matching work items, leaving public "
+            "derivatives, records, and logs in place"
+        ),
+    )
+    parser.add_argument(
+        "--retention-level",
+        metavar="LEVEL",
+        help=(
+            "Keep the WORK intermediates that LEVEL keeps. LEVEL is a non-negative "
+            "integer or 'all'; 0 keeps no intermediates. Without --work-only, only "
+            "levels below 'all' are supported"
         ),
     )
     parser.add_argument(
@@ -642,6 +721,8 @@ def _branch_purge(
                 row, registry=facade, work_root=context.paths.private_project(row["project"]).parent
             )
         )
+        if args.work_only:
+            derivatives = []
         derivatives = [path for path in derivatives if path.exists() or path.is_symlink()]
         work = [path for path in work if path.exists() or path.is_symlink()]
         public.update(path for path in derivatives if not path.is_relative_to(control))
@@ -660,7 +741,9 @@ def _branch_purge(
         raise SystemExit("--json requires --force when purge is not a dry run")
     if not args.json:
         page_text(
-            _render_plan(
+            _render_work_plan(sorted(private))
+            if args.work_only
+            else _render_plan(
                 sorted(public),
                 sorted(private),
                 logs_only=args.logs,
@@ -679,7 +762,11 @@ def _branch_purge(
         plan=plan,
         logs_only=args.logs,
         dry_run=args.dry_run,
+        **({"work_only": True} if args.work_only else {}),
     )
+    if args.work_only:
+        _report_work_purge(args, result, private)
+        return
     result.update(
         projects=len(projects),
         mode=(
@@ -721,7 +808,29 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.purge") -> None:
     argv excludes the executable name; None reads the process arguments.
     prog controls help/error labels. Invalid arguments raise SystemExit.
     """
-    args = build_parser(prog=prog).parse_args(argv)
+    parser = build_parser(prog=prog)
+    args = parser.parse_args(argv)
+    if (args.work_only or args.retention_level is not None) and (args.logs or args.cache):
+        parser.error("--work-only and --retention-level cannot be combined with --logs or --cache")
+    if args.retention_level is not None:
+        from nro.orchestration.retention import keeps_all, parse_retention_level
+
+        try:
+            level = parse_retention_level(args.retention_level)
+        except ValueError as error:
+            parser.error(str(error))
+        if keeps_all(level):
+            if args.work_only:
+                print("Retention level keeps every intermediate; nothing to remove.")
+                return
+            # Removing public derivatives also removes the step contracts that
+            # kept intermediates would need, so they could not be reused.
+            raise SystemExit(
+                "Keeping intermediates while purging public derivatives is not supported "
+                "yet; add --work-only or choose a lower retention level"
+            )
+        # Only level 0 is defined below the highest level, so every lower
+        # level keeps no intermediates.
     if args.cache:
         _purge_cache(args)
         return
@@ -786,6 +895,9 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.purge") -> None:
     public_paths, private_paths = (
         ([], []) if args.logs else _planned_paths(planned, work_root=work_root)
     )
+    if args.work_only:
+        _local_work_purge(args, planned, work_root=work_root)
+        return
     report = _render_plan(
         public_paths,
         private_paths,

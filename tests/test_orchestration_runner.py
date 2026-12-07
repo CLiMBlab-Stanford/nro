@@ -1780,3 +1780,112 @@ def test_direct_managed_runtime_command_keeps_explicit_environment_and_finds_hel
     runner.run_direct([str(runtime), "exec", "image.sif", "true"], env={"SUBJECTS_DIR": "/s"})
 
     assert calls == [{"SUBJECTS_DIR": "/s", "PATH": str(runtime.parent)}]
+
+
+def _intermediate_runner(tmp_path: Path, actions: list[str]):
+    from nro.orchestration.branches import BranchPaths
+    from nro.orchestration.execution_context import ExecutionContext
+
+    tmp_path = tmp_path.resolve()
+    paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
+    context = ExecutionContext(paths, "proj", "item", ())
+    work = tmp_path / "WORK" / "proj" / "derivatives" / "nro"
+    public = tmp_path / "BIDS" / "proj" / "derivatives" / "nro"
+    files = {
+        "a": work / "a.txt",
+        "b": work / "b.txt",
+        "out": public / "out.txt",
+        "side": public / "side.txt",
+    }
+    runner = Runner(
+        module_name="Intermediate Module",
+        container=None,
+        binds=(),
+        logger=logging.getLogger("test.runner.intermediates"),
+        next_step=count(1).__next__,
+        execution_context=context,
+    )
+
+    def writer(name: str, source: str | None = None):
+        def action() -> None:
+            actions.append(name)
+            target = files[name]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(name if source is None else files[source].read_text() + name)
+
+        return action
+
+    runner.add_step(Step.python(name="A", outputs=(files["a"],), action=writer("a")))
+    runner.add_step(
+        Step.python(name="B", inputs=(files["a"],), outputs=(files["b"],), action=writer("b", "a"))
+    )
+    runner.add_step(
+        Step.python(
+            name="Side", inputs=(files["a"],), outputs=(files["side"],), action=writer("side", "a")
+        )
+    )
+    runner.add_step(
+        Step.python(
+            name="Publish",
+            inputs=(files["b"],),
+            outputs=(files["out"],),
+            action=writer("out", "b"),
+        )
+    )
+    return runner, files
+
+
+def test_missing_intermediates_alone_do_not_rerun_steps(tmp_path: Path) -> None:
+    actions: list[str] = []
+    runner, files = _intermediate_runner(tmp_path, actions)
+    with runner.run_context():
+        runner.execute()
+    assert actions == ["a", "b", "side", "out"]
+
+    files["a"].unlink()
+    files["b"].unlink()
+    actions.clear()
+    runner, _ = _intermediate_runner(tmp_path, actions)
+    with runner.run_context():
+        states = runner.execute()
+
+    assert actions == []
+    assert set(states.values()) == {NodeState.FRESH}
+    assert not files["a"].exists()
+
+
+def test_running_step_regenerates_missing_intermediates_and_their_dependents(
+    tmp_path: Path,
+) -> None:
+    actions: list[str] = []
+    runner, files = _intermediate_runner(tmp_path, actions)
+    with runner.run_context():
+        runner.execute()
+
+    files["a"].unlink()
+    files["b"].unlink()
+    files["out"].unlink()
+    actions.clear()
+    runner, _ = _intermediate_runner(tmp_path, actions)
+    with runner.run_context():
+        states = runner.execute()
+
+    # Publish needs b, b needs a, and regenerating a dirties every consumer of a.
+    assert actions == ["a", "b", "side", "out"]
+    assert set(states.values()) == {NodeState.DIRTY}
+    assert files["out"].read_text() == "about"
+
+
+def test_missing_public_output_still_reruns_its_step(tmp_path: Path) -> None:
+    actions: list[str] = []
+    runner, files = _intermediate_runner(tmp_path, actions)
+    with runner.run_context():
+        runner.execute()
+
+    files["side"].unlink()
+    actions.clear()
+    runner, _ = _intermediate_runner(tmp_path, actions)
+    with runner.run_context():
+        runner.execute()
+
+    assert actions == ["side"]

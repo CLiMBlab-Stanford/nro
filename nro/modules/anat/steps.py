@@ -1397,6 +1397,13 @@ def _create_metric_structure_step(
             import nibabel as nib  # type: ignore
             import numpy as np
 
+            if not source.exists():
+                # The unstructured source is a removable intermediate. Without
+                # it, check only the published metric's structure.
+                output_image = nib.load(str(output))
+                if output_image.meta.get("AnatomicalStructurePrimary") != structure:
+                    raise ValueError(f"output is not assigned to {structure}")
+                return True, f"{description.title()} metric is assigned to {structure}."
             source_image = nib.load(str(source))
             output_image = nib.load(str(output))
             if not isinstance(source_image, nib.GiftiImage) or not isinstance(

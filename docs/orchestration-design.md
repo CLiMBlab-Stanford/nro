@@ -260,10 +260,17 @@ Fixed-output contracts may share a directory when their exact filenames do not
 overlap. A prefixed contract owns its whole filename namespace, including files
 listed by a variable-output completion index.
 
-Missing private `WORK` intermediates do not make an intact artifact stale. The
-module recreates them if it needs to run again. Changed private intermediates
-that still exist, changed direct inputs, changed upstream generations, and
-missing or changed products all count as freshness evidence.
+Missing private `WORK` intermediates do not make an intact artifact stale.
+Inside a module run, a missing intermediate does not by itself rerun the step
+that produced it or any of that step's dependents. The runner regenerates a
+missing intermediate only when a step that must run reads it. The regenerated
+step is an ordinary run, so its dependents run as well. Changed private
+intermediates that still exist, changed direct inputs, changed upstream
+generations, and missing or changed products all count as freshness evidence.
+
+The runner identifies intermediates by location: any declared output under the
+attempt's private `WORK/PROJECT/derivatives/` root. Without an execution
+context, as in a direct module invocation, every output is treated as public.
 
 ## The runner
 

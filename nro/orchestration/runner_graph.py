@@ -463,6 +463,7 @@ class RunnerGraph:
         self._by_id: dict[str, Step] = {}
         self._dependencies: dict[str, tuple[str, ...]] = {}
         self._order: tuple[str, ...] = ()
+        self._producers: dict[Path, str] = {}
         self._frozen = False
         self._results: dict[str, StepResult] = {}
         self.operations: list[RunnerOperation] = []
@@ -577,6 +578,7 @@ class RunnerGraph:
             key: tuple(sorted(values, key=insertion.get)) for key, values in dependencies.items()
         }
         self._order = tuple(order)
+        self._producers = producers
         self._frozen = True
         return self
 
@@ -592,6 +594,12 @@ class RunnerGraph:
             raise RuntimeError("Runner graph must be frozen before reading dependencies.")
         key = step if isinstance(step, str) else step.id
         return self._dependencies[key]
+
+    def producer(self, path: Path) -> str | None:
+        """Return the ID of the step that declares ``path`` as an output, if any."""
+        if not self._frozen:
+            raise RuntimeError("Runner graph must be frozen before reading producers.")
+        return self._producers.get(_declared_path(path))
 
     def external_inputs(self) -> tuple[Path, ...]:
         """Return declared inputs that no step in this graph produces."""

@@ -1521,6 +1521,7 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
             plan=message["plan"],
             logs_only=message["logs_only"],
             dry_run=message["dry_run"],
+            work_only=bool(message.get("work_only", False)),
             progress=lambda phase, completed, total: publish_progress(
                 registry.paths.control,
                 message_id,
