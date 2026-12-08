@@ -15,6 +15,7 @@ from nro.engine.paths import (
     module_derivatives_root,
     module_output_roots,
     optional_path,
+    work_item_work_dir,
 )
 from nro.engine.surface_geometry import anatomical_surface_paths
 from nro.engine.targets import (
@@ -189,7 +190,13 @@ def make_target_config(
         _target_module_config(
             target,
             output_base / subject_id,
-            work_base / target_dir / subject_id,
+            work_item_work_dir(
+                "networks",
+                work_base,
+                sub_id=subject_id,
+                space=target.space,
+                smoothing_mm=target.smoothing_mm,
+            ),
             target_prefix,
             config,
             overwrite=overwrite,

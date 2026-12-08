@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Iterable
 
 from nro.engine.bids import parse_bids_entities
+from nro.engine.paths import WORK_DIRECTORY_MODULES, work_item_work_dir
 from nro.orchestration.ownership import analysis_ownership_root, work_item_record_path
 from nro.orchestration.purge_paths import _entry_location, _is_entry_within
 
@@ -161,36 +162,30 @@ def work_item_paths(
         relative_output = owned_output_root.relative_to(derivatives_root)
     except ValueError:
         relative_output = None
-    if relative_output is not None:
-        if module == "anat":
-            work_paths.append(project_work_derivatives / relative_output)
-        elif module == "func":
-            base = project_work_derivatives / relative_output
-            if entities.get("ses"):
-                base /= f"ses-{entities['ses']}"
-            work_paths.append(base / "func" / f"{output_prefix}_bold")
+    if relative_output is not None and len(relative_output.parts) >= 2:
+        # The work item's output lies below <module>/<configuration label>/.
+        configuration_root = project_work_derivatives.joinpath(*relative_output.parts[:2])
+        session = f"ses-{entities['ses']}" if entities.get("ses") else None
+        target = {}
+        if "space" in entities and "smoothing" in entities:
+            target = {"space": str(entities["space"]), "smoothing_mm": int(entities["smoothing"])}
+        run_stem = None
+        if module == "func":
+            run_stem = f"{output_prefix}_bold"
         elif module == "clean":
-            base = project_work_derivatives / relative_output
-            if entities.get("ses"):
-                base /= f"ses-{entities['ses']}"
-            target = f"space-{entities['space']}_smoothing-{entities['smoothing']}mm"
-            run_prefix = output_prefix.removesuffix(f"_{target}")
-            work_paths.append(base / run_prefix / target)
-        elif module in {"dynconn", "microparcellation", "networks", "fcgradients"}:
-            target = f"space-{entities['space']}_smoothing-{entities['smoothing']}mm"
+            suffix = f"_space-{entities['space']}_smoothing-{entities['smoothing']}mm"
+            run_stem = output_prefix.removesuffix(suffix)
+        if module in WORK_DIRECTORY_MODULES:
             work_paths.append(
-                project_work_derivatives
-                / module
-                / str(work_item["directory_label"])
-                / target
-                / sub_id
-            )
-        elif module == "contrasts":
-            work_paths.append(
-                project_work_derivatives
-                / "contrasts"
-                / str(work_item["directory_label"])
-                / output_prefix
+                work_item_work_dir(
+                    module,
+                    configuration_root,
+                    sub_id=sub_id,
+                    ses_id=session,
+                    run_stem=run_stem,
+                    prefix=output_prefix,
+                    **target,
+                )
             )
 
     if include_public:

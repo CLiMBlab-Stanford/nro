@@ -60,6 +60,60 @@ def module_work_root(
     return module_artifact_root(project_root, module, module_id)
 
 
+_TARGET_MODULES = frozenset({"dynconn", "microparcellation", "networks", "fcgradients"})
+WORK_DIRECTORY_MODULES = frozenset({"anat", "func", "clean", "contrasts", *_TARGET_MODULES})
+"""Modules whose work items have a work directory; see `work_item_work_dir`."""
+
+
+def work_item_work_dir(
+    module: str,
+    configuration_root: Path,
+    *,
+    sub_id: str,
+    ses_id: str | None = None,
+    run_stem: str | None = None,
+    space: str | None = None,
+    smoothing_mm: int | None = None,
+    prefix: str | None = None,
+) -> Path:
+    """Return one work item's private work directory, its runner's work root.
+
+    ``configuration_root`` is the module configuration's work root, as
+    `module_work_root` returns it. Module entry points and purge both name
+    work directories here, so purge removes what a run wrote. Anat uses the
+    participant; func adds the session and the run stem of the BOLD series;
+    clean adds the session, run stem, and target; dynconn, microparcellation,
+    networks, and fcgradients use the target and participant; contrasts uses
+    the work item's prefix. Raise ValueError when a needed value is missing.
+    """
+    from nro.engine.targets import target_directory_name
+
+    def required(value, name: str):
+        if value is None or value == "":
+            raise ValueError(f"A {module} work directory needs {name}")
+        return value
+
+    root = Path(configuration_root)
+    session = () if ses_id is None else (ses_id,)
+    if module == "anat":
+        return root / sub_id
+    if module == "func":
+        return root.joinpath(sub_id, *session, "func", required(run_stem, "a run stem"))
+    if module == "clean":
+        target = target_directory_name(
+            required(space, "a space"), required(smoothing_mm, "a smoothing")
+        )
+        return root.joinpath(sub_id, *session, required(run_stem, "a run stem"), target)
+    if module in _TARGET_MODULES:
+        target = target_directory_name(
+            required(space, "a space"), required(smoothing_mm, "a smoothing")
+        )
+        return root / target / sub_id
+    if module == "contrasts":
+        return root / required(prefix, "a prefix")
+    raise ValueError(f"No work directory layout for module {module!r}")
+
+
 def module_output_roots(
     module: str, module_id: str, *, project: str, execution_context=None
 ) -> tuple[Path, Path]:
@@ -141,16 +195,6 @@ def anat_session_dir(sub_id: str, ses_id: str, *, project: str, anat_id: str) ->
     )
 
 
-def anat_subject_work_dir(sub_id: str, *, project: str, anat_id: str) -> Path:
-    """Locate a subject's private anatomical work."""
-    return module_work_root("anat", anat_id, project=project) / sub_id
-
-
-def anat_session_work_dir(sub_id: str, ses_id: str, *, project: str, anat_id: str) -> Path:
-    """Locate a session's private anatomical work."""
-    return anat_subject_work_dir(sub_id, project=project, anat_id=anat_id) / ses_id
-
-
 def func_subject_dir(
     sub_id: str, *, project: str, func_id: str, bids_root: Path | None = None
 ) -> Path:
@@ -201,16 +245,6 @@ def functional_manifest_path(
         else func_subject_dir(sub_id, project=project, func_id=func_id, bids_root=bids_root)
     )
     return directory / f"{run_stem}_desc-preprocessFunc_manifest.json"
-
-
-def func_subject_work_dir(sub_id: str, *, project: str, func_id: str) -> Path:
-    """Locate subject-level private functional work."""
-    return module_work_root("func", func_id, project=project) / sub_id / "func"
-
-
-def func_session_work_dir(sub_id: str, ses_id: str, *, project: str, func_id: str) -> Path:
-    """Locate session-level private functional work."""
-    return module_work_root("func", func_id, project=project) / sub_id / ses_id / "func"
 
 
 def anatomical_manifest_path(
@@ -322,32 +356,6 @@ def clean_manifest_path(
     )
     return directory / (
         f"{run_stem}_space-{space}_smoothing-{smoothing_mm}mm_desc-clean_manifest.json"
-    )
-
-
-def clean_subject_work_dir(
-    sub_id: str,
-    *,
-    project: str,
-    clean_id: str,
-    work_root: Path | None = None,
-) -> Path:
-    """Locate a subject's private cleaning work."""
-    return clean_work_root(project=project, clean_id=clean_id, work_root=work_root) / sub_id
-
-
-def clean_session_work_dir(
-    sub_id: str,
-    ses_id: str,
-    *,
-    project: str,
-    clean_id: str,
-    work_root: Path | None = None,
-) -> Path:
-    """Locate a session's private cleaning work."""
-    return (
-        clean_subject_work_dir(sub_id, project=project, clean_id=clean_id, work_root=work_root)
-        / ses_id
     )
 
 

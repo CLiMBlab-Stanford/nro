@@ -34,12 +34,12 @@ from nro.engine.paths import (
     anatomical_manifest_path,
     clean_manifest_path,
     clean_session_dir,
-    clean_session_work_dir,
     clean_subject_dir,
-    clean_subject_work_dir,
+    clean_work_root,
     functional_manifest_path,
     is_bids_session_id,
     project_data_root,
+    work_item_work_dir,
 )
 from nro.engine.targets import add_smoothing_entity
 from nro.modules.clean.contract import (
@@ -168,29 +168,20 @@ def build_module(
         clean_dir = clean_subject_dir(
             args.sub_id, project=args.project, clean_id=args.clean_id, bids_root=bids_root
         )
-        work_dir = (
-            clean_subject_work_dir(
-                args.sub_id, project=args.project, clean_id=args.clean_id, work_root=work_root
-            )
-            / args.run_stem
-            / f"space-{args.space}_smoothing-{smoothing_mm}mm"
-        )
     else:
         clean_dir = clean_session_dir(
             args.sub_id, ses_id, project=args.project, clean_id=args.clean_id, bids_root=bids_root
         )
-        work_dir = (
-            clean_session_work_dir(
-                args.sub_id,
-                ses_id,
-                project=args.project,
-                clean_id=args.clean_id,
-                work_root=work_root,
-            )
-            / args.run_stem
-            / f"space-{args.space}_smoothing-{smoothing_mm}mm"
-        )
 
+    work_dir = work_item_work_dir(
+        "clean",
+        clean_work_root(project=args.project, clean_id=args.clean_id, work_root=work_root),
+        sub_id=args.sub_id,
+        ses_id=ses_id,
+        run_stem=args.run_stem,
+        space=args.space,
+        smoothing_mm=smoothing_mm,
+    )
     functional_manifest = functional_manifest_path(
         args.sub_id,
         args.run_stem,

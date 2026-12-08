@@ -26,10 +26,11 @@ from nro.engine.io import (
 )
 from nro.engine.paths import (
     anat_subject_dir,
-    anat_subject_work_dir,
     module_derivatives_root,
+    module_work_root,
     resolve_project_path,
     resolve_project_work_path,
+    work_item_work_dir,
 )
 from nro.modules.anat import work_layout
 from nro.modules.anat.construction import (
@@ -520,7 +521,11 @@ def main(
     )
     work_dir = resolve_project_work_path(
         args.work_dir
-        or (anat_subject_work_dir(str(args.sub_id), project=project, anat_id=str(args.anat_id))),
+        or work_item_work_dir(
+            "anat",
+            module_work_root("anat", str(args.anat_id), project=project),
+            sub_id=str(args.sub_id),
+        ),
         project=project,
     )
     subjects_dir = resolve_project_path(

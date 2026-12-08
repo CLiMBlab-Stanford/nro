@@ -23,7 +23,7 @@ from nro.engine.io import (
     read_public_json,
     write_public_json,
 )
-from nro.engine.paths import module_artifact_root
+from nro.engine.paths import module_artifact_root, work_item_work_dir
 from nro.engine.references import portable_public_payload
 from nro.engine.stimuli import annotation_inputs, expand_presentations
 from nro.engine.targets import is_surface_space
@@ -561,11 +561,14 @@ def build_module(
         root = execution_context.output_path(root)
         work_root = execution_context.output_path(work_root, private=True)
     prefix = work_item_prefix(participant, model_id, space, smoothing)
+    work_directory = work_item_work_dir(
+        "contrasts", work_root, sub_id=f"sub-{participant}", prefix=prefix
+    )
     container = None
     if smoothing and is_surface_space(space):
         container = build_container(
             ContainerSettings.from_config(config["container"]),
-            work_directory=work_root / prefix,
+            work_directory=work_directory,
             execution_context=execution_context,
         )
     runner = Runner(
@@ -575,7 +578,7 @@ def build_module(
         logger=LOG,
         execution_context=execution_context,
     )
-    step_directory = runner.declare_work_root(work_root / prefix, move=work_layout.move)
+    step_directory = runner.declare_work_root(work_directory, move=work_layout.move)
     scientific_config = scientific_values("contrasts", config)
     definition = {"model": model, "config": scientific_config}
     base = {

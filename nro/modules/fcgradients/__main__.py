@@ -19,6 +19,7 @@ from nro.engine.paths import (
     anatomical_manifest_path,
     module_derivatives_root,
     module_output_roots,
+    work_item_work_dir,
 )
 from nro.engine.references import resolve_public_payload
 from nro.engine.surface_geometry import dense_surface_geometry
@@ -138,7 +139,9 @@ def make_target_config(
         ),
         output=OutputConfig(
             directory=output_base / sub_id,
-            work_directory=work_base / target / sub_id,
+            work_directory=work_item_work_dir(
+                "fcgradients", work_base, sub_id=sub_id, space=space, smoothing_mm=smoothing_mm
+            ),
             prefix=prefix,
             overwrite=config["overwrite"] if overwrite is None else overwrite,
         ),

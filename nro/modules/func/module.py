@@ -62,15 +62,15 @@ from nro.engine.manifests import (
 from nro.engine.paths import (
     anatomical_manifest_path,
     func_session_dir,
-    func_session_work_dir,
     func_subject_dir,
-    func_subject_work_dir,
     functional_manifest_path,
     is_bids_session_id,
     module_derivatives_root,
+    module_work_root,
     resolve_cwd_path,
     resolve_project_path,
     resolve_project_work_path,
+    work_item_work_dir,
 )
 from nro.engine.targets import supported_output_spaces
 from nro.engine.templates import find_fsaverage_template_surface
@@ -1086,18 +1086,19 @@ def main(
 
     if ses_id is None:
         out_dir = func_subject_dir(str(args.sub_id), project=project, func_id=str(args.func_id))
-        work_session_dir = func_subject_work_dir(
-            str(args.sub_id), project=project, func_id=str(args.func_id)
-        )
     else:
         out_dir = func_session_dir(
             str(args.sub_id), ses_id, project=project, func_id=str(args.func_id)
         )
-        work_session_dir = func_session_work_dir(
-            str(args.sub_id), ses_id, project=project, func_id=str(args.func_id)
-        )
     work_dir: Path = resolve_project_work_path(
-        args.work_dir or (work_session_dir / nifti_stem(Path(args.epi))),
+        args.work_dir
+        or work_item_work_dir(
+            "func",
+            module_work_root("func", str(args.func_id), project=project),
+            sub_id=str(args.sub_id),
+            ses_id=ses_id,
+            run_stem=nifti_stem(Path(args.epi)),
+        ),
         project=project,
     )
     epi_metadata = None
