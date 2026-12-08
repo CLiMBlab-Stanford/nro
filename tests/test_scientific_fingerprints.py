@@ -195,3 +195,49 @@ def test_installer_warm_up_skips_foreign_source_and_survives_errors(
     monkeypatch.setattr(branch_reconciliation, "warm_fingerprints", broken)
     shared_installation._warm_fingerprints(_Registry(db), tmp_path)
     assert "boom" in capsys.readouterr().err
+
+
+def test_publish_warms_fingerprints_with_the_installation_environment(
+    monkeypatch, tmp_path, capsys
+) -> None:
+    import subprocess
+
+    from nro.orchestration.registry import Registry, RegistryPaths
+    from nro.site import fingerprint_warmup, shared_installation
+
+    python = tmp_path / "environment" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    python.chmod(0o755)
+    registry = Registry(RegistryPaths.for_project("", bids_root=tmp_path / "bids"))
+    calls = []
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda command, **kwargs: (
+            calls.append((command, kwargs)) or subprocess.CompletedProcess(command, 0)
+        ),
+    )
+    shared_installation._warm_fingerprints_in_environment(
+        registry, tmp_path, {"environment": str(python.parents[1])}
+    )
+    ((command, kwargs),) = calls
+    assert command[:4] == [str(python), "-B", "-m", "nro.site.fingerprint_warmup"]
+    assert kwargs["env"]["PYTHONPATH"] == str(tmp_path)
+
+    warmed = []
+    monkeypatch.setattr(
+        shared_installation,
+        "_warm_fingerprints",
+        lambda reg, checkout: warmed.append((reg.paths, checkout)),
+    )
+    fingerprint_warmup.main(command[4:])
+    assert warmed == [(registry.paths, tmp_path)]
+
+    monkeypatch.setattr(
+        subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 3)
+    )
+    shared_installation._warm_fingerprints_in_environment(
+        registry, tmp_path, {"environment": str(python.parents[1])}
+    )
+    assert "exit status 3" in capsys.readouterr().err
