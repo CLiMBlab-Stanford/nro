@@ -368,7 +368,8 @@ class BranchRegistry(WorkflowRegistry):
         session = self._planning
         if session is not None:
             for stale in [
-                key for key, (scope, _) in session.plans.items()
+                key
+                for key, (scope, _) in session.plans.items()
                 if scope == scope_key and key != cache_key
             ]:
                 del session.plans[stale]
