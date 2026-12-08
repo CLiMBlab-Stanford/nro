@@ -56,8 +56,8 @@ boundaries = ["tests/test_microparcellation_targets.py", "tests/test_dynconn_mod
 downstream = ["dynconn", "microparcellation", "networks", "fcgradients"]
 
 [scope.dynconn]
-paths = ["nro/modules/dynconn/**", "tests/test_dynconn_module.py"]
-tests = ["tests/test_dynconn_module.py"]
+paths = ["nro/modules/dynconn/**", "tests/graph_golden.py", "tests/fixtures/graphs/dynconn_*.json", "tests/test_dynconn_module.py", "tests/test_dynconn_graph_golden.py"]
+tests = ["tests/test_dynconn_module.py", "tests/test_dynconn_graph_golden.py"]
 boundaries = ["tests/test_scene.py", "tests/test_render.py", "tests/test_fcgradients_module.py"]
 downstream = ["fcgradients"]
 
