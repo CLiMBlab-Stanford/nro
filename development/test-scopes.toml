@@ -66,8 +66,8 @@ paths = ["nro/modules/fcgradients/**", "tests/graph_golden.py", "tests/fixtures/
 tests = ["tests/test_fcgradients_module.py", "tests/test_fcgradients_graph_golden.py"]
 
 [scope.microparcellation]
-paths = ["nro/modules/microparcellation/**", "tests/test_microparcellation_*.py", "tests/test_volume_microparcellation.py"]
-tests = ["tests/test_microparcellation_targets.py", "tests/test_microparcellation_resumption.py", "tests/test_volume_microparcellation.py"]
+paths = ["nro/modules/microparcellation/**", "tests/test_microparcellation_*.py", "tests/test_volume_microparcellation.py", "tests/graph_golden.py", "tests/fixtures/graphs/microparcellation_*.json"]
+tests = ["tests/test_microparcellation_targets.py", "tests/test_microparcellation_resumption.py", "tests/test_volume_microparcellation.py", "tests/test_microparcellation_graph_golden.py"]
 boundaries = ["tests/test_networks_module.py", "tests/test_scene.py"]
 downstream = ["networks"]
 
