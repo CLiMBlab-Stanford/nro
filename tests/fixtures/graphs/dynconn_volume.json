@@ -4,18 +4,17 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/dynconn/main/sub-01",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/initialized.complete"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/initialize/initialized.complete"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "initialized-complete-5b7f3348e3d2",
+    "id": "initialized-complete-476b0f73c2fc",
     "inputs": [],
     "kind": "python",
     "name": "Initialize Dynamic-Connectivity Outputs",
     "outputs": [
-     "$NRO_WORK/nro/dynconn/main/sub-01/initialized.complete"
+     "$NRO_WORK/nro/dynconn/main/sub-01/initialize/initialized.complete"
     ]
    },
    "name": "Initialize Dynamic-Connectivity Outputs",
@@ -23,21 +22,21 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/module-config.json"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/configuration/module-config.json"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "initialized-complete-5b7f3348e3d2"
+     "initialized-complete-476b0f73c2fc"
     ],
-    "id": "module-config-json-a36687f9a52f",
+    "id": "module-config-json-8c63b15e3a29",
     "inputs": [
-     "$NRO_WORK/nro/dynconn/main/sub-01/initialized.complete"
+     "$NRO_WORK/nro/dynconn/main/sub-01/initialize/initialized.complete"
     ],
     "kind": "python",
     "name": "Resolve Dynamic-Connectivity Configuration",
     "outputs": [
-     "$NRO_WORK/nro/dynconn/main/sub-01/module-config.json"
+     "$NRO_WORK/nro/dynconn/main/sub-01/configuration/module-config.json"
     ]
    },
    "name": "Resolve Dynamic-Connectivity Configuration",
@@ -51,12 +50,12 @@
     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run-2_mask.tsv",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/dynconn/main/sub-01",
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/run-eligibility.json"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/run-eligibility/run-eligibility.json"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "run-eligibility-json-355b15181f65",
+    "id": "run-eligibility-json-f1db0ca46c7d",
     "inputs": [
      "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run-1_bold.nii.gz",
      "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run-2_bold.nii.gz",
@@ -68,7 +67,7 @@
     "kind": "python",
     "name": "Assess Cleaned Runs",
     "outputs": [
-     "$NRO_WORK/nro/dynconn/main/sub-01/run-eligibility.json"
+     "$NRO_WORK/nro/dynconn/main/sub-01/run-eligibility/run-eligibility.json"
     ],
     "scientific_signature": "{\"maximum_dominant_temporal_variance_fraction\":0.5,\"minimum_aggregate_retained_frames\":100,\"minimum_participation_effective_rank\":10.0,\"minimum_residual_design_dof\":50,\"minimum_retained_fraction\":0.7,\"minimum_retained_frames\":100,\"minimum_usable_runs\":1}"
    },
@@ -86,13 +85,14 @@
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/dynconn/main/sub-01/sub-01_space-MNI152NLin6Asym_smoothing-2mm_desc-dynamicConnectivity_bold.nii",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/dynconn/main/sub-01/sub-01_space-MNI152NLin6Asym_smoothing-2mm_desc-dynamicConnectivity_manifest.yaml",
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/low-rank-summary.json",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/run-eligibility.json"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/concatenation",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/concatenation/low-rank-summary.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/run-eligibility/run-eligibility.json"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "run-eligibility-json-355b15181f65"
+     "run-eligibility-json-f1db0ca46c7d"
     ],
     "id": "sub-01-space-mni152nlin6asym-smoothing-2mm-desc-dynamicconnectivity-bold-nii-a169e5737c32",
     "inputs": [
@@ -102,7 +102,7 @@
      "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run-2_bold.json",
      "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run-1_mask.tsv",
      "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run-2_mask.tsv",
-     "$NRO_WORK/nro/dynconn/main/sub-01/run-eligibility.json"
+     "$NRO_WORK/nro/dynconn/main/sub-01/run-eligibility/run-eligibility.json"
     ],
     "kind": "python",
     "name": "Concatenate Retained Time Series",
@@ -125,21 +125,21 @@
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/dynconn/main/sub-01/sub-01_space-MNI152NLin6Asym_smoothing-2mm_desc-dynamicConnectivity_bold.nii",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/dynconn/main/sub-01/sub-01_space-MNI152NLin6Asym_smoothing-2mm_desc-dynamicConnectivity_manifest.yaml",
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/low-rank-summary.json",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/run-eligibility.json"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/concatenation/low-rank-summary.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/dynconn/main/sub-01/run-eligibility/run-eligibility.json"
    ],
    "completion_boundary": true,
    "contract": {
     "dependencies": [
-     "module-config-json-a36687f9a52f",
-     "run-eligibility-json-355b15181f65",
+     "module-config-json-8c63b15e3a29",
+     "run-eligibility-json-f1db0ca46c7d",
      "sub-01-space-mni152nlin6asym-smoothing-2mm-desc-dynamicconnectivity-bold-nii-a169e5737c32"
     ],
     "id": "sub-01-space-mni152nlin6asym-smoothing-2mm-desc-dynamicconnectivity-manifest-yaml-8eb279322378",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/dynconn/main/sub-01/sub-01_space-MNI152NLin6Asym_smoothing-2mm_desc-dynamicConnectivity_bold.nii",
-     "$NRO_WORK/nro/dynconn/main/sub-01/run-eligibility.json",
-     "$NRO_WORK/nro/dynconn/main/sub-01/module-config.json"
+     "$NRO_WORK/nro/dynconn/main/sub-01/run-eligibility/run-eligibility.json",
+     "$NRO_WORK/nro/dynconn/main/sub-01/configuration/module-config.json"
     ],
     "kind": "python",
     "name": "Write Dynamic-Connectivity Manifest",

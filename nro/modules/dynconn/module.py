@@ -30,6 +30,7 @@ from nro.orchestration.runner import Runner, write_completion_breadcrumb
 from nro.orchestration.runner_graph import Step
 from nro.orchestration.runtime import selected_configuration_fingerprint
 
+from . import work_layout
 from .config import ModuleConfig, validate_config
 from .contract import dynconn_output_contract, validate_dynconn_manifest
 from .low_rank import fit_low_rank_correlation, pseudo_timeseries_block
@@ -141,6 +142,9 @@ def build_module(
 
     validate_config(cfg)
     out, work = cfg.output.directory, cfg.output.work_directory
+    step_directory = runner.declare_work_root(work, move=work_layout.move)
+    # Low-rank fits keep a summary here; every concatenation stages its matrix here.
+    concatenation_dir = step_directory("concatenation")
     force = bool(cfg.output.overwrite)
     paths = output_paths(out, cfg.output.prefix, cfg.inputs.domain)
     functional_inputs = _flatten(cfg.inputs.functional)
@@ -152,11 +156,10 @@ def build_module(
         *functional_sidecars,
         *cfg.inputs.temporal_masks,
     )
-    initialized = work / "initialized.complete"
+    initialized = step_directory("initialize") / "initialized.complete"
 
     def initialize() -> None:
         out.mkdir(parents=True, exist_ok=True)
-        work.mkdir(parents=True, exist_ok=True)
         write_completion_breadcrumb(initialized, "Dynamic-connectivity output initialized\n")
 
     runner.add_step(
@@ -167,7 +170,7 @@ def build_module(
         )
     )
 
-    config_snapshot = work / "module-config.json"
+    config_snapshot = step_directory("configuration") / "module-config.json"
     config_payload = scientific_values(
         "dynconn",
         {
@@ -199,7 +202,7 @@ def build_module(
             cfg.inclusion.maximum_dominant_temporal_variance_fraction
         ),
     )
-    eligibility_path = work / "run-eligibility.json"
+    eligibility_path = step_directory("run-eligibility") / "run-eligibility.json"
 
     def eligibility_payload() -> dict[str, object]:
         included, skipped = [], []
@@ -293,9 +296,12 @@ def build_module(
         )
     )
 
-    low_rank_summary = work / "low-rank-summary.json"
+    low_rank_summary = concatenation_dir / "low-rank-summary.json"
 
     def concatenate() -> None:
+        # A full-rank concatenation declares no intermediate, so the runner
+        # does not create its directory.
+        concatenation_dir.mkdir(parents=True, exist_ok=True)
         eligibility = json.loads(eligibility_path.read_text(encoding="utf-8"))
         included = eligibility["included"]
         n_frames = int(eligibility["concatenated_frames"])
@@ -337,7 +343,7 @@ def build_module(
                 raise RuntimeError(
                     f"Low-rank input yielded {fit.input_frames} frames; expected {n_frames}"
                 )
-            matrix_path = work / "low-rank-timeseries.float32.dat"
+            matrix_path = concatenation_dir / "low-rank-timeseries.float32.dat"
             matrix = np.memmap(
                 matrix_path,
                 mode="w+",
@@ -417,7 +423,7 @@ def build_module(
             return
         if cfg.inputs.domain == "surface":
             _, vertex_counts = surface_timeseries_shape(selected[0])
-            matrix_path = work / "concatenated.float32.dat"
+            matrix_path = concatenation_dir / "concatenated.float32.dat"
             matrix = np.memmap(
                 matrix_path,
                 mode="w+",
@@ -465,7 +471,7 @@ def build_module(
 
             first = nib.load(str(selected[0][0]))
             shape = tuple(int(value) for value in first.shape[:3])
-            matrix_path = work / "concatenated-volume.float32.dat"
+            matrix_path = concatenation_dir / "concatenated-volume.float32.dat"
             matrix = np.memmap(
                 matrix_path,
                 mode="w+",
