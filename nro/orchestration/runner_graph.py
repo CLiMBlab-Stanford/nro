@@ -42,6 +42,14 @@ class StepKind(str, Enum):
 Validator = Callable[[], tuple[bool, str]]
 Action = Callable[[], None]
 _SOURCE_DIGEST = re.compile(r"[0-9a-f]{64}")
+_WORK_PREFIX = "$NRO_WORK/"
+_RELOCATABLE_PREFIXES = ("$NRO_EXECUTION_SOURCE/", _WORK_PREFIX)
+_RELOCATED_FLAG = "accept_relocated_signatures"
+_TRANSLATED_FLAG = "accept_translated_command_signature"
+_WAIVED_FIELDS = {
+    _RELOCATED_FLAG: ("command_signature", "scientific_signature"),
+    _TRANSLATED_FLAG: ("command_signature",),
+}
 
 
 def _declared_path(path: Path) -> Path:
@@ -50,18 +58,26 @@ def _declared_path(path: Path) -> Path:
     return path.parent.resolve(strict=False) / path.name
 
 
-def _contract_path(path: Path) -> str:
-    """Return a stable identity for paths inside captured source trees.
+def _contract_path(path: Path, work_root: Path | None = None) -> str:
+    """Return a stable identity for paths inside captured source trees and WORK.
 
     Workers execute immutable source captures addressed by their content digest.
     A packaged resource can therefore move between capture directories without
     changing its role in a module graph. Its bytes remain ordinary step inputs;
     only the structural path stored in the runner contract is normalized here.
+
+    Paths below ``work_root``, the private derivative root, are written as
+    ``$NRO_WORK/`` paths, so contracts do not depend on where WORK lives.
     """
     value = str(path)
-    if value.startswith("$NRO_EXECUTION_SOURCE/"):
+    if value.startswith(_RELOCATABLE_PREFIXES):
         return value
     resolved = _declared_path(path)
+    if work_root is not None:
+        try:
+            return _WORK_PREFIX + resolved.relative_to(work_root).as_posix()
+        except ValueError:
+            pass
     source_value = os.environ.get("NRO_EXECUTION_SOURCE_ROOT")
     if not source_value:
         return str(resolved)
@@ -79,19 +95,105 @@ def _contract_path(path: Path) -> str:
     return "$NRO_EXECUTION_SOURCE/" + relative.as_posix()
 
 
-def _canonical_contract_node(node: Mapping[str, object]) -> dict[str, object]:
+def _canonical_contract_node(
+    node: Mapping[str, object], work_root: Path | None = None
+) -> dict[str, object]:
     """Normalize relocatable paths in a serialized step declaration."""
     normalized = dict(node)
     for key in ("inputs", "outputs"):
         values = normalized.get(key)
         if isinstance(values, list):
             normalized[key] = [
-                _contract_path(Path(value)) if isinstance(value, str) else value for value in values
+                _contract_path(Path(value), work_root) if isinstance(value, str) else value
+                for value in values
             ]
     return normalized
 
 
-def _normalized_command(command: Sequence[str]) -> list[str]:
+def _translated_contract_nodes(
+    nodes: object,
+    work_root: Path | None,
+    move: Callable[[str], str] | None = None,
+) -> list[dict[str, object]]:
+    """Translate stored nodes to the current path form and layout.
+
+    Inputs and outputs below ``work_root`` become ``$NRO_WORK/`` paths. A
+    command signature cannot be recomputed from a stored contract, so a node
+    whose paths changed this way accepts the current command signature once.
+    Scientific signatures do not depend on this translation and are still
+    compared.
+
+    ``move`` maps a ``$NRO_WORK/`` path of an older layout to its current path.
+    A node with moved paths accepts both current signatures once, as after a
+    project rename, because commands and parameters may name the moved paths.
+
+    A path-derived ID is recomputed from the translated outputs, and
+    dependency IDs follow.
+    """
+    if not isinstance(nodes, list):
+        return []
+    translated: list[dict[str, object]] = []
+    id_map: dict[str, str] = {}
+    for raw in nodes:
+        if not isinstance(raw, Mapping):
+            continue
+        node = _canonical_contract_node(raw, work_root)
+        if node.get("inputs") != raw.get("inputs") or node.get("outputs") != raw.get("outputs"):
+            node[_TRANSLATED_FLAG] = True
+        canonical_outputs = node.get("outputs")
+        if move is not None:
+            moved = False
+            for key in ("inputs", "outputs"):
+                values = node.get(key)
+                if isinstance(values, list):
+                    rewritten = [
+                        move(value)
+                        if isinstance(value, str) and value.startswith(_WORK_PREFIX)
+                        else value
+                        for value in values
+                    ]
+                    moved = moved or rewritten != values
+                    node[key] = rewritten
+            if moved:
+                node[_RELOCATED_FLAG] = True
+        old_id = raw.get("id")
+        old_outputs = raw.get("outputs")
+        new_outputs = node.get("outputs")
+        if (
+            isinstance(old_id, str)
+            and isinstance(old_outputs, list)
+            and isinstance(canonical_outputs, list)
+            and isinstance(new_outputs, list)
+            and old_outputs
+        ):
+            derived = {
+                RunnerGraph._node_id(
+                    [Path(value) for value in old_outputs if isinstance(value, str)]
+                ),
+                RunnerGraph._node_id(
+                    [Path(value) for value in canonical_outputs if isinstance(value, str)]
+                ),
+            }
+            if old_id in derived:
+                new_id = RunnerGraph._node_id(
+                    [Path(value) for value in new_outputs if isinstance(value, str)], work_root
+                )
+                if new_id != old_id:
+                    id_map[old_id] = new_id
+                    node["id"] = new_id
+        translated.append(node)
+    for node in translated:
+        dependencies = node.get("dependencies")
+        if isinstance(dependencies, list):
+            node["dependencies"] = [id_map.get(str(value), str(value)) for value in dependencies]
+    return translated
+
+
+def _normalized_command(
+    command: Sequence[str],
+    work_root: Path | None = None,
+    work_root_spellings: Sequence[str] = (),
+) -> list[str]:
     """Normalize equivalent long-option spellings for a scientific signature."""
     normalized: list[str] = []
     for token in (str(value) for value in command):
@@ -110,8 +212,23 @@ def _normalized_command(command: Sequence[str]) -> list[str]:
         # An explicit runtime invocation is the portable form of the same runscript.
         normalized = normalized[3:]
     return [
-        _contract_path(Path(token)) if Path(token).is_absolute() else token for token in normalized
+        _substitute_work_root(
+            _contract_path(Path(token), work_root) if Path(token).is_absolute() else token,
+            work_root_spellings,
+        )
+        for token in normalized
     ]
+
+
+def _substitute_work_root(token: str, spellings: Sequence[str]) -> str:
+    """Write WORK paths embedded in a compound command token as ``$NRO_WORK/`` paths.
+
+    Some tools take paths inside larger arguments, such as ANTs'
+    ``[prefix,warped]`` outputs or ``name=path`` options.
+    """
+    for spelling in spellings:
+        token = token.replace(spelling.rstrip("/") + "/", _WORK_PREFIX)
+    return token
 
 
 def relocate_runner_contract(
@@ -456,9 +573,23 @@ class RunnerOperation:
 class RunnerGraph:
     """A Runner-owned module DAG, populated and frozen before execution."""
 
-    def __init__(self, module_name: str) -> None:
-        """Create an empty mutable graph with no execution results."""
+    def __init__(self, module_name: str, *, work_root: Path | None = None) -> None:
+        """Create an empty mutable graph with no execution results.
+
+        ``work_root`` is the private derivative root. Contracts and
+        path-derived step IDs write paths below it as ``$NRO_WORK/`` paths.
+        """
         self.module_name = str(module_name)
+        self.work_root = None if work_root is None else Path(work_root).resolve(strict=False)
+        self.layout_move: Callable[[str], str] | None = None
+        self.step_root: Path | None = None
+        self._work_root_spellings: tuple[str, ...] = (
+            ()
+            if work_root is None
+            else tuple(
+                dict.fromkeys((str(self.work_root), str(Path(work_root).expanduser().absolute())))
+            )
+        )
         self._steps: list[Step] = []
         self._by_id: dict[str, Step] = {}
         self._dependencies: dict[str, tuple[str, ...]] = {}
@@ -484,10 +615,17 @@ class RunnerGraph:
         return dict(self._results)
 
     @staticmethod
-    def _node_id(outputs: Sequence[Path]) -> str:
-        label = outputs[0].name if outputs else "operation"
+    def _node_id(outputs: Sequence[Path], work_root: Path | None = None) -> str:
+        label = Path(outputs[0]).name if outputs else "operation"
         slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") or "operation"
-        identity = "\0".join(str(_declared_path(path)) for path in outputs).encode("utf-8")
+        identity = "\0".join(
+            str(path)
+            if str(path).startswith(_RELOCATABLE_PREFIXES)
+            else _contract_path(path, work_root)
+            if work_root is not None
+            else str(_declared_path(path))
+            for path in outputs
+        ).encode("utf-8")
         digest = hashlib.sha256(identity).hexdigest()[:12]
         return f"{slug}-{digest}"
 
@@ -505,7 +643,7 @@ class RunnerGraph:
             )
         normalized = replace(
             step,
-            id=step.id or self._node_id(step.outputs),
+            id=step.id or self._node_id(step.outputs, self.work_root),
             inputs=tuple(Path(path) for path in step.inputs),
             outputs=tuple(Path(path) for path in step.outputs),
             freshness_marker=(
@@ -539,6 +677,8 @@ class RunnerGraph:
                         f"Output {output} is produced by both {previous!r} and {step.id!r}."
                     )
                 producers[path] = step.id
+
+        self._check_step_directories()
 
         dependencies: dict[str, set[str]] = {step.id: set(step.after) for step in self._steps}
         for step in self._steps:
@@ -581,6 +721,68 @@ class RunnerGraph:
         self._producers = producers
         self._frozen = True
         return self
+
+    def step_key(self, step: Step | str) -> str | None:
+        """Return the work directory name that owns a step's intermediates.
+
+        Return None when the graph declares no step root or the step writes no
+        intermediates.
+        """
+        step = self._by_id[step] if isinstance(step, str) else step
+        keys = self._step_keys(step)
+        return next(iter(keys)) if len(keys) == 1 else None
+
+    def _step_keys(self, step: Step) -> set[str]:
+        if self.step_root is None or self.work_root is None:
+            return set()
+        root = _declared_path(self.step_root)
+        keys = set()
+        directory = None if step.directory is None else _declared_path(step.directory)
+        for path in (*step.outputs, step.directory, step.breadcrumb):
+            if path is None:
+                continue
+            declared = _declared_path(path)
+            if declared.is_relative_to(self.work_root):
+                relative = declared.relative_to(root) if declared.is_relative_to(root) else None
+                # Only a directory step's own directory may sit directly below
+                # the step root; every file needs a step directory above it.
+                minimum = 1 if declared == directory else 2
+                keys.add(
+                    relative.parts[0]
+                    if relative is not None and len(relative.parts) >= minimum
+                    else ""
+                )
+        return keys
+
+    def _check_step_directories(self) -> None:
+        """Require one directory per step for intermediates below the step root.
+
+        A graph that sets ``step_root`` keeps each step's intermediates in
+        ``step_root/<step key>/``. No intermediate may lie elsewhere, and no two
+        steps may share a step key, so a step's directory can be removed or
+        reset without touching another step's files.
+        """
+        if self.step_root is None or self.work_root is None:
+            return
+        owners: dict[str, str] = {}
+        problems: list[str] = []
+        for step in self._steps:
+            keys = self._step_keys(step)
+            if "" in keys:
+                problems.append(f"{step.name!r} writes intermediates outside a step directory")
+            elif len(keys) > 1:
+                problems.append(
+                    f"{step.name!r} writes into several step directories: {', '.join(sorted(keys))}"
+                )
+            elif keys:
+                key = next(iter(keys))
+                if key in owners:
+                    problems.append(
+                        f"{step.name!r} and {owners[key]!r} share step directory {key!r}"
+                    )
+                owners[key] = step.name
+        if problems:
+            raise ValueError("Invalid per-step work layout: " + "; ".join(problems))
 
     def ordered_steps(self) -> tuple[Step, ...]:
         """Return topologically ordered declarations; raise RuntimeError before freeze."""
@@ -759,14 +961,16 @@ class RunnerGraph:
             "id": step.id,
             "name": step.name,
             "kind": step.kind.value,
-            "inputs": [_contract_path(path) for path in step.inputs],
-            "outputs": [_contract_path(path) for path in step.outputs],
+            "inputs": [_contract_path(path, self.work_root) for path in step.inputs],
+            "outputs": [_contract_path(path, self.work_root) for path in step.outputs],
             "dependencies": list(self._dependencies[step.id]),
         }
         if step.scientific_signature:
             contract["scientific_signature"] = step.scientific_signature
         if step.kind is StepKind.COMMAND:
-            contract["command_signature"] = fingerprint(_normalized_command(step.command))
+            contract["command_signature"] = fingerprint(
+                _normalized_command(step.command, self.work_root, self._work_root_spellings)
+            )
         return contract
 
     def contract_payload(self, *, signature: str) -> dict[str, object]:
@@ -795,8 +999,7 @@ class RunnerGraph:
             for node in (self._contract_step(step),)
         ]
 
-    @staticmethod
-    def _stored_topology(contract: Mapping[str, object]) -> object:
+    def _stored_topology(self, contract: Mapping[str, object]) -> object:
         """Read topology from a current or legacy runner contract."""
         if int(contract.get("version", 0) or 0) >= 4:
             nodes = contract.get("topology")
@@ -806,9 +1009,8 @@ class RunnerGraph:
             return nodes
         structural_fields = ("id", "kind", "inputs", "outputs", "dependencies")
         return [
-            {key: _canonical_contract_node(node).get(key) for key in structural_fields}
-            for node in nodes
-            if isinstance(node, dict)
+            {key: node.get(key) for key in structural_fields}
+            for node in _translated_contract_nodes(nodes, self.work_root, self.layout_move)
         ]
 
     def bind_contract(self, path: Path, *, signature: str) -> None:
@@ -866,8 +1068,8 @@ class RunnerGraph:
             return {}
         previous = {
             str(node.get("id")): node
-            for node in old_nodes
-            if isinstance(node, dict) and node.get("id")
+            for node in _translated_contract_nodes(old_nodes, self.work_root, self.layout_move)
+            if node.get("id")
         }
         changed: dict[str, str] = {}
         for step in self.ordered_steps():
@@ -880,20 +1082,15 @@ class RunnerGraph:
             # Names are presentation. Commands contribute only their normalized
             # signature; factories separately declare parameters used by Python
             # actions and compound command steps.
-            comparable_old = {
-                key: value for key, value in _canonical_contract_node(old).items() if key != "name"
-            }
-            comparable_current = {
-                key: value
-                for key, value in _canonical_contract_node(current).items()
-                if key != "name"
-            }
-            if comparable_old.pop("accept_relocated_signatures", False):
-                for field_name in ("command_signature", "scientific_signature"):
-                    if field_name in comparable_current:
-                        comparable_old[field_name] = comparable_current[field_name]
-                    else:
-                        comparable_old.pop(field_name, None)
+            comparable_old = {key: value for key, value in old.items() if key != "name"}
+            comparable_current = {key: value for key, value in current.items() if key != "name"}
+            for flag, waived in _WAIVED_FIELDS.items():
+                if comparable_old.pop(flag, False):
+                    for field_name in waived:
+                        if field_name in comparable_current:
+                            comparable_old[field_name] = comparable_current[field_name]
+                        else:
+                            comparable_old.pop(field_name, None)
             if comparable_old != comparable_current:
                 changed[step.id] = "declaration_changed"
         return changed
@@ -939,12 +1136,12 @@ class RunnerGraph:
             existing = None
         if isinstance(existing, dict):
             self.bind_contract(path, signature=signature)
-            old_nodes = existing.get("nodes")
-            nodes = (
-                [dict(node) for node in old_nodes if isinstance(node, dict)]
-                if isinstance(old_nodes, list)
-                else []
-            )
+            nodes = [
+                self._settled_node(node)
+                for node in _translated_contract_nodes(
+                    existing.get("nodes"), self.work_root, self.layout_move
+                )
+            ]
         else:
             nodes = []
         contract = {
@@ -956,6 +1153,28 @@ class RunnerGraph:
         }
         atomic_write_json(path, contract, sort_keys=True)
         return contract
+
+    def _settled_node(self, node: dict[str, object]) -> dict[str, object]:
+        """Store a relocated node in current form when only its signatures differ.
+
+        The relocation waiver applies to one comparison. Keeping it would hide
+        later command or parameter changes, so a node that matches the current
+        declaration apart from its signatures takes the current declaration.
+        """
+        flags = [flag for flag in _WAIVED_FIELDS if node.get(flag)]
+        if not flags:
+            return node
+        step = self._by_id.get(str(node.get("id")))
+        if step is None:
+            return node
+        current = self._contract_step(step)
+        ignored = {"name", *_WAIVED_FIELDS}
+        ignored.update(field for flag in flags for field in _WAIVED_FIELDS[flag])
+        if {key: value for key, value in node.items() if key not in ignored} == {
+            key: value for key, value in current.items() if key not in ignored
+        }:
+            return current
+        return node
 
     def record_step_contract(self, path: Path, *, signature: str, step: Step) -> None:
         """Atomically record one successfully validated or completed step."""
