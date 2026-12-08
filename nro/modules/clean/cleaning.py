@@ -1,6 +1,7 @@
 """Construct and apply the run-level cleaning model."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -18,6 +19,8 @@ from nro.engine.images import (
 from nro.engine.io import read_json, write_json
 from nro.engine.targets import is_fsaverage_space, is_surface_space
 from nro.engine.templates import find_fsaverage_surface
+
+from .work_layout import gray_matter_mask_key
 
 
 def _space_name(path: Path) -> str:
@@ -747,7 +750,7 @@ def _volume_gm_mask_path(
     *,
     masks_by_space: dict[str, Path],
     target_img: Path,
-    work_dir: Path,
+    step_directory: Callable[[str], Path],
     input_desc: str,
 ) -> tuple[Path, bool]:
     """Resolve one shared spatial-mask path and whether it is newly declared."""
@@ -755,14 +758,8 @@ def _volume_gm_mask_path(
     existing = masks_by_space.get(space)
     if existing is not None:
         return existing, False
-    path = (
-        work_dir
-        / replace_bids_entity_token(
-            target_img,
-            input_desc,
-            "desc-grayMatterMask",
-        ).name
-    )
+    name = replace_bids_entity_token(target_img, input_desc, "desc-grayMatterMask").name
+    path = step_directory(gray_matter_mask_key(name)) / name
     masks_by_space[space] = path
     return path, True
 
