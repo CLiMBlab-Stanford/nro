@@ -52,12 +52,12 @@ class FuncLayout:
 
     def reg_path(self, name: str) -> Path:
         """Return the work path of a registration file in its step directory."""
-        return self.opts.work_dir / registration_key(name) / name
+        return self.opts.work_directory(registration_key(name)) / name
 
     @property
     def mc_dir(self) -> Path:
         """Work directory for motion correction."""
-        return self.opts.work_dir / "mc"
+        return self.opts.work_directory("mc")
 
     @property
     def preproc_t1_name(self) -> str:
@@ -89,21 +89,15 @@ class FuncLayout:
     @property
     def epi_mean_t1(self) -> Path:
         """Mean preprocessed BOLD image in T1w space."""
-        return (
-            self.opts.work_dir
-            / "qc-t1w-mean"
-            / _with_suffix(self.run_prefix, "_desc-preproc_mean.nii.gz")
+        return self.opts.work_directory("qc-t1w-mean") / _with_suffix(
+            self.run_prefix, "_desc-preproc_mean.nii.gz"
         )
 
     @property
     def epi_mean_mni(self) -> Path:
         """Mean preprocessed BOLD image in MNI space."""
-        return (
-            self.opts.work_dir
-            / "qc-mni-mean"
-            / _with_suffix(
-                f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_mean.nii.gz"
-            )
+        return self.opts.work_directory("qc-mni-mean") / _with_suffix(
+            f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_mean.nii.gz"
         )
 
     @property
@@ -198,10 +192,8 @@ class FuncLayout:
     @property
     def anat_brain_mask_in_mni(self) -> Path:
         """Anatomical brain mask in MNI space."""
-        return (
-            self.opts.work_dir
-            / "qc-mni-mask"
-            / _with_suffix(f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-brain_mask.nii.gz")
+        return self.opts.work_directory("qc-mni-mask") / _with_suffix(
+            f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-brain_mask.nii.gz"
         )
 
     @property
@@ -281,7 +273,7 @@ class FuncLayout:
     @property
     def reg_ref_dc_ref_n4(self) -> Path:
         """Bias-corrected, distortion-corrected functional reference."""
-        return self.opts.work_dir / "sdc-reference-n4" / f"{REG_REF_TAG}_dc_ref_n4.nii.gz"
+        return self.opts.work_directory("sdc-reference-n4") / f"{REG_REF_TAG}_dc_ref_n4.nii.gz"
 
     @property
     def reg_ref_in_t1_base_n4(self) -> Path:
@@ -337,8 +329,7 @@ class FuncLayout:
     def field_hz_regref(self) -> Path:
         """Fieldmap in Hz in functional-reference space, in work storage."""
         return (
-            self.opts.work_dir
-            / "sdc-fieldmap-hz"
+            self.opts.work_directory("sdc-fieldmap-hz")
             / f"{self.run_stem}_fieldmap_Hz_{REG_REF_TAG}Space.nii.gz"
         )
 
@@ -355,4 +346,4 @@ class FuncLayout:
     @property
     def afni_motion_affines(self) -> Path:
         """Per-volume motion affines in AFNI format."""
-        return self.opts.work_dir / "mc-pull" / f"{self.run_stem}_mc_pull.aff12.1D"
+        return self.opts.work_directory("mc-pull") / f"{self.run_stem}_mc_pull.aff12.1D"

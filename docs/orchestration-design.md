@@ -317,13 +317,25 @@ when read. Because their command signatures cannot be recomputed, a translated
 step accepts the current command signature once, and the runner stores it in
 the current form when it next rewrites the contract.
 
-A module can keep each step's intermediates in its own directory by calling
-`Runner.declare_work_layout`. The frozen graph then rejects intermediates
-outside `step_root/<step key>/` and step keys shared by two steps. The
-directory name is the step key. A module that moves its files supplies a
-function that maps old `$NRO_WORK/` paths to new ones, so saved contracts keep
-matching. Steps with moved paths accept their current command and parameter
-signatures once, as after a project rename.
+The runner places intermediates. A module declares its work root with
+`Runner.declare_work_root` and names each step's directory with a stable key:
+`Runner.work_directory(key)`, or the `WorkDirectories` expander that
+`declare_work_root` returns for builders that do not hold the runner, returns
+`<work root>/<key>/`. Keys need only be unique among the steps of one graph,
+so alternative producers in different configurations may share a key. The
+frozen graph rejects intermediates outside a step directory and keys shared by
+two steps.
+
+Because each directory has one owner, the runner manages it as a unit. It
+clears a step's directory before the step reruns, unless the step sets
+`reset_directory=False`, so files left by an earlier producer do not survive.
+It also removes directories that the attempt's retention level does not keep;
+the retention policy names the module by the prefix of the work item key.
+
+A module that moves its files supplies a function that maps old `$NRO_WORK/`
+paths to new ones, so saved contracts keep matching. Steps with moved paths
+accept their current command and parameter signatures once, as after a
+project rename.
 
 A change in source BIDS state may establish a new topology contract. A code edit
 alone cannot. Module completion fails if a planned node was neither executed nor

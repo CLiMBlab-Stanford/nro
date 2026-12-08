@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
 from nro.definitions.hardware import GradientUnwarpingResolution
 from nro.modules.func.contract import MARSS_DIAGNOSTIC_METHOD, final_resampling_contract
+from nro.orchestration.runner import WorkDirectories
 from nro.orchestration.runner_support import ContainerSpec
 
 
@@ -88,6 +89,13 @@ class Options:
     sbref_min_support_overlap: float
     sbref_min_intensity_correlation: float
     anat_id: str
+    work_directories: WorkDirectories | None = field(default=None, compare=False, repr=False)
+
+    def work_directory(self, key: str) -> Path:
+        """Return the runner-owned work directory of the step named ``key``."""
+        if self.work_directories is None:
+            raise RuntimeError("The functional runner has not declared its work root yet.")
+        return self.work_directories(key)
 
 
 def functional_config_payload(

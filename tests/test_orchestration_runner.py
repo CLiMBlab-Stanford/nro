@@ -1898,15 +1898,8 @@ def _layout_runner(tmp_path: Path, actions: list[str], *, fail: str | None = Non
 
     tmp_path = tmp_path.resolve()
     paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
-    context = ExecutionContext(paths, "proj", "item", ())
-    work = tmp_path / "WORK" / "proj" / "derivatives" / "nro" / "run"
+    context = ExecutionContext(paths, "proj", "layout:item", ())
     public = tmp_path / "BIDS" / "proj" / "derivatives" / "nro"
-    files = {
-        "a": work / "step-a" / "a.txt",
-        "b": work / "step-b" / "b.txt",
-        "out": public / "out.txt",
-        "side": public / "side.txt",
-    }
     runner = Runner(
         module_name="Layout Module",
         container=None,
@@ -1915,7 +1908,15 @@ def _layout_runner(tmp_path: Path, actions: list[str], *, fail: str | None = Non
         next_step=count(1).__next__,
         execution_context=context,
     )
-    runner.declare_work_layout(work, retention_module="layout")
+    step_directory = runner.declare_work_root(
+        tmp_path / "WORK" / "proj" / "derivatives" / "nro" / "run"
+    )
+    files = {
+        "a": step_directory("step-a") / "a.txt",
+        "b": runner.work_directory("step-b") / "b.txt",
+        "out": public / "out.txt",
+        "side": public / "side.txt",
+    }
 
     def writer(name: str, source: str | None = None):
         def action() -> None:
@@ -2001,3 +2002,34 @@ def test_failed_attempt_keeps_unreleased_intermediates(tmp_path: Path, monkeypat
         _run_layout(tmp_path, monkeypatch, "0", fail="side")
     files = _layout_runner(tmp_path, [])[1]
     assert files["a"].is_file() and files["b"].is_file()
+
+
+def test_work_directory_rejects_keys_that_are_not_one_path_component(tmp_path: Path) -> None:
+    runner = Runner(
+        module_name="Keys",
+        container=None,
+        binds=(),
+        logger=logging.getLogger("test.runner.keys"),
+    )
+    with pytest.raises(RuntimeError):
+        runner.work_directory("step")
+    runner.declare_work_root(tmp_path)
+    assert runner.work_directory("step-a.1_x") == tmp_path / "step-a.1_x"
+    for key in ("", "a/b", "..", "-a", "a b"):
+        with pytest.raises(ValueError):
+            runner.work_directory(key)
+
+
+def test_rerun_clears_files_a_previous_producer_left_in_the_step_directory(
+    tmp_path: Path, monkeypatch
+) -> None:
+    _, files = _run_layout(tmp_path, monkeypatch, None)
+    stale = files["a"].parent / "left-by-old-producer.txt"
+    stale.write_text("old")
+    files["side"].unlink()
+    files["out"].unlink()
+    files["b"].unlink()
+    files["a"].unlink()
+    actions, _ = _run_layout(tmp_path, monkeypatch, None)
+    assert actions == ["a", "b", "side", "out"]
+    assert files["a"].is_file() and not stale.exists()

@@ -186,7 +186,7 @@ def test_bold_to_topup_transform_always_composes_selected_reference_transform(
     step = _create_bold_ref_to_topup_transform_step(
         reg_ref_to_topup_mat=reg_ref_to_topup,
         epi_ref_to_reg_ref_mat=epi_to_selected,
-        work_dir=tmp_path,
+        work_dir=tmp_path / "pose-bold-ref-to-topup",
         env={},
         force=False,
     )

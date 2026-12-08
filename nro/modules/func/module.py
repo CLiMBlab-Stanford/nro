@@ -280,9 +280,9 @@ def build_module(
         logger=LOG,
         execution_context=execution_context,
     )
-    # Functional steps are moving to per-step work directories in stages, so
-    # the layout is not enforced until every step has its own directory.
-    runner.declare_work_layout(opts.work_dir, move=work_layout.move, retention_module="func")
+    opts = replace(
+        opts, work_directories=runner.declare_work_root(opts.work_dir, move=work_layout.move)
+    )
     derivative_root = module_derivatives_root(
         "func",
         opts.func_id,
@@ -487,16 +487,11 @@ def build_module(
                 hemi=hemi_label,
                 surface="sphere",
             )
-            subject_output = (
-                opts.work_dir
-                / f"sphere-registration-{hemi_label}"
-                / (
-                    f"subject_hemi-{hemi_label}_from-fsnative_to-{policy.fsaverage_space}_sphere.surf.gii"
-                )
+            subject_output = opts.work_directory(f"sphere-registration-{hemi_label}") / (
+                f"subject_hemi-{hemi_label}_from-fsnative_to-{policy.fsaverage_space}_sphere.surf.gii"
             )
             fsaverage_output = (
-                opts.work_dir
-                / f"sphere-template-{hemi_label}"
+                opts.work_directory(f"sphere-template-{hemi_label}")
                 / f"{policy.fsaverage_space}_hemi-{hemi_label}_sphere.surf.gii"
             )
             runner.add_step(
@@ -540,28 +535,28 @@ def build_module(
             )
         )
     )
-    aroma_dir = opts.work_dir / ("ica-cicada" if policy.classifier == "cicada" else "ica-aroma")
+    aroma_dir = opts.work_directory("ica-cicada" if policy.classifier == "cicada" else "ica-aroma")
     aroma_label = (
         ("cicadaAgg" if policy.denoise_type == "aggr" else "cicadaNonAgg")
         if policy.classifier == "cicada"
         else _ica_aroma_output_label(policy.denoise_type)
     )
-    aroma_t1_dir = aroma_dir.with_name(f"{aroma_dir.name}-t1w")
-    aroma_mni_dir = aroma_dir.with_name(f"{aroma_dir.name}-mni")
+    aroma_t1_dir = opts.work_directory(f"{aroma_dir.name}-t1w")
+    aroma_mni_dir = opts.work_directory(f"{aroma_dir.name}-mni")
     aroma_clean = uncompressed_nifti_path(
-        aroma_t1_dir.with_name(f"{aroma_t1_dir.name}-install")
+        opts.work_directory(f"{aroma_t1_dir.name}-install")
         / _with_suffix(layout.run_prefix, f"_desc-{aroma_label}_bold.nii.gz")
     )
-    aroma_clean_mean = aroma_t1_dir.with_name(f"{aroma_t1_dir.name}-mean") / _with_suffix(
+    aroma_clean_mean = opts.work_directory(f"{aroma_t1_dir.name}-mean") / _with_suffix(
         layout.run_prefix, f"_desc-{aroma_label}_mean.nii.gz"
     )
     aroma_clean_mni = uncompressed_nifti_path(
-        aroma_mni_dir.with_name(f"{aroma_mni_dir.name}-install")
+        opts.work_directory(f"{aroma_mni_dir.name}-install")
         / _with_suffix(
             f"{layout.run_base}_space-MNI152NLin2009cAsym", f"_desc-{aroma_label}_bold.nii.gz"
         )
     )
-    aroma_clean_mean_mni = aroma_mni_dir.with_name(f"{aroma_mni_dir.name}-mean") / _with_suffix(
+    aroma_clean_mean_mni = opts.work_directory(f"{aroma_mni_dir.name}-mean") / _with_suffix(
         f"{layout.run_base}_space-MNI152NLin2009cAsym", f"_desc-{aroma_label}_mean.nii.gz"
     )
     publication_manifest = functional_manifest_path(
