@@ -50,8 +50,8 @@ boundaries = ["tests/test_clean_projection.py", "tests/test_contrasts.py"]
 downstream = ["clean", "dynconn", "microparcellation", "networks", "fcgradients", "contrasts"]
 
 [scope.clean]
-paths = ["nro/modules/clean/**", "tests/test_clean_*.py", "tests/test_branch_cleaning_execution.py"]
-tests = ["tests/test_clean_projection.py", "tests/test_clean_topology.py", "tests/test_branch_cleaning_execution.py"]
+paths = ["nro/modules/clean/**", "tests/test_clean_*.py", "tests/test_branch_cleaning_execution.py", "tests/graph_golden.py", "tests/fixtures/graphs/clean_*.json"]
+tests = ["tests/test_clean_projection.py", "tests/test_clean_topology.py", "tests/test_branch_cleaning_execution.py", "tests/test_clean_graph_golden.py"]
 boundaries = ["tests/test_microparcellation_targets.py", "tests/test_dynconn_module.py"]
 downstream = ["dynconn", "microparcellation", "networks", "fcgradients"]
 
