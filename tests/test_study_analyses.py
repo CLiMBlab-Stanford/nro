@@ -810,7 +810,7 @@ def test_project_scope_work_item_identity():
     )
 
 
-def test_viz_serves_analysis_viewers_and_only_their_outputs(study_roots, upstream, monkeypatch):
+def test_viz_serves_analysis_viewers_and_only_published_outputs(study_roots, upstream, monkeypatch):
     import threading
     import urllib.error
     import urllib.request
@@ -869,6 +869,17 @@ def test_viz_serves_analysis_viewers_and_only_their_outputs(study_roots, upstrea
         ) as response:
             assert json.loads(response.read())["participants"] == ["01"]
         assert status("/api/analysis/file?analysis=s1/group&project=p1&file=analysis.yml") == 404
+        # A viewer may read an analysis that has no page of its own.
+        with opener.open(f"{base}/api/analysis/outputs?analysis=s1/similarity") as response:
+            upstream_outputs = json.loads(response.read())
+        assert upstream_outputs and all(entry["participant"] for entry in upstream_outputs)
+        first = upstream_outputs[0]
+        assert status(
+            f"/api/analysis/file?analysis=s1/similarity&project=p1"
+            f"&participant={first['participant']}&file={first['file']}"
+        ) == 200
+        assert status("/api/analysis/outputs?analysis=s1/missing") == 404
+        assert status("/api/analysis/outputs?analysis=s2/group") == 404
         assert status("/api/template-mesh?space=fsLR&hemi=L&kind=pial") == 400
     finally:
         server.shutdown()

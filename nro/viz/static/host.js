@@ -2,7 +2,7 @@
 //
 // A viewer page imports this module from /static/host.js. Requests use the
 // viewer's session cookie, so a page can read only what the server exposes:
-// its analysis's published outputs and the template meshes.
+// published outputs of the study analyses and the template meshes.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -35,7 +35,8 @@ async function request(path, params) {
   return response;
 }
 
-// List this analysis's published outputs: {project, participant, slot, file, size, ...}.
+// List the published outputs of this analysis, or of another analysis in a
+// study: {project, participant, slot, file, size, ...}.
 export async function outputs(analysis = analysisName()) {
   return (await request("/api/analysis/outputs", { analysis })).json();
 }

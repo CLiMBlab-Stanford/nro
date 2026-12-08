@@ -292,8 +292,10 @@ through these endpoints:
 | `/api/analysis/file?analysis=...&project=...&file=...[&participant=...]` | One listed output file. |
 | `/api/template-mesh?space=fsaverage6&hemi=L&kind=midthickness` | Template geometry as float32 coordinates followed by uint32 triangles, with `X-Vertices` and `X-Triangles` headers. `space` is `fsaverage6` or `fsaverage`, and `kind` is `midthickness`, `pial`, `white`, or `sphere`. |
 
-Only files that carry a provenance sidecar are listed or served, so a page
-cannot read other files.
+`analysis` may name any analysis on a study's `main`, including one without
+a viewer page, so a page can combine the results of several analyses. Only
+files that carry a provenance sidecar are listed or served, so a page cannot
+read other files.
 
 `/static/host.js` wraps these endpoints. It exports `outputs()`,
 `outputFile(entry, {as})`, `parseNpy(buffer)`, `templateMesh(space, hemi,
