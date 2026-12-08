@@ -38,14 +38,32 @@ def _digest(path: Path, kind: str) -> str:
 
 
 def _source_files(project_root: Path, subject_dir: Path) -> tuple[Path, ...]:
+    """List source files without following directory links or entering derivatives.
+
+    Directory entries report their type from the listing itself, which avoids
+    one NFS ``stat`` per file. As before, file links count when they resolve
+    to a file, and unreadable subdirectories are skipped.
+    """
     files = [path for path in project_root.iterdir() if path.is_file() and _kind(path)]
-    for parent, directories, names in os.walk(subject_dir, followlinks=False):
-        directories[:] = [
-            name for name in directories if not name.startswith(".") and name != "derivatives"
-        ]
-        files.extend(
-            path for name in names if (path := Path(parent) / name).is_file() and _kind(path)
-        )
+    pending = [str(subject_dir)]
+    while pending:
+        try:
+            entries = list(os.scandir(pending.pop()))
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                if entry.is_dir():
+                    if (
+                        not entry.is_symlink()
+                        and not entry.name.startswith(".")
+                        and entry.name != "derivatives"
+                    ):
+                        pending.append(entry.path)
+                elif entry.is_file() and _kind(path := Path(entry.path)):
+                    files.append(path)
+            except OSError:
+                continue
     return tuple(sorted(set(files)))
 
 

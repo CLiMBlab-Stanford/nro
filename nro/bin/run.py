@@ -857,7 +857,9 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                     "unavailable": _unavailable_records(plan),
                     "resumed": len(resumed_rows),
                 },
-                indent=2,
+                # The planner service parses this; indentation would force the
+                # pure-Python encoder over hundreds of megabytes.
+                separators=(",", ":"),
                 sort_keys=True,
             )
         )
