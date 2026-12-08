@@ -17,6 +17,7 @@ from nro.orchestration.runner import Runner, write_completion_breadcrumb
 from nro.orchestration.runner_graph import Step
 from nro.orchestration.runtime import selected_configuration_fingerprint
 
+from . import work_layout
 from .config import ModuleConfig, WorkbenchConfig, scientific_settings, validate_config
 from .contract import (
     fcgradients_output_contract,
@@ -204,15 +205,15 @@ def build_module(
 
     validate_config(cfg)
     out, work = cfg.output.directory, cfg.output.work_directory
+    step_directory = runner.declare_work_root(work, move=work_layout.move)
     force = bool(cfg.output.overwrite)
     domain = cfg.inputs.domain
     paths = fcgradients_output_paths(out, cfg.output.prefix, domain)
     settings = scientific_settings(cfg)
-    initialized = work / "initialized.complete"
+    initialized = step_directory("initialize") / "initialized.complete"
 
     def initialize() -> None:
         out.mkdir(parents=True, exist_ok=True)
-        work.mkdir(parents=True, exist_ok=True)
         write_completion_breadcrumb(initialized, "Gradient output initialized\n")
 
     runner.add_step(
@@ -223,7 +224,7 @@ def build_module(
         )
     )
 
-    version_path = work / "workbench-version.txt"
+    version_path = step_directory("workbench-version") / "workbench-version.txt"
 
     def record_version() -> None:
         text = runner.run_child([cfg.wb_command, "-version"], capture_stdout=True) or ""
@@ -248,18 +249,22 @@ def build_module(
         geometry_inputs = cfg.inputs.surfaces
         gradient_surfaces = cfg.inputs.surfaces
     elif on_mesh:
-        mesh_dir = work / "fsLR32k"
+        midthickness_dir = step_directory("mesh-midthickness")
+        series_dir = step_directory("mesh-series")
         mesh_surfaces = tuple(
-            mesh_dir / f"hemi-{hemi}_den-32k_midthickness.surf.gii" for hemi, _ in HEMISPHERES
+            midthickness_dir / f"hemi-{hemi}_den-32k_midthickness.surf.gii"
+            for hemi, _ in HEMISPHERES
         )
         target_rois = tuple(
-            mesh_dir / f"hemi-{hemi}_desc-targetValid_mask.shape.gii" for hemi, _ in HEMISPHERES
+            series_dir / f"hemi-{hemi}_desc-targetValid_mask.shape.gii" for hemi, _ in HEMISPHERES
         )
         mesh_rois = tuple(
-            mesh_dir / f"hemi-{hemi}_den-32k_desc-valid_mask.shape.gii" for hemi, _ in HEMISPHERES
+            series_dir / f"hemi-{hemi}_den-32k_desc-valid_mask.shape.gii" for hemi, _ in HEMISPHERES
         )
-        dense = mesh_dir / "den-32k_desc-dynamicConnectivity_bold.dtseries.nii"
-        gradient_output = mesh_dir / "den-32k_desc-fcGradient_stat.dscalar.nii"
+        dense = series_dir / "den-32k_desc-dynamicConnectivity_bold.dtseries.nii"
+        gradient_output = (
+            step_directory("mesh-gradient") / "den-32k_desc-fcGradient_stat.dscalar.nii"
+        )
         geometry_inputs = mesh_surfaces
         gradient_surfaces = mesh_surfaces
         mesh_parameters = {"surface_mesh": cfg.surface_mesh, "resampling": MESH_RESAMPLING}
@@ -300,7 +305,7 @@ def build_module(
         )
 
         def resample_series() -> None:
-            with tempfile.TemporaryDirectory(dir=mesh_dir, prefix=".series-") as scratch:
+            with tempfile.TemporaryDirectory(dir=series_dir, prefix=".series-") as scratch:
                 scratch_dir = Path(scratch)
                 target = {hemi: scratch_dir / f"{hemi}.func.gii" for hemi, _ in HEMISPHERES}
                 runner.run_child(
@@ -418,10 +423,11 @@ def build_module(
         )
     else:
         assert cfg.inputs.mask is not None
-        dense = work / "gray-matter.dtseries.nii"
-        mask_volume = work / "gray-matter-mask.nii.gz"
-        label_volume = work / "gray-matter-label.nii.gz"
-        label_list = work / "gray-matter-label.txt"
+        volume_dir = step_directory("volume-series")
+        dense = volume_dir / "gray-matter.dtseries.nii"
+        mask_volume = volume_dir / "gray-matter-mask.nii.gz"
+        label_volume = volume_dir / "gray-matter-label.nii.gz"
+        label_list = volume_dir / "gray-matter-label.txt"
         geometry_inputs = (cfg.inputs.mask,)
 
         def build_dense_series() -> None:
@@ -492,7 +498,7 @@ def build_module(
     if on_mesh:
 
         def resample_gradient() -> None:
-            with tempfile.TemporaryDirectory(dir=mesh_dir, prefix=".gradient-") as scratch:
+            with tempfile.TemporaryDirectory(dir=out, prefix=".gradient-") as scratch:
                 scratch_dir = Path(scratch)
                 mesh_maps = {hemi: scratch_dir / f"{hemi}.32k.func.gii" for hemi, _ in HEMISPHERES}
                 runner.run_child(
