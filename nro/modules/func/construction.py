@@ -580,18 +580,33 @@ def plan_publication(
         publication_inputs["anatomical_registration_image"] = str(policy.registration_t1)
         publication_inputs["anatomical_lesion_mask"] = str(anatomical_domain.lesion_mask)
 
+    classified = (
+        _ica_step(aroma_t1_dir, "melodic") / "classified_motion_ICs.txt"
+        if policy.classifier == "ica_aroma"
+        else _ica_step(aroma_t1_dir, "cicada-classification")
+        / "classification/cicada_python/noise_components.txt"
+    )
+    # WORK files the publication payload reads. Retention removes whole step
+    # directories and may do so after a successful run, so publication
+    # validation compares the payload only while they exist. The AROMA step
+    # does not declare its classified-components file, so its declared
+    # overview in the same directory stands in for it.
+    classifier_output = (
+        classified.with_name("classification_overview.txt")
+        if policy.classifier == "ica_aroma"
+        else classified
+    )
+    publication_work_inputs = (
+        selected_reference_metadata,
+        *((classifier_output, classified) if policy.ica_enabled else ()),
+    )
+
     def publication_payload() -> dict[str, object]:
         selection = read_json(selected_reference_metadata)
         multiband_artifact = (
             read_json(marss_outputs.metadata) if marss_outputs is not None else None
         )
         motion_indices: list[int] = []
-        classified = (
-            _ica_step(aroma_t1_dir, "melodic") / "classified_motion_ICs.txt"
-            if policy.classifier == "ica_aroma"
-            else _ica_step(aroma_t1_dir, "cicada-classification")
-            / "classification/cicada_python/noise_components.txt"
-        )
         if policy.ica_enabled and classified.is_file():
             try:
                 motion_indices = [
@@ -667,10 +682,13 @@ def plan_publication(
         for key, expected in publication_identity.items():
             if current.get(key) != expected:
                 return False, "Functional publication manifest differs from the requested module."
-        registration = current.get("registration")
-        expected_registration = publication_payload()["registration"]
-        if registration != expected_registration:
-            return False, "Functional registration publication differs from the requested module."
+        if all(path.is_file() for path in publication_work_inputs):
+            registration = current.get("registration")
+            expected_registration = publication_payload()["registration"]
+            if registration != expected_registration:
+                return False, (
+                    "Functional registration publication differs from the requested module."
+                )
         denoising = current.get("denoising")
         if not isinstance(denoising, dict) or any(
             denoising.get(key) != expected
@@ -701,7 +719,12 @@ def plan_publication(
         Step.python(
             name="Publish Functional Derivatives",
             outputs=(*metadata_outputs, publication_manifest),
-            inputs=(*public_files, selected_reference_metadata, robust_reference_metadata),
+            inputs=(
+                *public_files,
+                selected_reference_metadata,
+                *((classifier_output,) if policy.ica_enabled else ()),
+                robust_reference_metadata,
+            ),
             force=opts.overwrite,
             action=publish,
             validate=validate_publication,

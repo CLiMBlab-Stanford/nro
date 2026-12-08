@@ -33,6 +33,7 @@ from nro.orchestration.purge_paths import (
     _remove_path,
 )
 from nro.orchestration.registry import Registry, utcnow
+from nro.orchestration.retention import removable_work_paths
 from nro.orchestration.selection import selected_projects
 from nro.orchestration.sql_values import JSON_VALUES, json_values
 from nro.site.paths import work_path
@@ -478,6 +479,9 @@ def _local_work_purge(args, planned, *, work_root: Path) -> None:
                 work_root=work_root,
                 include_public=False,
             )
+            work = removable_work_paths(
+                str(work_item["module"]), work, getattr(args, "retention", 0)
+            )
             for path in work:
                 if path.exists() or path.is_symlink():
                     targets[path.absolute()] = boundary
@@ -723,6 +727,7 @@ def _branch_purge(
         )
         if args.work_only:
             derivatives = []
+            work = removable_work_paths(str(row["module"]), work, getattr(args, "retention", 0))
         derivatives = [path for path in derivatives if path.exists() or path.is_symlink()]
         work = [path for path in work if path.exists() or path.is_symlink()]
         public.update(path for path in derivatives if not path.is_relative_to(control))
@@ -829,8 +834,12 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.purge") -> None:
                 "Keeping intermediates while purging public derivatives is not supported "
                 "yet; add --work-only or choose a lower retention level"
             )
-        # Only level 0 is defined below the highest level, so every lower
-        # level keeps no intermediates.
+        if level > 0 and not args.work_only:
+            raise SystemExit(
+                "Keeping intermediates while purging public derivatives is not supported "
+                "yet; add --work-only or choose retention level 0"
+            )
+    args.retention = 0 if args.retention_level is None else level
     if args.cache:
         _purge_cache(args)
         return

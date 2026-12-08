@@ -24,6 +24,11 @@ from nro.engine.io import atomic_write_json
 from nro.orchestration.attempt_files import AttemptFiles, record_step
 from nro.orchestration.execution_context import ExecutionContext
 from nro.orchestration.resource_handoff import ResourceHandoff, ResourceHandoffExit
+from nro.orchestration.retention import (
+    HIGHEST_LEVEL,
+    keeps_step,
+    retention_level_from_environment,
+)
 from nro.orchestration.runner_graph import (
     NodeState,
     RunnerGraph,
@@ -123,6 +128,8 @@ class Runner:
         self._logger = logger
         self._next_step = next_step or count(1).__next__
         self._graph = RunnerGraph(module_name, work_root=self._intermediate_root())
+        self._retention_module: str | None = None
+        self._retention_level = HIGHEST_LEVEL
         self._step_log_separator = step_log_separator
         if self._container is None:
             return
@@ -169,6 +176,7 @@ class Runner:
         *,
         move: Callable[[str], str] | None = None,
         enforce: bool = True,
+        retention_module: str | None = None,
     ) -> None:
         """Keep each step's intermediates in its own directory below ``step_root``.
 
@@ -176,6 +184,11 @@ class Runner:
         ``step_root/<step key>/`` and step keys shared by two steps. A module
         that moves its steps in stages passes ``enforce=False`` until every
         step has its own directory.
+
+        ``retention_module`` names the module in the retention policy table.
+        With an enforced layout, it lets the runner remove the step directories
+        that the attempt's retention level does not keep. Without it, every
+        intermediate is kept.
 
         ``move`` maps a path relative to ``step_root`` under an older layout to
         its current relative path, so saved contracts keep matching after the
@@ -185,6 +198,7 @@ class Runner:
 
         graph = self._graph
         graph.step_root = Path(step_root) if enforce else None
+        self._retention_module = retention_module if enforce else None
         if move is None or graph.work_root is None:
             graph.layout_move = None
             return
@@ -230,6 +244,7 @@ class Runner:
         state.graph = graph
 
         target_step_id = os.environ.get("NRO_TARGET_STEP_ID") or None
+        self._retention_level = retention_level_from_environment()
         current_resource = os.environ.get("NRO_WORKER_RESOURCE_CLASS") or None
         handoff_path_value = os.environ.get("NRO_RESOURCE_HANDOFF") or None
         completed_resource_steps = frozenset(
@@ -314,6 +329,8 @@ class Runner:
             contract_changes=contract_changes,
             completed_resource_steps=completed_resource_steps,
         )
+        # A targeted resource step runs for a parent attempt, which owns pruning.
+        pruning = _Pruning.start(self, graph) if target_step_id is None else None
         for step in ordered_steps:
             should_run, reason = decisions[step.id]
             graph.record_decision(step, should_run=should_run, reason=reason)
@@ -364,6 +381,10 @@ class Runner:
                 )
             if target_step_id == step.id:
                 return states
+            if pruning is not None:
+                pruning.finished(step.id, ran=should_run)
+        if pruning is not None:
+            pruning.finish_attempt()
         return states
 
     def _intermediate_root(self) -> Path | None:
@@ -1811,3 +1832,82 @@ class Runner:
                 )
                 message += f"\n\nContainer image: {self._container.image}"
             raise SystemExit(message)
+
+
+@dataclass
+class _Pruning:
+    """Remove the step directories an attempt's retention level does not keep.
+
+    Only steps that ran in this attempt are removed. A step's directory goes
+    once every dependent in the graph has run or been skipped in this attempt,
+    so a dependent handed off to another resource class keeps it. A step that
+    raises stops the attempt, so a failed attempt keeps what it has not yet
+    removed.
+    """
+
+    runner: "Runner"
+    graph: RunnerGraph
+    module: str
+    level: int
+    dependents: dict[str, tuple[str, ...]]
+    names: dict[str, str]
+    ran: set[str]
+    finished_steps: set[str]
+    removed: set[str]
+
+    @classmethod
+    def start(cls, runner: "Runner", graph: RunnerGraph) -> "_Pruning | None":
+        module = runner._retention_module
+        if module is None or graph.step_root is None:
+            return None
+        level = runner._retention_level
+        steps = graph.ordered_steps()
+        if all(keeps_step(module, graph.step_key(step), level) for step in steps):
+            return None
+        dependents: dict[str, list[str]] = {step.id: [] for step in steps}
+        for step in steps:
+            for upstream in graph.dependencies(step):
+                dependents[upstream].append(step.id)
+        return cls(
+            runner=runner,
+            graph=graph,
+            module=module,
+            level=level,
+            dependents={key: tuple(value) for key, value in dependents.items()},
+            names={step.id: step.name for step in steps},
+            ran=set(),
+            finished_steps=set(),
+            removed=set(),
+        )
+
+    def finished(self, step_id: str, *, ran: bool) -> None:
+        """Record a finished step and remove upstream directories it released."""
+        self.finished_steps.add(step_id)
+        if ran:
+            self.ran.add(step_id)
+        for upstream in self.graph.dependencies(step_id):
+            self._remove_if_released(upstream)
+
+    def finish_attempt(self) -> None:
+        """Remove every released directory of a step that ran, after success."""
+        for step_id in tuple(self.ran):
+            self._remove_if_released(step_id)
+
+    def _remove_if_released(self, step_id: str) -> None:
+        if step_id not in self.ran or step_id in self.removed:
+            return
+        key = self.graph.step_key(step_id)
+        if key is None or keeps_step(self.module, key, self.level):
+            return
+        if any(dependent not in self.finished_steps for dependent in self.dependents[step_id]):
+            return
+        self.removed.add(step_id)
+        directory = Path(self.graph.step_root) / key
+        if directory.is_dir() and not directory.is_symlink():
+            shutil.rmtree(directory)
+            self.runner._logger.info(
+                "Removed intermediates of %s at retention level %d: %s",
+                self.names[step_id],
+                self.level,
+                directory,
+            )

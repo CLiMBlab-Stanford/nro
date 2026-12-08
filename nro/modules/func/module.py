@@ -282,7 +282,7 @@ def build_module(
     )
     # Functional steps are moving to per-step work directories in stages, so
     # the layout is not enforced until every step has its own directory.
-    runner.declare_work_layout(opts.work_dir, move=work_layout.move)
+    runner.declare_work_layout(opts.work_dir, move=work_layout.move, retention_module="func")
     derivative_root = module_derivatives_root(
         "func",
         opts.func_id,

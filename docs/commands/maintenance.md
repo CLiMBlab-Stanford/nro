@@ -168,15 +168,21 @@ combined with `--logs` or `--cache`.
 `--retention-level LEVEL` keeps the intermediates that `LEVEL` keeps. `LEVEL`
 is a non-negative integer or `all`. Level 0 keeps no intermediates, each higher
 level keeps more, and `all` keeps every intermediate, so
-`--work-only --retention-level all` removes nothing. Only level 0 and `all` are
-defined so far; any integer above 0 currently means `all`. The levels are not
-part of any scientific contract, so adding levels changes what a number keeps
-but never makes an artifact stale.
+`--work-only --retention-level all` removes nothing. The levels are listed in
+[Retention levels](work.md#retention-levels). They are not part of any
+scientific contract, so adding levels changes what a number keeps but never
+makes an artifact stale.
+
+Between 0 and `all`, a WORK-only purge removes only the step directories that
+the level drops, and only for the functional module, which keeps one directory
+per step. Other modules keep their intermediates at these levels. Directories
+left by the layout before 0.57.0 are not step directories, so a level such as 1
+keeps them; use level 0 to remove them.
 
 Without `--work-only`, `--retention-level 0` is an ordinary purge. Keeping
 intermediates while removing public derivatives is not supported yet, because
 the purge also removes the step contracts the next run would need to reuse
-them, so `--retention-level all` without `--work-only` is refused.
+them, so any other level without `--work-only` is refused.
 
 ### Removing unused source snapshots
 

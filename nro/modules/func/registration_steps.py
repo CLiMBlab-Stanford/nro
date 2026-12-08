@@ -877,8 +877,9 @@ def _create_tkregister2_regheader_fslmat_step(
         env=env,
         prepare=lambda: ensure_directory(out_mat.parent),
         finalize=lambda: reg_dat.unlink(missing_ok=True),
+        # Inputs that retention has removed are not checked.
         validate=lambda: (
-            nifti_is_valid(mov_img) and nifti_is_valid(targ_img),
+            all(nifti_is_valid(image) for image in (mov_img, targ_img) if image.exists()),
             "tkregister2 source and target images are readable NIfTIs.",
         ),
     )

@@ -468,6 +468,7 @@ class Planner:
         selectors: Mapping[str, Any],
         concurrency: int,
         partition: str | None,
+        retention_level: int | None = None,
     ) -> tuple[str, ...]:
         """Create demand with captured source and site paths for each request group."""
         from nro.orchestration.execution_cache import cache_lock, cleanup_cache
@@ -503,6 +504,7 @@ class Planner:
                     terminal_work_item_keys=request.terminal_keys,
                     concurrency=concurrency,
                     partition=partition,
+                    retention_level=retention_level,
                 )
                 for request in plan.requests
             )

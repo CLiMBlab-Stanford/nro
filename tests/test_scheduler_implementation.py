@@ -222,7 +222,7 @@ def test_installation_activation_preserves_demand_and_clears_barrier(central):
     with sqlite3.connect(registry.paths.database) as db:
         db.execute(
             "INSERT INTO requests VALUES "
-            "('request','user','demo',1,'anat','{}',2,NULL,'active','now','now')"
+            "('request','user','demo',1,'anat','{}',2,NULL,'active','now','now',NULL)"
         )
         db.execute("INSERT INTO metadata VALUES ('maintenance_mode','installation')")
         db.execute("INSERT INTO metadata VALUES ('installation_checkout',?)", (str(root),))

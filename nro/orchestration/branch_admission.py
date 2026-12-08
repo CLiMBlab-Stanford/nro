@@ -22,6 +22,16 @@ from nro.orchestration.work_item_payloads import (
 )
 
 
+def _retention_level(payload: dict) -> int | None:
+    """Return the request's WORK retention level, or None when it names none."""
+    value = payload.get("retention_level")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"Invalid retention level: {value!r}")
+    return value
+
+
 def _replace_identities(value, mapping: dict[str, str]):
     """Replace exact work-item identities inside retained request data."""
     if isinstance(value, dict):
@@ -538,10 +548,14 @@ def _admit_resolved(
         ("active" if plan.work else "satisfied") if payload.get("demand", True) else "registered"
     )
     db.execute(
-        """INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        """INSERT INTO requests(
+            id,user_name,project,workflow_revision_id,target_module,selectors_json,
+            concurrency,partition_name,state,created_at,updated_at,retention_level
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET workflow_revision_id=excluded.workflow_revision_id,
         target_module=excluded.target_module,selectors_json=excluded.selectors_json,
-        state=excluded.state,updated_at=excluded.updated_at""",
+        state=excluded.state,updated_at=excluded.updated_at,
+        retention_level=excluded.retention_level""",
         (
             request_id,
             getpass.getuser(),
@@ -554,6 +568,7 @@ def _admit_resolved(
             request_state,
             now,
             now,
+            _retention_level(payload),
         ),
     )
     db.execute("INSERT OR IGNORE INTO request_owners VALUES (?,?,?)", (request_id, name, owner))

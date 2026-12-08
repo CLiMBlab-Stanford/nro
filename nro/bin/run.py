@@ -371,8 +371,28 @@ def build_parser(*, prog: str = "nro.bin.run") -> argparse.ArgumentParser:
         metavar="REF",
         help="Study branch, tag, or commit to plan the analysis from (default: main)",
     )
+    parser.add_argument(
+        "--retention-level",
+        metavar="LEVEL",
+        help=(
+            "Keep only the WORK intermediates that this retention level keeps, as a "
+            "non-negative integer or 'all' (default: all)"
+        ),
+    )
     parser.add_argument("--json", action="store_true")
     return parser
+
+
+def _retention_level(args) -> int | None:
+    """Return the requested retention level, or None when the flag is absent."""
+    if args.retention_level is None:
+        return None
+    from nro.orchestration.retention import parse_retention_level
+
+    try:
+        return parse_retention_level(args.retention_level)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
 
 
 def _plan_study_analysis(args, selection, planner, registry, store):
@@ -408,6 +428,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
     """
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     args = build_parser(prog=prog).parse_args(raw_argv)
+    _retention_level(args)
     from nro.site import configuration as site
 
     try:
@@ -818,6 +839,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
             },
             concurrency=args.concurrency,
             partition=args.partition,
+            retention_level=_retention_level(args),
             expected_revisions=scientific_revisions,
             inherit=not args.no_inherit,
             source=source,
@@ -866,6 +888,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 },
                 concurrency=args.concurrency,
                 partition=args.partition,
+                retention_level=_retention_level(args),
                 expected_revisions=scientific_revisions,
                 inherit=not args.no_inherit,
                 start_scheduler=not args.no_submit,
@@ -926,6 +949,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
             },
             concurrency=args.concurrency,
             partition=args.partition,
+            retention_level=_retention_level(args),
         )
     )
     registered_work_items = registry.work_item_ids(tuple(all_work_items))
