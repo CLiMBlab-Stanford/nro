@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -187,9 +188,15 @@ class Planner:
         available = set(discover_bids_participants(project_root))
         return tuple(sorted(available))
 
+    def plan(self, **selection) -> PlanningResult:
+        """Construct requests from an explicit user selection."""
+        session = getattr(self.registry, "planning_session", None)
+        with session() if session is not None else nullcontext():
+            return self._plan(**selection)
+
     @with_site_read_cache
     @with_bids_metadata_cache
-    def plan(
+    def _plan(
         self,
         *,
         projects: Sequence[str],
@@ -207,7 +214,6 @@ class Planner:
         analyses: Sequence[str] = (),
         lineage_ids: Sequence[str] = (),
     ) -> PlanningResult:
-        """Construct requests from an explicit user selection."""
         from nro.site.configuration import definitions_root, settings
 
         site_settings = {**settings()[0], "definitions": str(definitions_root())}

@@ -58,3 +58,31 @@ def test_participant_manifest_changes_with_metadata_and_inventory(tmp_path) -> N
     third = planning_cache.participant_source_manifest(cache, project, subject)
 
     assert len({first, second, third}) == 3
+
+
+def test_source_files_skip_derivatives_hidden_and_linked_directories(tmp_path):
+    from nro.orchestration.planning_cache import _source_files
+
+    project = tmp_path / "project"
+    subject = project / "sub-01"
+    (subject / "anat").mkdir(parents=True)
+    (project / "dataset_description.json").write_text("{}")
+    (project / "notes.txt").write_text("")
+    (subject / "anat" / "sub-01_T1w.nii.gz").write_bytes(b"")
+    (subject / "anat" / "sub-01_T1w.json").write_text("{}")
+    for skipped in ("derivatives", ".hidden"):
+        (subject / skipped).mkdir()
+        (subject / skipped / "ignored.json").write_text("{}")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "linked.json").write_text("{}")
+    (subject / "linked_dir").symlink_to(elsewhere, target_is_directory=True)
+    (subject / "sub-01_scans.tsv").symlink_to(elsewhere / "linked.json")
+    (subject / "broken.json").symlink_to(tmp_path / "missing.json")
+
+    assert _source_files(project, subject) == (
+        project / "dataset_description.json",
+        subject / "anat" / "sub-01_T1w.json",
+        subject / "anat" / "sub-01_T1w.nii.gz",
+        subject / "sub-01_scans.tsv",
+    )
