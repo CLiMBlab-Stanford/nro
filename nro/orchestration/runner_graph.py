@@ -733,16 +733,19 @@ class RunnerGraph:
         return next(iter(keys)) if len(keys) == 1 else None
 
     def _step_keys(self, step: Step) -> set[str]:
-        if self.step_root is None or self.work_root is None:
+        if self.step_root is None:
             return set()
         root = _declared_path(self.step_root)
+        # Without an execution context there is no intermediate root; files
+        # below the declared step root are then the step's intermediates.
+        boundary = root if self.work_root is None else self.work_root
         keys = set()
         directory = None if step.directory is None else _declared_path(step.directory)
         for path in (*step.outputs, step.directory, step.breadcrumb):
             if path is None:
                 continue
             declared = _declared_path(path)
-            if declared.is_relative_to(self.work_root):
+            if declared.is_relative_to(boundary):
                 relative = declared.relative_to(root) if declared.is_relative_to(root) else None
                 # Only a directory step's own directory may sit directly below
                 # the step root; every file needs a step directory above it.

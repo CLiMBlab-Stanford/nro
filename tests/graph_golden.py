@@ -8,7 +8,8 @@ the paths that its action and validator closures can reach.
 Signatures normally hash absolute paths, which differ between test runs.
 While a graph is built and recorded, the signature function returns the
 canonical JSON of its argument instead, and every string under the test root
-is rewritten to start with ``<ROOT>``. Step IDs derived from output paths are
+is rewritten to start with ``<ROOT>``, and every string under the installed
+``nro`` package, such as a packaged atlas, to start with ``<PACKAGE>``. Step IDs derived from output paths are
 recomputed from the rewritten paths.
 
 Set ``UPDATE_GRAPH_GOLDENS=1`` to rewrite the golden files from the current
@@ -27,11 +28,13 @@ from typing import Any
 
 import pytest
 
+import nro
 from nro.definitions.store import _jsonable
 from nro.orchestration import runner_graph
 
 GOLDEN_ROOT = Path(__file__).parent / "fixtures" / "graphs"
 _CLOSURE_DEPTH = 6
+_PACKAGE = str(Path(nro.__file__).resolve().parent)
 
 
 def _canonical(value: Any) -> str:
@@ -40,7 +43,7 @@ def _canonical(value: Any) -> str:
 
 def _rewrite(value: Any, root: str) -> Any:
     if isinstance(value, str):
-        return value.replace(root, "<ROOT>")
+        return value.replace(root, "<ROOT>").replace(_PACKAGE, "<PACKAGE>")
     if isinstance(value, list):
         return [_rewrite(item, root) for item in value]
     if isinstance(value, dict):

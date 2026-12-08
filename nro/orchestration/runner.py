@@ -417,16 +417,23 @@ class Runner:
         return states
 
     def _reset_work_directory(self, step: Step) -> None:
-        """Clear a rerunning step's work directory so only its new files remain."""
+        """Prepare a running step's work directory.
+
+        The directory is cleared unless the step sets ``reset_directory=False``,
+        so only the step's new files remain, and then created, except for a
+        directory step that owns it, whose tool creates it.
+        """
         graph = self._graph
-        if graph.step_root is None or not step.reset_directory:
+        if graph.step_root is None:
             return
         key = graph.step_key(step)
         if key is None:
             return
         directory = Path(graph.step_root) / key
-        if directory.is_dir() and not directory.is_symlink():
+        if step.reset_directory and directory.is_dir() and not directory.is_symlink():
             shutil.rmtree(directory)
+        if step.directory is None or Path(step.directory) != directory:
+            directory.mkdir(parents=True, exist_ok=True)
 
     def _intermediate_root(self) -> Path | None:
         """Return the private derivative root whose files are intermediates.
