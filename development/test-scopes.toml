@@ -62,8 +62,8 @@ boundaries = ["tests/test_scene.py", "tests/test_render.py", "tests/test_fcgradi
 downstream = ["fcgradients"]
 
 [scope.fcgradients]
-paths = ["nro/modules/fcgradients/**", "tests/test_fcgradients_module.py"]
-tests = ["tests/test_fcgradients_module.py"]
+paths = ["nro/modules/fcgradients/**", "tests/graph_golden.py", "tests/fixtures/graphs/fcgradients_*.json", "tests/test_fcgradients_module.py", "tests/test_fcgradients_graph_golden.py"]
+tests = ["tests/test_fcgradients_module.py", "tests/test_fcgradients_graph_golden.py"]
 
 [scope.microparcellation]
 paths = ["nro/modules/microparcellation/**", "tests/test_microparcellation_*.py", "tests/test_volume_microparcellation.py"]

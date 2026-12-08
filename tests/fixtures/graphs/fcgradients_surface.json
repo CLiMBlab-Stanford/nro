@@ -1,0 +1,119 @@
+{
+ "module": "Gradients",
+ "steps": [
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/initialized.complete"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "initialized-complete-23297645f42c",
+    "inputs": [],
+    "kind": "python",
+    "name": "Initialize Gradient Outputs",
+    "outputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialized.complete"
+    ]
+   },
+   "name": "Initialize Gradient Outputs",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/workbench-version.txt"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-23297645f42c"
+    ],
+    "id": "workbench-version-txt-e4c20442df76",
+    "inputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialized.complete"
+    ],
+    "kind": "python",
+    "name": "Record Workbench Version",
+    "outputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/workbench-version.txt"
+    ]
+   },
+   "name": "Record Workbench Version",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-23297645f42c"
+    ],
+    "id": "sub-01-space-test-smoothing-0mm-desc-fcgradient-stat-dscalar-nii-27b9a71b0e4a",
+    "inputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialized.complete",
+     "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii"
+    ],
+    "kind": "python",
+    "name": "Compute Correlation Gradient",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii"
+    ],
+    "scientific_signature": "{\"backend\":\"workbench_correlation_gradient\",\"surface_mesh\":\"target\",\"workbench\":{\"double_correlation\":false,\"fisher_z\":true,\"presmooth_fwhm_mm\":0.0,\"surface_exclude_mm\":0.0,\"volume_exclude_mm\":0.0}}"
+   },
+   "name": "Compute Correlation Gradient",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradientIndex_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/workbench-version.txt"
+   ],
+   "completion_boundary": true,
+   "contract": {
+    "dependencies": [
+     "workbench-version-txt-e4c20442df76",
+     "sub-01-space-test-smoothing-0mm-desc-fcgradient-stat-dscalar-nii-27b9a71b0e4a"
+    ],
+    "id": "sub-01-space-test-smoothing-0mm-desc-fcgradient-manifest-yaml-d0f786865b06",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/workbench-version.txt",
+     "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml"
+    ],
+    "kind": "python",
+    "name": "Write Gradient Manifest",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_manifest.yaml"
+    ]
+   },
+   "name": "Write Gradient Manifest",
+   "resource_class": null
+  }
+ ]
+}
