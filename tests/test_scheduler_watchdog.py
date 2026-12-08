@@ -70,7 +70,8 @@ def test_watchdog_dumps_periodically_then_exits_on_background_stall(monkeypatch,
     assert watchdog.check(now=start + 30.0) is False
     assert dumps == [1, 1] and exits == []
     assert "registry session lock held by MainThread" in capsys.readouterr().err
-    assert watchdog.check(now=start + 100.0) is True
+    # Step past the threshold: (start + 100.0) - start can round below 100.
+    assert watchdog.check(now=start + 101.0) is True
     assert exits == [scheduler_service.SCHEDULER_STALL_EXIT_CODE]
     mutex.release()
 
