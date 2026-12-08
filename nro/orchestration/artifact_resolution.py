@@ -47,6 +47,19 @@ def _prefixes_overlap(first: str | None, second: str | None) -> bool:
     return first == second or first.startswith(second + "_") or second.startswith(first + "_")
 
 
+def _member(path: str, root: str) -> str | None:
+    """Return ``Path(path).relative_to(root)`` as text, or None outside ``root``.
+
+    Both arguments are ``str`` of absolute ``Path`` values, which pathlib has
+    already normalized, so a component-wise prefix test on the text matches
+    ``Path.is_relative_to``.
+    """
+    if path == root:
+        return "."
+    base = root if root.endswith("/") else root + "/"
+    return path[len(base) :] if path.startswith(base) else None
+
+
 def output_contracts_overlap(
     first_root: Path,
     first_prefix: str | None,
@@ -138,6 +151,14 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
     # Children cite a parent by its canonical fingerprint, so a compatible
     # migration of the parent's stored form does not change the child.
     references: dict[str, str] = {}
+    logical_paths: dict[Path, str] = {}
+
+    def logical(path: Path) -> str:
+        value = logical_paths.get(path)
+        if value is None:
+            value = logical_paths[path] = str(_logical_path(Path(path)))
+        return value
+
     pending = set(by_key)
     while pending:
         ready = sorted(key for key in pending if set(by_key[key].dependencies) <= result.keys())
@@ -146,35 +167,30 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
         for key in ready:
             spec = by_key[key]
             parents = [by_key[parent] for parent in sorted(set(spec.dependencies))]
+            parent_roots = [(parent, logical(parent.output_root)) for parent in parents]
             inputs = []
             for path in spec.input_paths:
-                resolved = _logical_path(path)
+                resolved = logical(path)
+                name = resolved.rsplit("/", 1)[-1]
                 producers = []
-                for parent in parents:
-                    root = _logical_path(parent.output_root)
-                    if not resolved.is_relative_to(root):
+                for parent, root in parent_roots:
+                    member = _member(resolved, root)
+                    if member is None:
                         continue
                     prefix = parent.output_prefix
-                    if prefix and not (
-                        resolved.name == prefix or resolved.name.startswith(prefix + "_")
-                    ):
+                    if prefix and not (name == prefix or name.startswith(prefix + "_")):
                         continue
-                    producers.append(
-                        {
-                            "artifact": references[parent.key],
-                            "member": str(resolved.relative_to(root)),
-                        }
-                    )
+                    producers.append({"artifact": references[parent.key], "member": member})
                 if len(producers) > 1:
                     raise ValueError(f"Direct input has ambiguous producer ownership: {path}")
-                inputs.append(producers[0] if producers else {"source": str(resolved)})
-            root = _logical_path(spec.output_root)
+                inputs.append(producers[0] if producers else {"source": resolved})
+            root = logical(spec.output_root)
             members = []
             for path in spec.expected_outputs:
-                resolved = _logical_path(path)
-                if not resolved.is_relative_to(root):
+                member = _member(logical(path), root)
+                if member is None:
                     raise ValueError(f"Expected output escapes its artifact root: {path}")
-                members.append(str(resolved.relative_to(root)))
+                members.append(member)
             result[key] = {
                 "project": spec.project,
                 "participant": spec.participant,

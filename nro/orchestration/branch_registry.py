@@ -77,6 +77,50 @@ class BranchWorkItem:
     observation: dict | None
 
 
+def _store_files(
+    db: sqlite3.Connection, records: Mapping[str, tuple[int, int, int, str, str]]
+) -> None:
+    db.executemany(
+        """INSERT INTO planning_files(path,size,mtime_ns,ctime_ns,kind,digest)
+           VALUES (?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET
+           size=excluded.size,mtime_ns=excluded.mtime_ns,
+           ctime_ns=excluded.ctime_ns,kind=excluded.kind,digest=excluded.digest""",
+        (
+            (path, size, mtime_ns, ctime_ns, kind, digest)
+            for path, (size, mtime_ns, ctime_ns, kind, digest) in records.items()
+        ),
+    )
+
+
+def _store_plans(
+    db: sqlite3.Connection, plans: Mapping[str, tuple[str, bytes]], updated_at: str
+) -> None:
+    """Store plans and discard superseded entries for the same request scopes."""
+    for cache_key, (scope_key, payload) in plans.items():
+        db.execute(
+            "DELETE FROM planning_cache WHERE scope_key=? AND cache_key!=?",
+            (scope_key, cache_key),
+        )
+        db.execute(
+            """INSERT INTO planning_cache(cache_key,scope_key,payload,updated_at)
+               VALUES (?,?,?,?) ON CONFLICT(cache_key) DO UPDATE SET
+               scope_key=excluded.scope_key,payload=excluded.payload,
+               updated_at=excluded.updated_at""",
+            (cache_key, scope_key, payload, updated_at),
+        )
+
+
+@dataclass
+class _PlanningSession:
+    """Planning-cache rows read once per planning pass, with buffered updates."""
+
+    files: dict[str, tuple[int, int, int, str, str]]
+    plans: dict[str, tuple[str, bytes]]
+    new_files: dict[str, tuple[int, int, int, str, str]]
+    new_plans: dict[str, tuple[str, bytes]]
+    dropped_plans: set[str]
+
+
 class BranchRegistry(WorkflowRegistry):
     """Store scientific state for one globally registered branch.
 
@@ -94,6 +138,7 @@ class BranchRegistry(WorkflowRegistry):
         self.paths = SimpleNamespace(workflows=self.root / "workflows")
         self.database = self.root / "registry.sqlite3"
         self.lock_timeout = lock_timeout
+        self._planning: _PlanningSession | None = None
 
     def _location(self) -> None:
         if self.root.resolve() != self.root or self.database.resolve() != self.database:
@@ -275,18 +320,29 @@ class BranchRegistry(WorkflowRegistry):
         """Load one compiled participant plan from reconstructible private state."""
         from nro.orchestration.compiled_request import decode_spec
 
-        with self._connection() as db:
-            row = db.execute(
-                "SELECT payload FROM planning_cache WHERE cache_key=?", (cache_key,)
-            ).fetchone()
-        if row is None:
+        session = self._planning
+        if session is not None:
+            stored = session.plans.get(cache_key)
+            compressed = None if stored is None else stored[1]
+        else:
+            with self._connection() as db:
+                row = db.execute(
+                    "SELECT payload FROM planning_cache WHERE cache_key=?", (cache_key,)
+                ).fetchone()
+            compressed = None if row is None else row[0]
+        if compressed is None:
             return None
         try:
-            payload = json.loads(zlib.decompress(row[0]).decode("utf-8"))
+            payload = json.loads(zlib.decompress(compressed).decode("utf-8"))
             if not isinstance(payload, list):
                 raise ValueError("Cached participant plan is not a specification list")
             return tuple(decode_spec(item) for item in payload)
         except (KeyError, TypeError, UnicodeError, ValueError, zlib.error):
+            if session is not None:
+                session.plans.pop(cache_key, None)
+                session.new_plans.pop(cache_key, None)
+                session.dropped_plans.add(cache_key)
+                return None
             with self._connection(write=True) as db:
                 db.execute("DELETE FROM planning_cache WHERE cache_key=?", (cache_key,))
             return None
@@ -309,18 +365,20 @@ class BranchRegistry(WorkflowRegistry):
                 sort_keys=True,
             ).encode("utf-8")
         )
+        session = self._planning
+        if session is not None:
+            for stale in [
+                key for key, (scope, _) in session.plans.items()
+                if scope == scope_key and key != cache_key
+            ]:
+                del session.plans[stale]
+                session.new_plans.pop(stale, None)
+            session.plans[cache_key] = (scope_key, payload)
+            session.new_plans[cache_key] = (scope_key, payload)
+            session.dropped_plans.discard(cache_key)
+            return
         with self._connection(write=True) as db:
-            db.execute(
-                "DELETE FROM planning_cache WHERE scope_key=? AND cache_key!=?",
-                (scope_key, cache_key),
-            )
-            db.execute(
-                """INSERT INTO planning_cache(cache_key,scope_key,payload,updated_at)
-                   VALUES (?,?,?,?) ON CONFLICT(cache_key) DO UPDATE SET
-                   scope_key=excluded.scope_key,payload=excluded.payload,
-                   updated_at=excluded.updated_at""",
-                (cache_key, scope_key, payload, utcnow()),
-            )
+            _store_plans(db, {cache_key: (scope_key, payload)}, utcnow())
 
     def planning_file_records(
         self, paths: Sequence[str]
@@ -330,6 +388,9 @@ class BranchRegistry(WorkflowRegistry):
         if not selected:
             return {}
         records: dict[str, tuple[int, int, int, str, str]] = {}
+        if self._planning is not None:
+            files = self._planning.files
+            return {path: files[path] for path in selected if path in files}
         with self._connection() as db:
             for batch in chunks(selected):
                 for row in db.execute(
@@ -350,17 +411,54 @@ class BranchRegistry(WorkflowRegistry):
         """Publish newly computed source signatures for later planning passes."""
         if not records:
             return
+        if self._planning is not None:
+            self._planning.files.update(records)
+            self._planning.new_files.update(records)
+            return
         with self._connection(write=True) as db:
-            db.executemany(
-                """INSERT INTO planning_files(path,size,mtime_ns,ctime_ns,kind,digest)
-                   VALUES (?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET
-                   size=excluded.size,mtime_ns=excluded.mtime_ns,
-                   ctime_ns=excluded.ctime_ns,kind=excluded.kind,digest=excluded.digest""",
-                (
-                    (path, size, mtime_ns, ctime_ns, kind, digest)
-                    for path, (size, mtime_ns, ctime_ns, kind, digest) in records.items()
-                ),
-            )
+            _store_files(db, records)
+
+    @contextmanager
+    def planning_session(self) -> Iterator[None]:
+        """Serve one planning pass's cache reads and writes with two lock acquisitions.
+
+        Planning otherwise takes the registry lock several times per participant.
+        The cached rows are safe to read once: file signatures are checked against
+        the current stat before use, and plan keys bind every scientific input.
+        Buffered updates are written when the pass ends, even if it fails, so
+        completed participants keep their cache entries.
+        """
+        if self._planning is not None:
+            yield
+            return
+        with self._connection() as db:
+            files = {
+                str(row[0]): (int(row[1]), int(row[2]), int(row[3]), str(row[4]), str(row[5]))
+                for row in db.execute(
+                    "SELECT path,size,mtime_ns,ctime_ns,kind,digest FROM planning_files"
+                )
+            }
+            plans = {
+                str(row[0]): (str(row[1]), bytes(row[2]))
+                for row in db.execute("SELECT cache_key,scope_key,payload FROM planning_cache")
+            }
+        session = _PlanningSession(files, plans, {}, {}, set())
+        self._planning = session
+        try:
+            yield
+        finally:
+            self._planning = None
+            if session.new_files or session.new_plans or session.dropped_plans:
+                from nro.orchestration.registry import utcnow
+
+                with self._connection(write=True) as db:
+                    _store_files(db, session.new_files)
+                    if session.dropped_plans:
+                        db.executemany(
+                            "DELETE FROM planning_cache WHERE cache_key=?",
+                            ((key,) for key in sorted(session.dropped_plans)),
+                        )
+                    _store_plans(db, session.new_plans, utcnow())
 
     def record_work_item(
         self,

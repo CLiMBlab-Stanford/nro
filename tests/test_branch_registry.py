@@ -740,3 +740,35 @@ def test_unregistered_checkout_cannot_supply_a_local_database(tmp_path, monkeypa
     shutil.copyfile(store.registry("dev").database, local / "registry.sqlite3")
     with pytest.raises(ValueError, match="not authorized"):
         store.registry_for_checkout(root)
+
+
+def test_planning_session_reads_once_and_writes_when_it_ends(tmp_path, monkeypatch):
+    store = BranchStore(tmp_path / "control")
+    store.initialize()
+    scientific = store.registry("dev")
+    scientific.record_planning_files({"/old.json": (1, 2, 3, "content", "old")})
+    scientific.cache_plan("scope", "first", ())
+    connections = []
+    original = scientific._connection
+    monkeypatch.setattr(
+        scientific, "_connection", lambda **kw: connections.append(kw) or original(**kw)
+    )
+
+    with scientific.planning_session():
+        assert scientific.planning_file_records(("/old.json", "/missing.json")) == {
+            "/old.json": (1, 2, 3, "content", "old")
+        }
+        assert scientific.cached_plan("first") == ()
+        scientific.record_planning_files({"/new.json": (4, 5, 6, "content", "new")})
+        scientific.cache_plan("scope", "second", ())
+        assert scientific.cached_plan("first") is None
+        assert scientific.cached_plan("second") == ()
+        assert connections == [{}]
+
+    assert connections == [{}, {"write": True}]
+    monkeypatch.undo()
+    assert scientific.planning_file_records(("/new.json",)) == {
+        "/new.json": (4, 5, 6, "content", "new")
+    }
+    assert scientific.cached_plan("first") is None
+    assert scientific.cached_plan("second") == ()
