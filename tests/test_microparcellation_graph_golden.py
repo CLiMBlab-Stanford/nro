@@ -8,7 +8,7 @@ from itertools import count
 
 import pytest
 
-from nro.modules.microparcellation.config import InputsConfig, ModuleConfig, OutputConfig
+from nro.modules.microparcellation.config import InputsConfig, OutputConfig
 from nro.modules.microparcellation.module import build_module
 from nro.orchestration.branches import BranchPaths
 from nro.orchestration.execution_context import ExecutionContext
