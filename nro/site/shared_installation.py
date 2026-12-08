@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import time
@@ -366,6 +367,57 @@ def _warm_fingerprints(registry: Registry, checkout: Path) -> None:
         print(f"Cached scientific-contract fingerprints for {count:,} work items", flush=True)
 
 
+def _warm_fingerprints_in_environment(
+    registry: Registry, checkout: Path, installation: dict
+) -> None:
+    """Run `_warm_fingerprints` with the installation's dependency environment.
+
+    Canonicalizing some modules' contracts imports scientific packages, such
+    as numpy for contrasts, that the bootstrap interpreter running maintenance
+    does not have. The cache only saves time, so a failure is reported and
+    activation continues.
+    """
+    import dataclasses
+    import os
+    import subprocess
+
+    python = Path(str(installation.get("environment") or "")) / "bin" / "python"
+    if not (python.is_file() and os.access(python, os.X_OK)):
+        _warm_fingerprints(registry, checkout)
+        return
+    paths = {key: str(value) for key, value in dataclasses.asdict(registry.paths).items()}
+    env = {**os.environ, "PYTHONPATH": str(checkout)}
+    try:
+        result = subprocess.run(
+            [
+                str(python),
+                "-B",
+                "-m",
+                "nro.site.fingerprint_warmup",
+                str(checkout),
+                json.dumps(paths),
+            ],
+            cwd=checkout,
+            env=env,
+            check=False,
+        )
+    except OSError as error:
+        print(
+            f"Could not cache scientific-contract fingerprints ({error}); "
+            "the first request will compute them",
+            file=sys.stderr,
+            flush=True,
+        )
+        return
+    if result.returncode:
+        print(
+            f"Could not cache scientific-contract fingerprints (exit status "
+            f"{result.returncode}); the first request will compute them",
+            file=sys.stderr,
+            flush=True,
+        )
+
+
 def publish(checkout: Path, registry: Registry, *, installation: dict | None = None) -> dict:
     """Publish a validated environment and scheduler binding under the maintenance barrier."""
     checkout = Path(checkout).expanduser().resolve()
@@ -395,7 +447,7 @@ def publish(checkout: Path, registry: Registry, *, installation: dict | None = N
     binding_path = implementation_path(registry.paths.control)
     previous_record = record_path.read_bytes() if record_path.is_file() else None
     previous_binding = binding_path.read_bytes() if binding_path.is_file() else None
-    _warm_fingerprints(registry, checkout)
+    _warm_fingerprints_in_environment(registry, checkout, installation)
     try:
         implementation = activate(
             registry,
