@@ -32,6 +32,7 @@ from nro.orchestration.execution_context import ExecutionContext
 from nro.orchestration.runner import Runner
 from nro.orchestration.runner_graph import Step
 
+from . import work_layout
 from .compiler import compile_model, realize_run_node
 from .contract import (
     contrasts_output_contract,
@@ -574,6 +575,7 @@ def build_module(
         logger=LOG,
         execution_context=execution_context,
     )
+    step_directory = runner.declare_work_root(work_root / prefix, move=work_layout.move)
     scientific_config = scientific_values("contrasts", config)
     definition = {"model": model, "config": scientific_config}
     base = {
@@ -625,7 +627,7 @@ def build_module(
                             surface="midthickness",
                             n_vertices=count_vertices,
                         )
-                output = work_root / prefix / source.name
+                output = step_directory(work_layout.smoothing_key(source.name)) / source.name
                 runner.add_step(
                     create_smoothing_step(
                         source,

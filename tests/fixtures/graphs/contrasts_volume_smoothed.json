@@ -4,19 +4,19 @@
   {
    "closure_paths": [
     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "sub-01-ses-01-task-langlocsn-run-01-space-t1w-desc-preproc-bold-nii-gz-bac5d4d6d9c5",
+    "id": "sub-01-ses-01-task-langlocsn-run-01-space-t1w-desc-preproc-bold-nii-gz-5a0d75ee8d83",
     "inputs": [
      "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz"
     ],
     "kind": "python",
     "name": "Smooth sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz",
     "outputs": [
-     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz"
+     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz"
     ]
    },
    "name": "Smooth sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz",
@@ -30,16 +30,16 @@
     "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_events.tsv",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm_node-run_ses-01_run-01",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm_node-run_ses-01_run-01_manifest.json",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-01-ses-01-task-langlocsn-run-01-space-t1w-desc-preproc-bold-nii-gz-bac5d4d6d9c5"
+     "sub-01-ses-01-task-langlocsn-run-01-space-t1w-desc-preproc-bold-nii-gz-5a0d75ee8d83"
     ],
     "id": "sub-01-model-main-task-langlocsn-space-t1w-smoothing-2mm-node-run-ses-01-run-01-manifest-json-deb0b5bd6f3e",
     "inputs": [
-     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz",
+     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz",
      "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_desc-confounds_timeseries.tsv",
      "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_events.tsv",
      "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.json"
@@ -57,19 +57,19 @@
   {
    "closure_paths": [
     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "sub-01-ses-01-task-langlocsn-run-02-space-t1w-desc-preproc-bold-nii-gz-170e91220831",
+    "id": "sub-01-ses-01-task-langlocsn-run-02-space-t1w-desc-preproc-bold-nii-gz-0ad47e98f70f",
     "inputs": [
      "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz"
     ],
     "kind": "python",
     "name": "Smooth sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz",
     "outputs": [
-     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz"
+     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz"
     ]
    },
    "name": "Smooth sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz",
@@ -83,16 +83,16 @@
     "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_events.tsv",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm_node-run_ses-01_run-02",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm_node-run_ses-01_run-02_manifest.json",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-01-ses-01-task-langlocsn-run-02-space-t1w-desc-preproc-bold-nii-gz-170e91220831"
+     "sub-01-ses-01-task-langlocsn-run-02-space-t1w-desc-preproc-bold-nii-gz-0ad47e98f70f"
     ],
     "id": "sub-01-model-main-task-langlocsn-space-t1w-smoothing-2mm-node-run-ses-01-run-02-manifest-json-f2888a1e3824",
     "inputs": [
-     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz",
+     "$NRO_WORK/nro/contrasts/main/sub-01_model-main_task-langlocSN_space-T1w_smoothing-2mm/smooth-sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz",
      "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_desc-confounds_timeseries.tsv",
      "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_events.tsv",
      "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.json"
