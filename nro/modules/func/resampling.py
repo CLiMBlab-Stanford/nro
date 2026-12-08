@@ -171,13 +171,20 @@ def validate_afni_motion_affines(
     source_path: Path,
     affine_path: Path,
 ) -> tuple[bool, str]:
-    """Check that an AFNI affine file contains one twelve-value row per volume."""
+    """Check that an AFNI affine file contains one twelve-value row per volume.
+
+    The source BOLD is a WORK intermediate that retention may have removed.
+    Without it, only the row width and values are checked.
+    """
     try:
-        source = nib.load(str(source_path))
+        source = nib.load(str(source_path)) if source_path.exists() else None
         rows = np.atleast_2d(np.loadtxt(affine_path, dtype=np.float64))
     except (OSError, ValueError) as error:
         return False, f"AFNI motion-affine file is unreadable: {error}"
-    expected_rows = int(source.shape[3]) if len(source.shape) == 4 else 0
+    if source is None:
+        expected_rows = rows.shape[0]
+    else:
+        expected_rows = int(source.shape[3]) if len(source.shape) == 4 else 0
     if rows.shape != (expected_rows, 12):
         return False, (f"AFNI motion-affine shape is {rows.shape}; expected {(expected_rows, 12)}")
     if not np.all(np.isfinite(rows)):
@@ -212,11 +219,20 @@ def validate_resampled_bold(
     output_path: Path,
     repetition_time: float | None = None,
 ) -> tuple[bool, str]:
-    """Check the volume count, geometry, and sampling interval of a resampled BOLD."""
+    """Check the volume count, geometry, and sampling interval of a resampled BOLD.
+
+    The source and reference may be WORK intermediates that retention has
+    removed. Without both, only the output's readability and dimensionality are
+    checked.
+    """
     try:
+        output = nib.load(str(output_path))
+        if not (source_path.exists() and reference_path.exists()):
+            if len(output.shape) != 4:
+                return False, f"Resampled BOLD is not 4D: {output_path}"
+            return True, "Resampled BOLD is readable; its sources are no longer kept."
         source = nib.load(str(source_path))
         reference = nib.load(str(reference_path))
-        output = nib.load(str(output_path))
     except (OSError, ValueError) as error:
         return False, f"Resampled BOLD is unreadable: {error}"
     if len(source.shape) != 4:

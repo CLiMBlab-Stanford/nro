@@ -104,6 +104,7 @@ def register_requests(
     inherit: bool = True,
     start_scheduler: bool = True,
     scheduler_options: dict | None = None,
+    retention_level: int | None = None,
 ) -> list[str]:
     """Publish compiled graphs without loading the scheduler schema in this branch.
 
@@ -133,6 +134,7 @@ def register_requests(
             inherit=inherit,
             source=source,
             site=site,
+            retention_level=retention_level,
         )
         groups = _request_groups(plan.requests)
         central = command(control, Path(values["bids"]))
@@ -168,6 +170,7 @@ def compile_request_entries(
     site: Path,
     demand: bool = True,
     inherit: bool = True,
+    retention_level: int | None = None,
 ) -> list[dict]:
     """Compile detached admission records without contacting the scheduler."""
     values = settings()[0]
@@ -229,5 +232,8 @@ def compile_request_entries(
             release=release,
             demand=demand,
         )
+        if retention_level is not None:
+            # Sent only when named, so older schedulers see an unchanged payload.
+            payload["retention_level"] = retention_level
         entries.append(dict(project=request.project, payload=payload))
     return entries

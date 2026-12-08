@@ -540,7 +540,7 @@ def test_requests_without_a_workflow_are_listed(tmp_path):
     with registry.connection(write=True) as db:
         db.execute(
             "INSERT INTO requests VALUES ('r1','u','demo',NULL,'analyses','{}',1,NULL,"
-            "'active','t','t')"
+            "'active','t','t',NULL)"
         )
     (row,) = registry.request_rows()
     assert row["id"] == "r1" and row["workflow_id"] is None

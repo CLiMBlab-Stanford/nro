@@ -1452,6 +1452,7 @@ class Registry(WorkflowRegistry):
         concurrency: int,
         partition: str | None,
         user_name: str | None = None,
+        retention_level: int | None = None,
     ) -> str:
         """Merge a planned graph and create a new active demand request."""
         if concurrency < 1:
@@ -1466,8 +1467,9 @@ class Registry(WorkflowRegistry):
                 """
                 INSERT INTO requests(
                     id, user_name, project, workflow_revision_id, target_module,
-                    selectors_json, concurrency, partition_name, state, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+                    selectors_json, concurrency, partition_name, state, created_at, updated_at,
+                    retention_level
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
                 """,
                 (
                     request_id,
@@ -1480,6 +1482,7 @@ class Registry(WorkflowRegistry):
                     partition,
                     now,
                     now,
+                    retention_level,
                 ),
             )
             work_item_ids = self._upsert_work_item_graph_locked(db, work_item_records, now=now)
@@ -2140,9 +2143,29 @@ class Registry(WorkflowRegistry):
             )
             work_item["attempt_id"] = attempt_id
             work_item["log_path"] = str(log_path)
+            work_item["retention_level"] = self._retention_level(db, int(work_item["id"]))
             from nro.orchestration.contracts import ExecutionEnvelope
 
             return ExecutionEnvelope.from_registry_row(work_item)
+
+    @staticmethod
+    def _retention_level(db: sqlite3.Connection, work_item_id: int) -> int | None:
+        """Return the WORK retention level for an attempt of one work item.
+
+        Each level keeps a superset of the level below it, so the attempt uses
+        the highest level among the active requests that demand the work item.
+        A request that names no level keeps every intermediate, as does an
+        attempt that no active request demands.
+        """
+        unnamed, highest = db.execute(
+            """SELECT COUNT(*) - COUNT(r.retention_level), MAX(r.retention_level)
+               FROM request_work_items rt JOIN requests r ON r.id=rt.request_id
+               WHERE rt.work_item_id=? AND rt.demand_state='active' AND r.state='active'""",
+            (work_item_id,),
+        ).fetchone()
+        if unnamed or highest is None:
+            return None
+        return int(highest)
 
     def current_worker_assignment(self, worker_id: str) -> "ExecutionEnvelope | None":
         """Recover the active assignment after an interrupted scheduler response."""
@@ -2169,6 +2192,7 @@ class Registry(WorkflowRegistry):
                 work_item["command_json"] = json.dumps(
                     with_current_interpreter(json.loads(work_item["command_json"]))
                 )
+                work_item["retention_level"] = self._retention_level(db, int(work_item["id"]))
         if row is None:
             return None
         from nro.orchestration.contracts import ExecutionEnvelope
@@ -2381,6 +2405,7 @@ class Registry(WorkflowRegistry):
             work_item["log_path"] = str(
                 log_dir / f"resource-step-{int(work_item['resource_task_id'])}.log"
             )
+            work_item["retention_level"] = self._retention_level(db, int(work_item["id"]))
             from nro.orchestration.contracts import ExecutionEnvelope
 
             return ExecutionEnvelope.from_registry_row(work_item)

@@ -2467,7 +2467,7 @@
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-L_desc-preproc_bold.func.json",
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.gii",
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.json",
-    "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/ica-aroma-t1w",
+    "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/ica-aroma-t1w-cicada-classification/classification/cicada_python/noise_components.txt",
     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json",
     "<ROOT>/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/gradient.grad",

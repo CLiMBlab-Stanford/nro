@@ -1889,3 +1889,115 @@ def test_missing_public_output_still_reruns_its_step(tmp_path: Path) -> None:
         runner.execute()
 
     assert actions == ["side"]
+
+
+def _layout_runner(tmp_path: Path, actions: list[str], *, fail: str | None = None):
+    """Build A -> (B, Side), B -> Publish with one work directory per step."""
+    from nro.orchestration.branches import BranchPaths
+    from nro.orchestration.execution_context import ExecutionContext
+
+    tmp_path = tmp_path.resolve()
+    paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
+    context = ExecutionContext(paths, "proj", "item", ())
+    work = tmp_path / "WORK" / "proj" / "derivatives" / "nro" / "run"
+    public = tmp_path / "BIDS" / "proj" / "derivatives" / "nro"
+    files = {
+        "a": work / "step-a" / "a.txt",
+        "b": work / "step-b" / "b.txt",
+        "out": public / "out.txt",
+        "side": public / "side.txt",
+    }
+    runner = Runner(
+        module_name="Layout Module",
+        container=None,
+        binds=(),
+        logger=logging.getLogger("test.runner.pruning"),
+        next_step=count(1).__next__,
+        execution_context=context,
+    )
+    runner.declare_work_layout(work, retention_module="layout")
+
+    def writer(name: str, source: str | None = None):
+        def action() -> None:
+            if name == fail:
+                raise RuntimeError(f"{name} failed")
+            actions.append(name)
+            target = files[name]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(name if source is None else files[source].read_text() + name)
+
+        return action
+
+    runner.add_step(Step.python(name="A", outputs=(files["a"],), action=writer("a")))
+    runner.add_step(
+        Step.python(name="B", inputs=(files["a"],), outputs=(files["b"],), action=writer("b", "a"))
+    )
+    runner.add_step(
+        Step.python(
+            name="Side", inputs=(files["a"],), outputs=(files["side"],), action=writer("side", "a")
+        )
+    )
+    runner.add_step(
+        Step.python(
+            name="Publish", inputs=(files["b"],), outputs=(files["out"],), action=writer("out", "b")
+        )
+    )
+    return runner, files
+
+
+def _run_layout(tmp_path, monkeypatch, level: str | None, **kwargs):
+    if level is None:
+        monkeypatch.delenv("NRO_RETENTION_LEVEL", raising=False)
+    else:
+        monkeypatch.setenv("NRO_RETENTION_LEVEL", level)
+    actions: list[str] = []
+    runner, files = _layout_runner(tmp_path, actions, **kwargs)
+    with runner.run_context():
+        runner.execute()
+    return actions, files
+
+
+def test_unset_retention_level_keeps_every_intermediate(tmp_path: Path, monkeypatch) -> None:
+    _, files = _run_layout(tmp_path, monkeypatch, None)
+    assert files["a"].is_file() and files["b"].is_file()
+
+
+def test_level_zero_removes_each_step_directory_once_its_dependents_finish(
+    tmp_path: Path, monkeypatch
+) -> None:
+    actions, files = _run_layout(tmp_path, monkeypatch, "0")
+    assert actions == ["a", "b", "side", "out"]
+    assert not files["a"].parent.exists() and not files["b"].parent.exists()
+    assert files["out"].read_text() == "about" and files["side"].is_file()
+
+    actions, _ = _run_layout(tmp_path, monkeypatch, "0")
+    assert actions == []
+
+
+def test_policy_table_keeps_listed_steps_at_their_level(tmp_path: Path, monkeypatch) -> None:
+    from nro.orchestration import retention
+
+    monkeypatch.setattr(
+        retention,
+        "LEVELS",
+        (retention.RetentionLevel("keep", frozenset({("layout", "step-a")}), "test"),),
+    )
+    monkeypatch.setattr(retention, "HIGHEST_LEVEL", 2)
+    _, files = _run_layout(tmp_path, monkeypatch, "1")
+    assert files["a"].is_file()
+    assert not files["b"].parent.exists()
+
+
+def test_run_never_removes_intermediates_of_skipped_steps(tmp_path: Path, monkeypatch) -> None:
+    _, files = _run_layout(tmp_path, monkeypatch, "all")
+    files["side"].unlink()
+    actions, _ = _run_layout(tmp_path, monkeypatch, "0")
+    assert actions == ["side"]
+    assert files["a"].is_file() and files["b"].is_file()
+
+
+def test_failed_attempt_keeps_unreleased_intermediates(tmp_path: Path, monkeypatch) -> None:
+    with pytest.raises(Exception):
+        _run_layout(tmp_path, monkeypatch, "0", fail="side")
+    files = _layout_runner(tmp_path, [])[1]
+    assert files["a"].is_file() and files["b"].is_file()

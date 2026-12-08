@@ -1899,7 +1899,7 @@
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-L_desc-preproc_bold.func.json",
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.gii",
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.json",
-    "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/ica-cicada-t1w",
+    "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/ica-cicada-t1w-cicada-classification/classification/cicada_python/noise_components.txt",
     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json",
     "<ROOT>/template.nii.gz"
@@ -1916,6 +1916,7 @@
      "sub-1-ses-1-task-rest-space-t1w-desc-refinereg-boldref-nii-gz-c4b588203a5a",
      "sub-1-ses-1-task-rest-space-mni152nlin2009casym-boldref-nii-gz-6a6b1b145c0d",
      "sub-1-ses-1-task-rest-space-t1w-desc-brain-mask-nii-gz-a068a13438d3",
+     "noise-components-txt-54196160e858",
      "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-gz-9764aeb5c21e",
      "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-gz-bb1cfbadd377",
      "sub-1-ses-1-task-rest-desc-confounds-timeseries-tsv-77d3a553009d",
@@ -1951,6 +1952,7 @@
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marssAfter_correlation.tsv",
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marssCorrelation_qc.png",
      "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/ica-cicada-t1w-cicada-classification/classification/cicada_python/noise_components.txt",
      "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.json"
     ],
     "kind": "python",

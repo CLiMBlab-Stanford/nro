@@ -364,17 +364,17 @@ def test_unowned_request_migration_preserves_version_25_requests(tmp_path: Path)
         assert database.execute("SELECT workflow_revision_id FROM requests").fetchall() == [(1,)]
         database.execute(
             "INSERT INTO requests VALUES ('r2','u','demo',NULL,'analyses','{}',1,NULL,"
-            "'active','t','t')"
+            "'active','t','t',NULL)"
         )
         with pytest.raises(sqlite3.IntegrityError):
             database.execute(
                 "INSERT INTO requests VALUES ('r3','u','demo',9,'anat','{}',1,NULL,"
-                "'active','t','t')"
+                "'active','t','t',NULL)"
             )
         with pytest.raises(sqlite3.IntegrityError):
             database.execute(
                 "INSERT INTO requests VALUES ('r4',NULL,'demo',1,'anat','{}',1,NULL,"
-                "'active','t','t')"
+                "'active','t','t',NULL)"
             )
         assert database.execute("PRAGMA integrity_check").fetchone() == ("ok",)
 

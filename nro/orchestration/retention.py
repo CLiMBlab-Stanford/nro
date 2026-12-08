@@ -8,13 +8,56 @@ scientific contract, so changing this table changes only which files are kept.
 
 from __future__ import annotations
 
-POLICY: dict[tuple[str, str], int] = {}
-"""Map (module, step key) to the lowest level that keeps that step's files.
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
 
-Steps that are not listed are kept only at the highest level.
-"""
 
-HIGHEST_LEVEL = max(POLICY.values(), default=0) + 1
+@dataclass(frozen=True)
+class RetentionLevel:
+    """One level above 0, defined relative to the level below it.
+
+    The level decides only the step directories that the level below drops.
+    With ``mode="keep"`` it keeps the listed steps among them; with
+    ``mode="drop"`` it keeps all of them except the listed steps. Steps are
+    named by (module, step key).
+    """
+
+    mode: Literal["keep", "drop"]
+    steps: frozenset[tuple[str, str]]
+    description: str
+
+
+def _func(*keys: str) -> frozenset[tuple[str, str]]:
+    return frozenset(("func", key) for key in keys)
+
+
+LEVELS: tuple[RetentionLevel, ...] = (
+    RetentionLevel(
+        mode="drop",
+        steps=_func(
+            "resample-t1w",
+            "resample-mni",
+            "ica-aroma-t1w-install",
+            "ica-aroma-mni-install",
+            "ica-cicada-t1w-install",
+            "ica-cicada-mni-install",
+            "reg-ref-in-t1-linear",
+            "reg-ref-in-t1-affine",
+            "sdc-bold-warp",
+            "sdc-reference-warp",
+            "sdc-fieldmap-hz",
+        ),
+        description=(
+            "Drop intermediates whose only output a publication step copies to the "
+            "public derivatives."
+        ),
+    ),
+)
+"""Levels 1 and up, in order. Level ``len(LEVELS) + 1`` keeps everything."""
+
+HIGHEST_LEVEL = len(LEVELS) + 1
 
 
 def parse_retention_level(value: str) -> int:
@@ -38,3 +81,56 @@ def parse_retention_level(value: str) -> int:
 def keeps_all(level: int) -> bool:
     """Return whether a level keeps every intermediate."""
     return level >= HIGHEST_LEVEL
+
+
+def retention_level_from_environment() -> int:
+    """Return the level the worker passed in ``NRO_RETENTION_LEVEL``.
+
+    An unset or empty variable means the request named no level, so every
+    intermediate is kept.
+    """
+    value = os.environ.get("NRO_RETENTION_LEVEL", "").strip()
+    return parse_retention_level(value) if value else HIGHEST_LEVEL
+
+
+def keeps_step(module: str, step_key: str | None, level: int) -> bool:
+    """Return whether ``level`` keeps the intermediates of one step.
+
+    A step without a step key writes no intermediates of its own, so there is
+    nothing to remove.
+    """
+    if step_key is None or level >= HIGHEST_LEVEL:
+        return True
+    step = (module, step_key)
+    kept = False
+    for definition in LEVELS[:level]:
+        if not kept:
+            listed = step in definition.steps
+            kept = listed if definition.mode == "keep" else not listed
+    return kept
+
+
+LAYOUT_MODULES = frozenset({"func"})
+"""Modules whose work-item WORK directory holds one directory per step."""
+
+
+def removable_work_paths(module: str, work_paths: list[Path], level: int) -> list[Path]:
+    """Return the WORK paths of one work item that ``level`` does not keep.
+
+    Level 0 keeps nothing, so every path is returned. Between 0 and the highest
+    level, only the step directories that the level drops are returned, and
+    only for modules in ``LAYOUT_MODULES``. Each directory is judged by its
+    name as a step key, so a directory left by an older layout counts as a step
+    that no level lists. Loose files are kept.
+    """
+    if level <= 0:
+        return list(work_paths)
+    if level >= HIGHEST_LEVEL or module not in LAYOUT_MODULES:
+        return []
+    return [
+        child
+        for root in work_paths
+        if root.is_dir() and not root.is_symlink()
+        for child in sorted(root.iterdir())
+        if child.is_dir() and not child.is_symlink() and not keeps_step(module, child.name, level)
+    ]

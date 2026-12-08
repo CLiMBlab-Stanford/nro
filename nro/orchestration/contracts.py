@@ -486,6 +486,7 @@ class ExecutionEnvelope:
     resource_task_id: int | None = None
     target_step_id: str | None = None
     completed_resource_steps: tuple[str, ...] = ()
+    retention_level: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Encode an assignment for the durable worker transport."""
@@ -511,6 +512,7 @@ class ExecutionEnvelope:
             "resource_task_id": self.resource_task_id,
             "target_step_id": self.target_step_id,
             "completed_resource_steps": list(self.completed_resource_steps),
+            "retention_level": self.retention_level,
         }
 
     @classmethod
@@ -543,6 +545,9 @@ class ExecutionEnvelope:
             ),
             completed_resource_steps=tuple(
                 str(step_id) for step_id in value.get("completed_resource_steps", ())
+            ),
+            retention_level=(
+                None if value.get("retention_level") is None else int(value["retention_level"])
             ),
         )
 
@@ -591,5 +596,10 @@ class ExecutionEnvelope:
                     if "completed_resource_steps_json" in keys
                     else "[]"
                 )
+            ),
+            retention_level=(
+                None
+                if "retention_level" not in keys or row["retention_level"] is None
+                else int(row["retention_level"])
             ),
         )

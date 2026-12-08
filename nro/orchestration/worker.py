@@ -715,7 +715,12 @@ class Worker:
                     work_item,
                     stdout=log,
                     environment={
-                        **os.environ,
+                        # The attempt's own level replaces any inherited one.
+                        **{
+                            name: value
+                            for name, value in os.environ.items()
+                            if name != "NRO_RETENTION_LEVEL"
+                        },
                         "NRO_WORK_ITEM_ID": str(work_item.work_item_id),
                         "NRO_ATTEMPT_ID": str(attempt_id),
                         "NRO_STEP_LEDGER": str(step_ledger),
@@ -731,6 +736,11 @@ class Worker:
                         **(
                             {"NRO_TARGET_STEP_ID": work_item.target_step_id}
                             if work_item.target_step_id is not None
+                            else {}
+                        ),
+                        **(
+                            {"NRO_RETENTION_LEVEL": str(work_item.retention_level)}
+                            if work_item.retention_level is not None
                             else {}
                         ),
                         **(

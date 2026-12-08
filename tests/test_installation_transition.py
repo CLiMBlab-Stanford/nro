@@ -124,7 +124,7 @@ def test_failed_preflight_preserves_original_record(installations, monkeypatch, 
                     "INSERT INTO workflow_revisions VALUES (1,'main',1,'definition','workflow.yml','{}','now')"
                 )
                 db.execute(
-                    "INSERT INTO requests VALUES ('r','user','demo',1,'anat','{}',1,NULL,'active','now','now')"
+                    "INSERT INTO requests VALUES ('r','user','demo',1,'anat','{}',1,NULL,'active','now','now',NULL)"
                 )
             elif failure == "active_worker":
                 db.execute(

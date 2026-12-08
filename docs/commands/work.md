@@ -89,6 +89,7 @@ See [shared selectors](index.md#shared-selectors).
 | `--no-inherit` | In a development branch, compute matching work locally instead of reusing ancestor artifacts. |
 | `--resume` | Restore demand for matching resumable work already in the registry. |
 | `--repair` | Rebuild registry records without creating demand. See below. |
+| `--retention-level LEVEL` | Which `WORK` intermediates the request's attempts keep. See below. Default `all`. |
 | `--json` | Print the planning result as JSON. |
 
 The Slurm defaults come from the site's `slurm.` settings, and the execution
@@ -160,6 +161,36 @@ work that has never had demand. If an old identity no longer exists under the
 current scientific definitions, the command reports that it cannot resume it
 instead of substituting different work. Add `--no-submit` to restore demand
 without supplying workers. `--resume` cannot be combined with `--repair`.
+
+### Retention levels
+
+`--retention-level LEVEL` sets which `WORK` intermediates the request's
+attempts keep. `LEVEL` is a non-negative integer or `all`:
+
+| Level | Keeps |
+| --- | --- |
+| `0` | No intermediates. |
+| `1` | Every intermediate except those that a publication step copies into the public derivatives, at most recompressing it: resampled BOLD series, ICA-denoised BOLD series, registration QC images, and published distortion-correction warps and fieldmaps. |
+| `2` or `all` | Every intermediate. |
+
+Integers above the highest level mean `all`. The level never enters a
+scientific contract, so changing it never makes an artifact stale. Level
+numbers can change meaning as levels are added.
+
+When several active requests demand the same work item, its attempt uses the
+highest level among them. A request without the option counts as `all`.
+
+An attempt removes only intermediates of steps it runs. Once every step that
+consumes a step's intermediates has finished, the attempt deletes that step's
+work directory unless the level keeps it. Steps skipped as fresh keep their
+intermediates whatever the level, and a failed attempt keeps the intermediates
+it had not yet removed. Removed intermediates never make a derivative stale; a
+later run regenerates them only when a step that needs them must run. Use
+`nro purge --work-only --retention-level` to remove intermediates that already
+exist.
+
+Only the functional module keeps intermediates in per-step directories, so
+other modules keep all of their intermediates at every level.
 
 ### Repairing the registry
 
