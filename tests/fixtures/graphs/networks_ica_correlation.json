@@ -1,0 +1,282 @@
+{
+ "module": "Networks",
+ "steps": [
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_validated_config.json",
+    "<ROOT>/oslom"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "sub-01-space-fsnative-smoothing-2mm-validated-config-json-e2cb40c2e7c3",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+     "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5"
+    ],
+    "kind": "python",
+    "name": "Validate Networks Configuration",
+    "outputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_validated_config.json"
+    ]
+   },
+   "name": "Validate Networks Configuration",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/initialized.complete"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "initialized-complete-a191e54dd540",
+    "inputs": [],
+    "kind": "python",
+    "name": "Initialize Networks Outputs",
+    "outputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/initialized.complete"
+    ]
+   },
+   "name": "Initialize Networks Outputs",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_adjacency.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_feature_reduction.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_features.npy",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_spatial_reference.dscalar.nii",
+    "<ROOT>/oslom"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-a191e54dd540"
+    ],
+    "id": "sub-01-space-fsnative-smoothing-2mm-input-state-npz-f379dba608a7",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+     "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+     "$NRO_WORK/nro/networks/main/sub-01/initialized.complete"
+    ],
+    "kind": "python",
+    "name": "Load and Transform Network Inputs",
+    "outputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_adjacency.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_features.npy",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_feature_reduction.json"
+    ],
+    "scientific_signature": "{\"connectivity\":{\"minimum_weight\":0.0,\"percentile_cutoff\":90.0,\"transform\":\"clip_positive\"},\"connectivity_source\":\"microparcellation\",\"feature_reduction\":{\"maximum_dimensions\":1000,\"oversampling\":10,\"power_iterations\":2,\"random_seed\":1},\"source_representation\":\"pconn\"}"
+   },
+   "name": "Load and Transform Network Inputs",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_adjacency.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_features.npy",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_validation.json",
+    "<ROOT>/oslom"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "sub-01-space-fsnative-smoothing-2mm-input-state-npz-f379dba608a7"
+    ],
+    "id": "sub-01-space-fsnative-smoothing-2mm-network-validation-json-09d0cb273b3a",
+    "inputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_adjacency.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_features.npy",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_feature_reduction.json"
+    ],
+    "kind": "python",
+    "name": "Validate Network Inputs",
+    "outputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_validation.json"
+    ]
+   },
+   "name": "Validate Network Inputs",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_features.npy",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_membership.npz",
+    "<ROOT>/oslom"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "sub-01-space-fsnative-smoothing-2mm-input-state-npz-f379dba608a7",
+     "sub-01-space-fsnative-smoothing-2mm-network-validation-json-09d0cb273b3a"
+    ],
+    "id": "sub-01-space-fsnative-smoothing-2mm-network-membership-npz-e0ed2d398e86",
+    "inputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_features.npy",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_validation.json"
+    ],
+    "kind": "python",
+    "name": "Estimate ICA Networks",
+    "outputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_membership.npz"
+    ],
+    "scientific_signature": "{\"max_iterations\":500,\"n_networks\":100,\"random_seed\":1,\"readout\":\"correlation\",\"tolerance\":0.0001,\"upper_quantile\":0.99}"
+   },
+   "name": "Estimate ICA Networks",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_labels.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_membership.npz",
+    "<ROOT>/oslom"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "sub-01-space-fsnative-smoothing-2mm-network-membership-npz-e0ed2d398e86"
+    ],
+    "id": "sub-01-space-fsnative-smoothing-2mm-network-labels-json-b32c12544d55",
+    "inputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_membership.npz",
+     "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5"
+    ],
+    "kind": "python",
+    "name": "Assign Heuristic Network Labels",
+    "outputs": [
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_labels.json"
+    ],
+    "scientific_signature": "{\"candidates_per_reference\":3,\"enabled\":false,\"labeling_references\":1,\"references\":[\"lana\",\"aud\",\"cgop\",\"datna\",\"datnb\",\"dna\",\"dnb\",\"fpna\",\"fpnb\",\"lang\",\"pmppr\",\"salpmn\",\"smota\",\"smotb\",\"visc\",\"visp\"]}"
+   },
+   "name": "Assign Heuristic Network Labels",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+    "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/.sub-01_space-fsnative_smoothing-2mm_complete",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-homelessNetwork_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networkLabels_labels.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networkLabels_labels.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networkOverlap_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networkStability_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networks_manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networks_stat.dscalar.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networks_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_feature_reduction.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_labels.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_membership.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_validation.json",
+    "<ROOT>/oslom"
+   ],
+   "completion_boundary": true,
+   "contract": {
+    "dependencies": [
+     "sub-01-space-fsnative-smoothing-2mm-input-state-npz-f379dba608a7",
+     "sub-01-space-fsnative-smoothing-2mm-network-validation-json-09d0cb273b3a",
+     "sub-01-space-fsnative-smoothing-2mm-network-membership-npz-e0ed2d398e86",
+     "sub-01-space-fsnative-smoothing-2mm-network-labels-json-b32c12544d55"
+    ],
+    "id": "sub-01-space-fsnative-smoothing-2mm-desc-networks-manifest-yaml-1c626db6d30f",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/manifest.yaml",
+     "<ROOT>/BIDS/demo/derivatives/nro/microparcellation/sub-01/features.dtseries.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_input_state.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_validation.json",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_membership.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_network_labels.json",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_adjacency.npz",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_features.npy",
+     "$NRO_WORK/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_feature_reduction.json"
+    ],
+    "kind": "directory",
+    "name": "Publish Networks Directory",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/sub-01_space-fsnative_smoothing-2mm_desc-networks_manifest.yaml",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/networks/main/sub-01/.sub-01_space-fsnative_smoothing-2mm_complete"
+    ],
+    "scientific_signature": "{\"parcellation_strategy\":\"ica_correlation\"}"
+   },
+   "name": "Publish Networks Directory",
+   "resource_class": null
+  }
+ ]
+}
