@@ -93,17 +93,21 @@ def _closure_paths(step: runner_graph.Step) -> list[str]:
 def _stable_ids(graph, root: str) -> dict[str, str]:
     """Map output-derived step IDs to IDs computed from root-neutral paths.
 
-    A step without an explicit ID is named from a hash of its absolute output
-    paths. Declared IDs are kept, so a changed declaration still shows.
+    A step without an explicit ID is named from a hash of its output paths,
+    with WORK paths written as ``$NRO_WORK/`` paths. Declared IDs are kept, so
+    a changed declaration still shows.
     """
     stable = {}
     for step in graph.ordered_steps():
-        if step.id != runner_graph.RunnerGraph._node_id(step.outputs):
+        if step.id != runner_graph.RunnerGraph._node_id(step.outputs, graph.work_root):
             stable[step.id] = step.id
             continue
         slug = step.id.rsplit("-", 1)[0]
         identity = "\0".join(
-            str(runner_graph._declared_path(path)).replace(root, "<ROOT>") for path in step.outputs
+            runner_graph._contract_path(path, graph.work_root).replace(root, "<ROOT>")
+            if graph.work_root is not None
+            else str(runner_graph._declared_path(path)).replace(root, "<ROOT>")
+            for path in step.outputs
         )
         stable[step.id] = f"{slug}-{hashlib.sha256(identity.encode()).hexdigest()[:12]}"
     return stable

@@ -47,7 +47,7 @@ def test_modules_construct_declarative_runner_graphs_without_freshness_checks() 
 
 def test_runner_owns_graph_and_module_builders_own_dag_mutation() -> None:
     runner_source = (ROOT / "nro/orchestration/runner.py").read_text(encoding="utf-8")
-    assert "self._graph = RunnerGraph(module_name)" in runner_source
+    assert "self._graph = RunnerGraph(module_name, work_root=" in runner_source
 
     offenders: list[str] = []
     for path in MODULE_FILES:

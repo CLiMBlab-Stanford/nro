@@ -122,7 +122,7 @@ class Runner:
         self._container_mount_cache: tuple[list[str], tuple[tuple[str, str], ...]] | None = None
         self._logger = logger
         self._next_step = next_step or count(1).__next__
-        self._graph = RunnerGraph(module_name)
+        self._graph = RunnerGraph(module_name, work_root=self._intermediate_root())
         self._step_log_separator = step_log_separator
         if self._container is None:
             return
@@ -162,6 +162,22 @@ class Runner:
             self._declared_paths.append(added.cwd)
         self._container_mount_cache = None
         return added
+
+    def declare_work_layout(
+        self,
+        step_root: Path,
+        *,
+        move: Callable[[str], str] | None = None,
+    ) -> None:
+        """Keep each step's intermediates in its own directory below ``step_root``.
+
+        The frozen graph rejects intermediates outside ``step_root/<step key>/``
+        and step keys shared by two steps. ``move`` maps a ``$NRO_WORK/`` path
+        written under an older layout to its current path, so saved contracts
+        keep matching after the move.
+        """
+        self._graph.step_root = Path(step_root)
+        self._graph.layout_move = move
 
     def add_steps(self, steps: Sequence[Step]) -> tuple[Step, ...]:
         """Add an ordered collection of externally constructed steps."""

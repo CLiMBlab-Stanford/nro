@@ -15,12 +15,12 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "initialized-complete-8f592e141f80",
+    "id": "initialized-complete-6c4bcfd3d707",
     "inputs": [],
     "kind": "python",
     "name": "Initialize Functional Outputs",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/initialized.complete"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/initialized.complete"
     ]
    },
    "name": "Initialize Functional Outputs",
@@ -33,16 +33,16 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "initialized-complete-8f592e141f80"
+     "initialized-complete-6c4bcfd3d707"
     ],
-    "id": "configuration-json-8bf6aac7c39e",
+    "id": "configuration-json-2291d1bd63e2",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/initialized.complete"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/initialized.complete"
     ],
     "kind": "python",
     "name": "Write Functional Configuration",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/configuration.json"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/configuration.json"
     ]
    },
    "name": "Write Functional Configuration",
@@ -55,12 +55,12 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "dependencies-complete-750644b39de0",
+    "id": "dependencies-complete-e46d88ac71fb",
     "inputs": [],
     "kind": "python",
     "name": "Check Functional Dependencies",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/dependencies.complete"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/dependencies.complete"
     ]
    },
    "name": "Check Functional Dependencies",
@@ -77,15 +77,15 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "first-volume-nii-gz-ae9b9c91ab8c",
+    "id": "first-volume-nii-gz-b8dbf71ee36c",
     "inputs": [
      "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-rest_bold.nii.gz"
     ],
     "kind": "python",
     "name": "Estimate Native Motion for MARSS",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/motion/first_volume.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/motion/motion.par"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/motion/first_volume.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/motion/motion.par"
     ]
    },
    "name": "Estimate Native Motion for MARSS",
@@ -109,17 +109,17 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "first-volume-nii-gz-ae9b9c91ab8c"
+     "first-volume-nii-gz-b8dbf71ee36c"
     ],
-    "id": "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-0222e0d5bd35",
+    "id": "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-ccc7f8dd2390",
     "inputs": [
      "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-rest_bold.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/motion/motion.par"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/motion/motion.par"
     ],
     "kind": "python",
     "name": "Diagnose and Correct Simultaneous-Slice Artifact",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marss_qc.json",
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marssArtifact_loadings.nii.gz",
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marssArtifact_timeseries.tsv",
@@ -156,22 +156,22 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-0222e0d5bd35"
+     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-ccc7f8dd2390"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae",
+    "id": "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz"
     ],
     "kind": "directory",
     "name": "Robust BOLD Reference and Motion Correction",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.json",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-nonsteadyDetection_boldref.json",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/motion.par",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc.nii.gz.mat.complete",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/.nro_complete"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.json",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-nonsteadyDetection_boldref.json",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/motion.par",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc.nii.gz.mat.complete",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/.nro_complete"
     ]
    },
    "name": "Robust BOLD Reference and Motion Correction",
@@ -197,19 +197,19 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae"
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00"
     ],
-    "id": "selected-reference-nii-gz-195aa2a7faff",
+    "id": "selected-reference-nii-gz-5d6e0e4c0a26",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz"
     ],
     "kind": "python",
     "name": "Select Functional Registration Reference",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/epi_to_selected.mat",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_to_epi.mat",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/epi_to_selected.mat",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_to_epi.mat",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json"
     ],
     "scientific_signature": "{\"epi_metadata\":{\"PhaseEncodingDirection\":\"j\",\"RepetitionTime\":2.0,\"TotalReadoutTime\":0.05},\"maximum_displacement_millimeters\":20.0,\"maximum_rotation_degrees\":10.0,\"minimum_intensity_correlation\":0.4,\"minimum_support_overlap\":0.8,\"sbref_metadata\":{}}"
    },
@@ -222,16 +222,16 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii\"]",
     "dependencies": [],
-    "id": "subject-hemi-l-from-fsnative-to-fsaverage6-sphere-surf-gii-263159f69d9f",
+    "id": "subject-hemi-l-from-fsnative-to-fsaverage6-sphere-surf-gii-189d76bb9ed8",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Mris Convert",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii"
     ]
    },
    "name": "Mris Convert",
@@ -245,14 +245,14 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "fsaverage6-hemi-l-sphere-surf-gii-d26f18e54078",
+    "id": "fsaverage6-hemi-l-sphere-surf-gii-776b14d0eba1",
     "inputs": [
      "<ROOT>/L.sphere.surf.gii"
     ],
     "kind": "python",
     "name": "Stage fsaverage6 Hemisphere L Sphere",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-L_sphere.surf.gii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-L_sphere.surf.gii"
     ]
    },
    "name": "Stage fsaverage6 Hemisphere L Sphere",
@@ -264,16 +264,16 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii\"]",
     "dependencies": [],
-    "id": "subject-hemi-r-from-fsnative-to-fsaverage6-sphere-surf-gii-936a1fa54156",
+    "id": "subject-hemi-r-from-fsnative-to-fsaverage6-sphere-surf-gii-081d8a9c3f80",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Mris Convert",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii"
     ]
    },
    "name": "Mris Convert",
@@ -287,14 +287,14 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "fsaverage6-hemi-r-sphere-surf-gii-13dbfac1a2dc",
+    "id": "fsaverage6-hemi-r-sphere-surf-gii-cd2f7be12aa5",
     "inputs": [
      "<ROOT>/R.sphere.surf.gii"
     ],
     "kind": "python",
     "name": "Stage fsaverage6 Hemisphere R Sphere",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-R_sphere.surf.gii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-R_sphere.surf.gii"
     ]
    },
    "name": "Stage fsaverage6 Hemisphere R Sphere",
@@ -306,9 +306,9 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"fslmaths\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"-mas\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/T1_brain.nii.gz\"]",
+    "command_signature": "[\"fslmaths\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"-mas\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/T1_brain.nii.gz\"]",
     "dependencies": [],
-    "id": "t1-brain-nii-gz-ca1a8b614b4b",
+    "id": "t1-brain-nii-gz-eaa20c824c7a",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz"
@@ -316,7 +316,7 @@
     "kind": "command",
     "name": "Prepare SynBOLD-DisCo T1",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/T1_brain.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/T1_brain.nii.gz"
     ]
    },
    "name": "Prepare SynBOLD-DisCo T1",
@@ -336,21 +336,21 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff"
+     "selected-reference-nii-gz-5d6e0e4c0a26"
     ],
-    "id": "epi-reg-d-mat-aecac34992cf",
+    "id": "epi-reg-d-mat-f185eb7665a6",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz"
     ],
     "kind": "directory",
     "name": "Whole-Brain SynBOLD Rigid Registration",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.mat",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/rigid_registration_qc.json",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/.nro_complete"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.mat",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/rigid_registration_qc.json",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/.nro_complete"
     ]
    },
    "name": "Whole-Brain SynBOLD Rigid Registration",
@@ -374,23 +374,23 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "t1-brain-nii-gz-ca1a8b614b4b",
-     "epi-reg-d-mat-aecac34992cf"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "t1-brain-nii-gz-eaa20c824c7a",
+     "epi-reg-d-mat-f185eb7665a6"
     ],
-    "id": "bold-s-3d-nii-gz-7e51bb27dc13",
+    "id": "bold-s-3d-nii-gz-2ed1d3e49411",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/T1_brain.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.mat",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/T1_brain.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.mat",
      "<ROOT>/synbold.sif",
      "<ROOT>/license"
     ],
     "kind": "python",
     "name": "SynBOLD-DisCo EPI Synthesis",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/BOLD_s_3D.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/.nro_epi_reg_shim_v2"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/BOLD_s_3D.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/.nro_epi_reg_shim_v2"
     ]
    },
    "name": "SynBOLD-DisCo EPI Synthesis",
@@ -423,19 +423,19 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "bold-s-3d-nii-gz-7e51bb27dc13"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "bold-s-3d-nii-gz-2ed1d3e49411"
     ],
-    "id": "topup-outputs-json-9db9d73b985a",
+    "id": "topup-outputs-json-38c89b2da9aa",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/BOLD_s_3D.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/BOLD_s_3D.nii.gz"
     ],
     "kind": "directory",
     "name": "TOPUP Distortion Estimation Directory",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/topup_outputs.json",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/topup.complete"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/topup_outputs.json",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/topup.complete"
     ]
    },
    "name": "TOPUP Distortion Estimation Directory",
@@ -448,12 +448,12 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "se2regref-6dof-mat-c6892f773255",
+    "id": "se2regref-6dof-mat-9f2916a0b2f0",
     "inputs": [],
     "kind": "python",
     "name": "Write Identity Transform",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/pose/se2regRef_6dof.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/pose/se2regRef_6dof.mat"
     ]
    },
    "name": "Write Identity Transform",
@@ -466,12 +466,12 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "regref2se-6dof-mat-e0398452c37a",
+    "id": "regref2se-6dof-mat-440c46116d90",
     "inputs": [],
     "kind": "python",
     "name": "Write Identity Transform",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/pose/regRef2se_6dof.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/pose/regRef2se_6dof.mat"
     ]
    },
    "name": "Write Identity Transform",
@@ -485,14 +485,14 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "warpfield-regrefspace-nii-gz-5e3d444c7631",
+    "id": "warpfield-regrefspace-nii-gz-fb7a19e06118",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/normalized/WarpField_0001.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/normalized/WarpField_0001.nii.gz"
     ],
     "kind": "python",
     "name": "Place SynBOLD-DisCo TOPUP Warp",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz"
     ]
    },
    "name": "Place SynBOLD-DisCo TOPUP Warp",
@@ -504,21 +504,21 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--warp\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz\"]",
+    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--warp\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz\",\"--out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz\"]",
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "warpfield-regrefspace-nii-gz-5e3d444c7631"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "warpfield-regrefspace-nii-gz-fb7a19e06118"
     ],
-    "id": "regref-dc-nii-gz-556ef5a0523d",
+    "id": "regref-dc-nii-gz-353afb602bcf",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Application",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz"
     ]
    },
    "name": "Warp Application",
@@ -530,18 +530,18 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"N4BiasFieldCorrection\",\"-d\",\"3\",\"-i\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz\",\"-o\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz\"]",
+    "command_signature": "[\"N4BiasFieldCorrection\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz\",\"-o\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz\"]",
     "dependencies": [
-     "regref-dc-nii-gz-556ef5a0523d"
+     "regref-dc-nii-gz-353afb602bcf"
     ],
-    "id": "regref-dc-ref-n4-nii-gz-ba90be66b3f6",
+    "id": "regref-dc-ref-n4-nii-gz-23244909b3d0",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc.nii.gz"
     ],
     "kind": "command",
     "name": "Bias Field Correction",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz"
     ],
     "scientific_signature": "{\"bias_field_retained\":false,\"mask_guided\":false,\"method\":\"N4BiasFieldCorrection\"}"
    },
@@ -554,19 +554,19 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"bbregister\",\"--s\",\"sub-1\",\"--mov\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz\",\"--bold\",\"--reg\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.dat\",\"--fslmat\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat\",\"--surf\",\"white\",\"--init-coreg\",\"--6\"]",
+    "command_signature": "[\"bbregister\",\"--s\",\"sub-1\",\"--mov\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz\",\"--bold\",\"--reg\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.dat\",\"--fslmat\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat\",\"--surf\",\"white\",\"--init-coreg\",\"--6\"]",
     "dependencies": [
-     "regref-dc-ref-n4-nii-gz-ba90be66b3f6"
+     "regref-dc-ref-n4-nii-gz-23244909b3d0"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-regref2t1-dat-0dc1e4a9ad95",
+    "id": "sub-1-ses-1-task-rest-bold-regref2t1-dat-832f0ecb8b72",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/regRef_dc_ref_n4.nii.gz"
     ],
     "kind": "command",
     "name": "Boundary-Based Registration",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.dat",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.dat",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat"
     ]
    },
    "name": "Boundary-Based Registration",
@@ -578,9 +578,9 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_convert\",\"--voxsize\",\"1.000000\",\"1.000000\",\"1.000000\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\"]",
+    "command_signature": "[\"mri_convert\",\"--voxsize\",\"1.000000\",\"1.000000\",\"1.000000\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\"]",
     "dependencies": [],
-    "id": "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
+    "id": "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
      "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-rest_bold.nii.gz"
@@ -588,7 +588,7 @@
     "kind": "command",
     "name": "Prepare T1 Target at EPI Resolution",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
     ]
    },
    "name": "Prepare T1 Target at EPI Resolution",
@@ -600,9 +600,9 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_convert\",\"--voxsize\",\"1.000000\",\"1.000000\",\"1.000000\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/T1.mgz\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz\"]",
+    "command_signature": "[\"mri_convert\",\"--voxsize\",\"1.000000\",\"1.000000\",\"1.000000\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/T1.mgz\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz\"]",
     "dependencies": [],
-    "id": "sub-1-ses-1-task-rest-bold-fs-t1-grid-epi-vox-nii-gz-006aa319cc68",
+    "id": "sub-1-ses-1-task-rest-bold-fs-t1-grid-epi-vox-nii-gz-cb54e2f7d3f9",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/T1.mgz",
      "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-rest_bold.nii.gz"
@@ -610,7 +610,7 @@
     "kind": "command",
     "name": "Prepare T1 Target at EPI Resolution",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz"
     ]
    },
    "name": "Prepare T1 Target at EPI Resolution",
@@ -625,20 +625,20 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"tkregister2\",\"--mov\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--regheader\",\"--reg\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.dat\",\"--noedit\",\"--fslregout\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat\"]",
+    "command_signature": "[\"tkregister2\",\"--mov\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz\",\"--targ\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--regheader\",\"--reg\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.dat\",\"--noedit\",\"--fslregout\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat\"]",
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-fs-t1-grid-epi-vox-nii-gz-006aa319cc68"
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-fs-t1-grid-epi-vox-nii-gz-cb54e2f7d3f9"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-fst1tot1w-mat-702f22b8f7de",
+    "id": "sub-1-ses-1-task-rest-bold-fst1tot1w-mat-88869ceffaf4",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fs_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
     ],
     "kind": "command",
     "name": "Tkregister2",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat"
     ]
    },
    "name": "Tkregister2",
@@ -650,20 +650,20 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"convert_xfm\",\"-omat\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat\",\"-concat\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat\"]",
+    "command_signature": "[\"convert_xfm\",\"-omat\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat\",\"-concat\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat\"]",
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-regref2t1-dat-0dc1e4a9ad95",
-     "sub-1-ses-1-task-rest-bold-fst1tot1w-mat-702f22b8f7de"
+     "sub-1-ses-1-task-rest-bold-regref2t1-dat-832f0ecb8b72",
+     "sub-1-ses-1-task-rest-bold-fst1tot1w-mat-88869ceffaf4"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-regref2t1w-mat-5cc71ab4d131",
+    "id": "sub-1-ses-1-task-rest-bold-regref2t1w-mat-351c10436b90",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_fsT1ToT1w.mat",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1.mat"
     ],
     "kind": "command",
     "name": "Convert Xfm",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat"
     ]
    },
    "name": "Convert Xfm",
@@ -678,17 +678,17 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291"
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-t1-brain-mask-nii-gz-422141cce0db",
+    "id": "sub-1-ses-1-task-rest-bold-t1-brain-mask-nii-gz-59ee0f4a6ad8",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
     ],
     "kind": "python",
     "name": "Mask Resampling",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_brain_mask.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_brain_mask.nii.gz"
     ]
    },
    "name": "Mask Resampling",
@@ -700,16 +700,16 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"flirt\",\"-in\",\"<ROOT>/template.nii.gz\",\"-ref\",\"<ROOT>/template.nii.gz\",\"-applyisoxfm\",\"2\",\"-interp\",\"trilinear\",\"-out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\"]",
+    "command_signature": "[\"flirt\",\"-in\",\"<ROOT>/template.nii.gz\",\"-ref\",\"<ROOT>/template.nii.gz\",\"-applyisoxfm\",\"2\",\"-interp\",\"trilinear\",\"-out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\"]",
     "dependencies": [],
-    "id": "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c",
+    "id": "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b",
     "inputs": [
      "<ROOT>/template.nii.gz"
     ],
     "kind": "command",
     "name": "Linear Registration",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
     ]
    },
    "name": "Linear Registration",
@@ -721,22 +721,22 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"flirt\",\"-in\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"-ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"-applyxfm\",\"-init\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat\",\"-out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_linear.nii.gz\",\"-interp\",\"trilinear\"]",
+    "command_signature": "[\"flirt\",\"-in\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"-ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"-applyxfm\",\"-init\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat\",\"-out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_linear.nii.gz\",\"-interp\",\"trilinear\"]",
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-regref2t1w-mat-5cc71ab4d131"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-regref2t1w-mat-351c10436b90"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-regref-in-t1-linear-nii-gz-bfa1166844f4",
+    "id": "sub-1-ses-1-task-rest-bold-regref-in-t1-linear-nii-gz-79b0b3c564de",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat"
     ],
     "kind": "command",
     "name": "Linear Registration",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_linear.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_linear.nii.gz"
     ]
    },
    "name": "Linear Registration",
@@ -748,22 +748,22 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp1\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz\",\"--postmat\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\"]",
+    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp1\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz\",\"--postmat\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat\",\"--out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\"]",
     "dependencies": [
-     "warpfield-regrefspace-nii-gz-5e3d444c7631",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-regref2t1w-mat-5cc71ab4d131"
+     "warpfield-regrefspace-nii-gz-fb7a19e06118",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-regref2t1w-mat-351c10436b90"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-67c058f4340d",
+    "id": "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-4510f1414fc0",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef2t1w.mat"
     ],
     "kind": "command",
     "name": "Warp Composition",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
     ]
    },
    "name": "Warp Composition",
@@ -775,22 +775,22 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_affine.nii.gz\"]",
+    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_affine.nii.gz\"]",
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-67c058f4340d"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-4510f1414fc0"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-regref-in-t1-affine-nii-gz-ff57ca9025c2",
+    "id": "sub-1-ses-1-task-rest-bold-regref-in-t1-affine-nii-gz-7060118c5288",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Application",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_affine.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_affine.nii.gz"
     ]
    },
    "name": "Warp Application",
@@ -802,22 +802,22 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--premat\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/epi_to_selected.mat\",\"--warp1\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz\"]",
+    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--premat\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/epi_to_selected.mat\",\"--warp1\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz\"]",
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-67c058f4340d"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-4510f1414fc0"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-epitot1w-warp-nii-gz-373bbee7963c",
+    "id": "sub-1-ses-1-task-rest-bold-epitot1w-warp-nii-gz-caf9039faf76",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/epi_to_selected.mat",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/epi_to_selected.mat",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Composition",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz"
     ]
    },
    "name": "Warp Composition",
@@ -829,17 +829,17 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-T1w_boldref.nii.gz\"]",
+    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-T1w_boldref.nii.gz\"]",
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-67c058f4340d"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-4510f1414fc0"
     ],
     "id": "sub-1-ses-1-task-rest-space-t1w-boldref-nii-gz-2ffbebd03a04",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Application",
@@ -856,21 +856,21 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"flirt\",\"-in\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/fieldmap_Hz.nii.gz\",\"-ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"-applyxfm\",\"-init\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/pose/se2regRef_6dof.mat\",\"-out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz\",\"-interp\",\"trilinear\"]",
+    "command_signature": "[\"flirt\",\"-in\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/fieldmap_Hz.nii.gz\",\"-ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"-applyxfm\",\"-init\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/pose/se2regRef_6dof.mat\",\"-out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz\",\"-interp\",\"trilinear\"]",
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "se2regref-6dof-mat-c6892f773255"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "se2regref-6dof-mat-9f2916a0b2f0"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-fieldmap-hz-regrefspace-nii-gz-cfdc4232f28d",
+    "id": "sub-1-ses-1-task-rest-bold-fieldmap-hz-regrefspace-nii-gz-a5ddcf02a014",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/fieldmap_Hz.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/pose/se2regRef_6dof.mat"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/fieldmap_Hz.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/pose/se2regRef_6dof.mat"
     ],
     "kind": "command",
     "name": "Linear Registration",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz"
     ]
    },
    "name": "Linear Registration",
@@ -882,17 +882,17 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/fmap/sub-1_ses-1_task-rest_space-T1w_desc-fieldmapHz_fieldmap.nii.gz\"]",
+    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz\",\"--warp\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/fmap/sub-1_ses-1_task-rest_space-T1w_desc-fieldmapHz_fieldmap.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-67c058f4340d",
-     "sub-1-ses-1-task-rest-bold-fieldmap-hz-regrefspace-nii-gz-cfdc4232f28d"
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-4510f1414fc0",
+     "sub-1-ses-1-task-rest-bold-fieldmap-hz-regrefspace-nii-gz-a5ddcf02a014"
     ],
     "id": "sub-1-ses-1-task-rest-space-t1w-desc-fieldmaphz-fieldmap-nii-gz-e97c47d9f955",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Application",
@@ -911,11 +911,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-regref-in-t1-linear-nii-gz-bfa1166844f4"
+     "sub-1-ses-1-task-rest-bold-regref-in-t1-linear-nii-gz-79b0b3c564de"
     ],
     "id": "sub-1-ses-1-task-rest-space-t1w-desc-prenonlinearreg-boldref-nii-gz-583bb621138f",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_linear.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_linear.nii.gz"
     ],
     "kind": "python",
     "name": "Finalize Registration QC",
@@ -934,11 +934,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-regref-in-t1-affine-nii-gz-ff57ca9025c2"
+     "sub-1-ses-1-task-rest-bold-regref-in-t1-affine-nii-gz-7060118c5288"
     ],
     "id": "sub-1-ses-1-task-rest-space-t1w-desc-basereg-boldref-nii-gz-e3a1c333618b",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_affine.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRef_in_t1_affine.nii.gz"
     ],
     "kind": "python",
     "name": "Finalize Registration QC",
@@ -978,19 +978,19 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"antsApplyTransforms\",\"-d\",\"3\",\"-r\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"-t\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"-o\",\"[<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz,1]\"]",
+    "command_signature": "[\"antsApplyTransforms\",\"-d\",\"3\",\"-r\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"-t\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\",\"-o\",\"[$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz,1]\"]",
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c"
+     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-t1tomni-itk-warp-nii-gz-01280191075a",
+    "id": "sub-1-ses-1-task-rest-bold-t1tomni-itk-warp-nii-gz-e9bc344c37af",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
     ],
     "kind": "command",
     "name": "ANTs Transform Application",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz"
     ]
    },
    "name": "ANTs Transform Application",
@@ -1002,19 +1002,19 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-convert-warpfield\",\"-from-itk\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz\",\"-to-fnirt\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-convert-warpfield\",\"-from-itk\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz\",\"-to-fnirt\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-t1tomni-itk-warp-nii-gz-01280191075a"
+     "sub-1-ses-1-task-rest-bold-t1tomni-itk-warp-nii-gz-e9bc344c37af"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-t1tomni-fnirt-warp-nii-gz-f40fc9ccc1f9",
+    "id": "sub-1-ses-1-task-rest-bold-t1tomni-fnirt-warp-nii-gz-41ede0774a0c",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_itk_warp.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Wb Command",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz"
     ]
    },
    "name": "Wb Command",
@@ -1026,22 +1026,22 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"--warp1\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz\",\"--warp2\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToMNI_warp.nii.gz\"]",
+    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"--warp1\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz\",\"--warp2\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz\",\"--out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToMNI_warp.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c",
-     "sub-1-ses-1-task-rest-bold-epitot1w-warp-nii-gz-373bbee7963c",
-     "sub-1-ses-1-task-rest-bold-t1tomni-fnirt-warp-nii-gz-f40fc9ccc1f9"
+     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b",
+     "sub-1-ses-1-task-rest-bold-epitot1w-warp-nii-gz-caf9039faf76",
+     "sub-1-ses-1-task-rest-bold-t1tomni-fnirt-warp-nii-gz-41ede0774a0c"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-epitomni-warp-nii-gz-79413cc09284",
+    "id": "sub-1-ses-1-task-rest-bold-epitomni-warp-nii-gz-7a262d5a2bfc",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Composition",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToMNI_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToMNI_warp.nii.gz"
     ]
    },
    "name": "Warp Composition",
@@ -1053,22 +1053,22 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"--warp1\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--warp2\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz\"]",
+    "command_signature": "[\"convertwarp\",\"--relout\",\"--rel\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"--warp1\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz\",\"--warp2\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz\",\"--out\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c",
-     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-67c058f4340d",
-     "sub-1-ses-1-task-rest-bold-t1tomni-fnirt-warp-nii-gz-f40fc9ccc1f9"
+     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b",
+     "sub-1-ses-1-task-rest-bold-regreftot1wbase-warp-nii-gz-4510f1414fc0",
+     "sub-1-ses-1-task-rest-bold-t1tomni-fnirt-warp-nii-gz-41ede0774a0c"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-regreftomni-warp-nii-gz-8a720f1e681d",
+    "id": "sub-1-ses-1-task-rest-bold-regreftomni-warp-nii-gz-e1bdb8159cd8",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_regRefToT1wBase_warp.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_T1ToMNI_fnirt_warp.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Composition",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz"
     ]
    },
    "name": "Warp Composition",
@@ -1080,17 +1080,17 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"--warp\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_boldref.nii.gz\"]",
+    "command_signature": "[\"applywarp\",\"--rel\",\"--interp\",\"spline\",\"--in\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz\",\"--ref\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz\",\"--warp\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz\",\"--out\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_boldref.nii.gz\"]",
     "dependencies": [
-     "selected-reference-nii-gz-195aa2a7faff",
-     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c",
-     "sub-1-ses-1-task-rest-bold-regreftomni-warp-nii-gz-8a720f1e681d"
+     "selected-reference-nii-gz-5d6e0e4c0a26",
+     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b",
+     "sub-1-ses-1-task-rest-bold-regreftomni-warp-nii-gz-e1bdb8159cd8"
     ],
     "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-boldref-nii-gz-6a6b1b145c0d",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selected_reference.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_RegRefToMNI_warp.nii.gz"
     ],
     "kind": "command",
     "name": "Warp Application",
@@ -1111,19 +1111,19 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-0222e0d5bd35",
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae"
+     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-ccc7f8dd2390",
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00"
     ],
-    "id": "sub-1-ses-1-task-rest-bold-mc-pull-aff12-1d-e9f10cd313eb",
+    "id": "sub-1-ses-1-task-rest-bold-mc-pull-aff12-1d-d2e66a72bf64",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc.nii.gz.mat.complete"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc.nii.gz.mat.complete"
     ],
     "kind": "python",
     "name": "Consolidate Motion Transforms for 4D Resampling",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc_pull.aff12.1D"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc_pull.aff12.1D"
     ]
    },
    "name": "Consolidate Motion Transforms for 4D Resampling",
@@ -1138,20 +1138,20 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-epitot1w-warp-nii-gz-373bbee7963c"
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-epitot1w-warp-nii-gz-caf9039faf76"
     ],
-    "id": "warp-world-nii-gz-96b9f553808f",
+    "id": "warp-world-nii-gz-896b7f2145d2",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToT1w_warp.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
     ],
     "kind": "python",
     "name": "Convert Spatial Warp to World Coordinates (Unknown)",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_world.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_world.nii.gz"
     ]
    },
    "name": "Convert Spatial Warp to World Coordinates (Unknown)",
@@ -1167,20 +1167,20 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "warp-world-nii-gz-96b9f553808f"
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "warp-world-nii-gz-896b7f2145d2"
     ],
-    "id": "warp-afni-lps-nii-gz-4f749443fbfe",
+    "id": "warp-afni-lps-nii-gz-cb19f5b77596",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_world.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_world.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz"
     ],
     "kind": "python",
     "name": "Convert Spatial Warp for AFNI (Unknown)",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_afni_lps.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_afni_lps.nii.gz"
     ]
    },
    "name": "Convert Spatial Warp for AFNI (Unknown)",
@@ -1197,22 +1197,22 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-0222e0d5bd35",
-     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-829b50b18291",
-     "sub-1-ses-1-task-rest-bold-mc-pull-aff12-1d-e9f10cd313eb",
-     "warp-afni-lps-nii-gz-4f749443fbfe"
+     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-ccc7f8dd2390",
+     "sub-1-ses-1-task-rest-bold-t1-grid-epi-vox-nii-gz-7b10de605b7a",
+     "sub-1-ses-1-task-rest-bold-mc-pull-aff12-1d-d2e66a72bf64",
+     "warp-afni-lps-nii-gz-cb19f5b77596"
     ],
-    "id": "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-5a5fb10eda30",
+    "id": "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-91aa94b8f440",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_afni_lps.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc_pull.aff12.1D"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_t1_grid_epi_vox.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_t1w/warp_afni_lps.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc_pull.aff12.1D"
     ],
     "kind": "python",
     "name": "Resample BOLD (T1w)",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-T1w_desc-preproc_bold.nii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-T1w_desc-preproc_bold.nii"
     ],
     "scientific_signature": "{\"repetition_time\":2.0}"
    },
@@ -1227,16 +1227,16 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-5a5fb10eda30"
+     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-91aa94b8f440"
     ],
-    "id": "sub-1-ses-1-task-rest-space-t1w-desc-preproc-mean-nii-gz-69aabd3aafac",
+    "id": "sub-1-ses-1-task-rest-space-t1w-desc-preproc-mean-nii-gz-7a5dd3037c51",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-T1w_desc-preproc_bold.nii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-T1w_desc-preproc_bold.nii"
     ],
     "kind": "python",
     "name": "Temporal Mean Image",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-T1w_desc-preproc_mean.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-T1w_desc-preproc_mean.nii.gz"
     ]
    },
    "name": "Temporal Mean Image",
@@ -1251,12 +1251,12 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-mean-nii-gz-69aabd3aafac"
+     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-mean-nii-gz-7a5dd3037c51"
     ],
     "id": "sub-1-ses-1-task-rest-space-t1w-desc-brain-mask-nii-gz-a068a13438d3",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-T1w_desc-preproc_mean.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-T1w_desc-preproc_mean.nii.gz"
     ],
     "kind": "python",
     "name": "Mask Resampling",
@@ -1275,11 +1275,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-5a5fb10eda30"
+     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-91aa94b8f440"
     ],
     "id": "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-gz-9764aeb5c21e",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-T1w_desc-preproc_bold.nii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-T1w_desc-preproc_bold.nii"
     ],
     "kind": "python",
     "name": "Finalize Derivative",
@@ -1299,20 +1299,20 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae",
-     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c",
-     "sub-1-ses-1-task-rest-bold-epitomni-warp-nii-gz-79413cc09284"
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00",
+     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b",
+     "sub-1-ses-1-task-rest-bold-epitomni-warp-nii-gz-7a262d5a2bfc"
     ],
-    "id": "warp-world-nii-gz-80082a4e0578",
+    "id": "warp-world-nii-gz-93870e0f2be5",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToMNI_warp.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_EPIToMNI_warp.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
     ],
     "kind": "python",
     "name": "Convert Spatial Warp to World Coordinates (Unknown)",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_world.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_world.nii.gz"
     ]
    },
    "name": "Convert Spatial Warp to World Coordinates (Unknown)",
@@ -1328,20 +1328,20 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae",
-     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c",
-     "warp-world-nii-gz-80082a4e0578"
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00",
+     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b",
+     "warp-world-nii-gz-93870e0f2be5"
     ],
-    "id": "warp-afni-lps-nii-gz-0796097e1e81",
+    "id": "warp-afni-lps-nii-gz-0c2af52c897b",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_world.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_world.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz"
     ],
     "kind": "python",
     "name": "Convert Spatial Warp for AFNI (Unknown)",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_afni_lps.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_afni_lps.nii.gz"
     ]
    },
    "name": "Convert Spatial Warp for AFNI (Unknown)",
@@ -1358,22 +1358,22 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-0222e0d5bd35",
-     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-24eeac95f89c",
-     "sub-1-ses-1-task-rest-bold-mc-pull-aff12-1d-e9f10cd313eb",
-     "warp-afni-lps-nii-gz-0796097e1e81"
+     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-ccc7f8dd2390",
+     "sub-1-ses-1-task-rest-bold-mni-2mm-nii-gz-0a8d6f2e5f7b",
+     "sub-1-ses-1-task-rest-bold-mc-pull-aff12-1d-d2e66a72bf64",
+     "warp-afni-lps-nii-gz-0c2af52c897b"
     ],
-    "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-4c4abf36b754",
+    "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-e1db3c6e0e3f",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_afni_lps.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc_pull.aff12.1D"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_bold_mni_2mm.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/resampling_mni/warp_afni_lps.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_mc_pull.aff12.1D"
     ],
     "kind": "python",
     "name": "Resample BOLD (MNI152NLin2009cAsym)",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.nii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.nii"
     ],
     "scientific_signature": "{\"repetition_time\":2.0}"
    },
@@ -1388,16 +1388,16 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-4c4abf36b754"
+     "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-e1db3c6e0e3f"
     ],
-    "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-mean-nii-gz-4c9513b10002",
+    "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-mean-nii-gz-23cbfac99803",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.nii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.nii"
     ],
     "kind": "python",
     "name": "Temporal Mean Image",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_mean.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_mean.nii.gz"
     ]
    },
    "name": "Temporal Mean Image",
@@ -1412,17 +1412,17 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-mean-nii-gz-4c9513b10002"
+     "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-mean-nii-gz-23cbfac99803"
     ],
-    "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-brain-mask-nii-gz-57ddab4bfd55",
+    "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-brain-mask-nii-gz-ca35028584fe",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_mean.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_mean.nii.gz"
     ],
     "kind": "python",
     "name": "Mask Resampling",
     "outputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-brain_mask.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-brain_mask.nii.gz"
     ]
    },
    "name": "Mask Resampling",
@@ -1436,11 +1436,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-4c4abf36b754"
+     "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-e1db3c6e0e3f"
     ],
     "id": "sub-1-ses-1-task-rest-space-mni152nlin2009casym-desc-preproc-bold-nii-gz-bb1cfbadd377",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.nii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reg/sub-1_ses-1_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.nii"
     ],
     "kind": "python",
     "name": "Finalize Derivative",
@@ -1464,16 +1464,16 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae",
-     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-mean-nii-gz-69aabd3aafac",
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00",
+     "sub-1-ses-1-task-rest-space-t1w-desc-preproc-mean-nii-gz-7a5dd3037c51",
      "sub-1-ses-1-task-rest-space-t1w-desc-brain-mask-nii-gz-a068a13438d3",
      "sub-1-ses-1-task-rest-space-t1w-desc-preproc-bold-nii-gz-9764aeb5c21e"
     ],
     "id": "sub-1-ses-1-task-rest-desc-confounds-timeseries-tsv-77d3a553009d",
     "inputs": [
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-T1w_desc-preproc_bold.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-T1w_desc-preproc_mean.nii.gz",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/motion.par",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/qc/sub-1_ses-1_task-rest_space-T1w_desc-preproc_mean.nii.gz",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/motion.par",
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-T1w_desc-brain_mask.nii.gz"
     ],
     "kind": "python",
@@ -1495,11 +1495,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-bold-fieldmap-hz-regrefspace-nii-gz-cfdc4232f28d"
+     "sub-1-ses-1-task-rest-bold-fieldmap-hz-regrefspace-nii-gz-a5ddcf02a014"
     ],
     "id": "sub-1-ses-1-task-rest-space-functionalreference-desc-fieldmaphz-fieldmap-nii-gz-9cf9d776abdf",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/sub-1_ses-1_task-rest_bold_fieldmap_Hz_regRefSpace.nii.gz"
     ],
     "kind": "python",
     "name": "Finalize Fieldmap Derivative",
@@ -1520,7 +1520,7 @@
     "dependencies": [],
     "id": "sub-1-ses-1-task-rest-desc-topupcoeff-fieldmap-nii-gz-faefd32a6f44",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/topup_results_fieldcoef.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/topup_synbold_disco_native/topup_results_fieldcoef.nii.gz"
     ],
     "kind": "python",
     "name": "Finalize Fieldmap Derivative",
@@ -1539,11 +1539,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "warpfield-regrefspace-nii-gz-5e3d444c7631"
+     "warpfield-regrefspace-nii-gz-fb7a19e06118"
     ],
     "id": "sub-1-ses-1-task-rest-space-functionalreference-desc-sdcwarp-fieldmap-nii-gz-bb4bcf53bf37",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/sdc/WarpField_regRefSpace.nii.gz"
     ],
     "kind": "python",
     "name": "Finalize Fieldmap Derivative",
@@ -1562,11 +1562,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "bold-s-3d-nii-gz-7e51bb27dc13"
+     "bold-s-3d-nii-gz-2ed1d3e49411"
     ],
     "id": "sub-1-ses-1-task-rest-space-functionalreference-desc-synbold-boldref-nii-gz-3fd0539f122a",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/BOLD_s_3D.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/outputs/BOLD_s_3D.nii.gz"
     ],
     "kind": "python",
     "name": "Finalize SynBOLD-DisCo Reference",
@@ -1585,11 +1585,11 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "epi-reg-d-mat-aecac34992cf"
+     "epi-reg-d-mat-f185eb7665a6"
     ],
     "id": "sub-1-ses-1-task-rest-space-t1w-desc-synboldrigid-boldref-nii-gz-54630673fa04",
     "inputs": [
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.nii.gz"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/synbold_disco/rigid_registration/epi_reg_d.nii.gz"
     ],
     "kind": "python",
     "name": "Finalize SynBOLD Rigid-Registration QC",
@@ -1632,17 +1632,17 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-metric-resample\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-L_desc-preproc_bold.func.gii\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-L_sphere.surf.gii\",\"BARYCENTRIC\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsaverage6_hemi-L_desc-preproc_bold.func.gii\"]",
+    "command_signature": "[\"wb_command\",\"-metric-resample\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-L_desc-preproc_bold.func.gii\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-L_sphere.surf.gii\",\"BARYCENTRIC\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsaverage6_hemi-L_desc-preproc_bold.func.gii\"]",
     "dependencies": [
-     "subject-hemi-l-from-fsnative-to-fsaverage6-sphere-surf-gii-263159f69d9f",
-     "fsaverage6-hemi-l-sphere-surf-gii-d26f18e54078",
+     "subject-hemi-l-from-fsnative-to-fsaverage6-sphere-surf-gii-189d76bb9ed8",
+     "fsaverage6-hemi-l-sphere-surf-gii-776b14d0eba1",
      "sub-1-ses-1-task-rest-space-fsnative-hemi-l-desc-preproc-bold-func-gii-e714559953c9"
     ],
     "id": "sub-1-ses-1-task-rest-space-fsaverage6-hemi-l-desc-preproc-bold-func-gii-38f81a5b8ee3",
     "inputs": [
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-L_desc-preproc_bold.func.gii",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-L_sphere.surf.gii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-L_from-fsnative_to-fsaverage6_sphere.surf.gii",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-L_sphere.surf.gii"
     ],
     "kind": "command",
     "name": "Wb Command",
@@ -1685,17 +1685,17 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-metric-resample\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.gii\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii\",\"<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-R_sphere.surf.gii\",\"BARYCENTRIC\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsaverage6_hemi-R_desc-preproc_bold.func.gii\"]",
+    "command_signature": "[\"wb_command\",\"-metric-resample\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.gii\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii\",\"$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-R_sphere.surf.gii\",\"BARYCENTRIC\",\"<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsaverage6_hemi-R_desc-preproc_bold.func.gii\"]",
     "dependencies": [
-     "subject-hemi-r-from-fsnative-to-fsaverage6-sphere-surf-gii-936a1fa54156",
-     "fsaverage6-hemi-r-sphere-surf-gii-13dbfac1a2dc",
+     "subject-hemi-r-from-fsnative-to-fsaverage6-sphere-surf-gii-081d8a9c3f80",
+     "fsaverage6-hemi-r-sphere-surf-gii-cd2f7be12aa5",
      "sub-1-ses-1-task-rest-space-fsnative-hemi-r-desc-preproc-bold-func-gii-d9da25a6cd97"
     ],
     "id": "sub-1-ses-1-task-rest-space-fsaverage6-hemi-r-desc-preproc-bold-func-gii-4df02713aea6",
     "inputs": [
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.gii",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-R_sphere.surf.gii"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/subject_hemi-R_from-fsnative_to-fsaverage6_sphere.surf.gii",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/surf/fsaverage_spheres/fsaverage6_hemi-R_sphere.surf.gii"
     ],
     "kind": "command",
     "name": "Wb Command",
@@ -1710,6 +1710,8 @@
    "closure_paths": [
     "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-rest_bold.json",
     "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-rest_bold.nii.gz",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_T1w.nii.gz",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preprocessAnat_manifest.json",
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/fmap/sub-1_ses-1_task-rest_desc-topupcoeff_fieldmap.json",
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/fmap/sub-1_ses-1_task-rest_desc-topupcoeff_fieldmap.nii.gz",
@@ -1763,14 +1765,15 @@
     "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_space-fsnative_hemi-R_desc-preproc_bold.func.json",
     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/ica_aroma/space-T1w",
     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/marss/sub-1_ses-1_task-rest_desc-marss_bold.nii.gz",
-    "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json"
+    "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json",
+    "<ROOT>/template.nii.gz"
    ],
    "completion_boundary": true,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-0222e0d5bd35",
-     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-4ca4fa5783ae",
-     "selected-reference-nii-gz-195aa2a7faff",
+     "sub-1-ses-1-task-rest-desc-marss-bold-nii-gz-ccc7f8dd2390",
+     "sub-1-ses-1-task-rest-bold-desc-robust-boldref-nii-gz-0c97caacaa00",
+     "selected-reference-nii-gz-5d6e0e4c0a26",
      "sub-1-ses-1-task-rest-space-t1w-boldref-nii-gz-2ffbebd03a04",
      "sub-1-ses-1-task-rest-space-t1w-desc-fieldmaphz-fieldmap-nii-gz-e97c47d9f955",
      "sub-1-ses-1-task-rest-space-t1w-desc-prenonlinearreg-boldref-nii-gz-583bb621138f",
@@ -1821,8 +1824,8 @@
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marssBefore_correlation.tsv",
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marssAfter_correlation.tsv",
      "<ROOT>/NRO_DEV/feature%2Ftest/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-rest_desc-marssCorrelation_qc.png",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json",
-     "<ROOT>/NRO_DEV/feature%2Ftest/WORK/demo/derivatives/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.json"
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/reference/sbref_qc/selection.json",
+     "$NRO_WORK/nro/func/main/sub-1/ses-1/func/run/mc/sub-1_ses-1_task-rest_bold_desc-robust_boldref.json"
     ],
     "kind": "python",
     "name": "Publish Functional Derivatives",

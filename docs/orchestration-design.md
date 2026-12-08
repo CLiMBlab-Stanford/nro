@@ -308,6 +308,23 @@ declaration changes, the runner reruns that node and invalidates its
 descendants. Independent nodes stay fresh. Presentation changes, such as a new
 step label or an equivalent long-option spelling, do not invalidate outputs.
 
+Runner contracts do not depend on where WORK is stored. Paths below the
+private derivative root are recorded as `$NRO_WORK/` paths in declared inputs
+and outputs, in step IDs derived from output paths, and inside command
+signatures, including paths embedded in larger arguments such as container
+bind specifications. Contracts written with absolute WORK paths are translated
+when read. Because their command signatures cannot be recomputed, a translated
+step accepts the current command signature once, and the runner stores it in
+the current form when it next rewrites the contract.
+
+A module can keep each step's intermediates in its own directory by calling
+`Runner.declare_work_layout`. The frozen graph then rejects intermediates
+outside `step_root/<step key>/` and step keys shared by two steps. The
+directory name is the step key. A module that moves its files supplies a
+function that maps old `$NRO_WORK/` paths to new ones, so saved contracts keep
+matching. Steps with moved paths accept their current command and parameter
+signatures once, as after a project rename.
+
 A change in source BIDS state may establish a new topology contract. A code edit
 alone cannot. Module completion fails if a planned node was neither executed nor
 skipped, if a step did not receive an exact freshness decision, or if declared
