@@ -82,6 +82,7 @@ from nro.orchestration.execution_context import ExecutionContext
 from nro.orchestration.runner import Runner
 from nro.site.configuration import settings as site_settings
 
+from . import work_layout
 from .config import Inputs, Options, normalize_output_spaces
 from .construction import (
     plan_anatomical_refinement,
@@ -279,6 +280,9 @@ def build_module(
         logger=LOG,
         execution_context=execution_context,
     )
+    # Functional steps are moving to per-step work directories in stages, so
+    # the layout is not enforced until every step has its own directory.
+    runner.declare_work_layout(opts.work_dir, move=work_layout.move)
     derivative_root = module_derivatives_root(
         "func",
         opts.func_id,
@@ -470,7 +474,6 @@ def build_module(
     LOG.info("Output spaces requested: %s", ", ".join(opts.output_spaces))
     fsnative_to_fsaverage_spheres: dict[str, Path] = {}
     if policy.want_fsaverage:
-        sphere_work = layout.surf_dir / "fsaverage_spheres"
         for hemi, hemi_label in (("lh", "L"), ("rh", "R")):
             subject_sphere = require_nested_manifest_output(
                 anat_info,
@@ -484,11 +487,17 @@ def build_module(
                 hemi=hemi_label,
                 surface="sphere",
             )
-            subject_output = sphere_work / (
-                f"subject_hemi-{hemi_label}_from-fsnative_to-{policy.fsaverage_space}_sphere.surf.gii"
+            subject_output = (
+                opts.work_dir
+                / f"sphere-registration-{hemi_label}"
+                / (
+                    f"subject_hemi-{hemi_label}_from-fsnative_to-{policy.fsaverage_space}_sphere.surf.gii"
+                )
             )
             fsaverage_output = (
-                sphere_work / f"{policy.fsaverage_space}_hemi-{hemi_label}_sphere.surf.gii"
+                opts.work_dir
+                / f"sphere-template-{hemi_label}"
+                / f"{policy.fsaverage_space}_hemi-{hemi_label}_sphere.surf.gii"
             )
             runner.add_step(
                 _create_mris_convert_step(
@@ -522,33 +531,37 @@ def build_module(
         ),
     }
     epi_t1 = uncompressed_nifti_path(
-        layout.reg_dir / _with_suffix(layout.run_prefix, "_desc-preproc_bold.nii.gz")
+        layout.reg_path(_with_suffix(layout.run_prefix, "_desc-preproc_bold.nii.gz"))
     )
     epi_mni = uncompressed_nifti_path(
-        layout.reg_dir
-        / _with_suffix(f"{layout.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_bold.nii.gz")
+        layout.reg_path(
+            _with_suffix(
+                f"{layout.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_bold.nii.gz"
+            )
+        )
     )
-    aroma_dir = opts.work_dir / ("ica_cicada" if policy.classifier == "cicada" else "ica_aroma")
+    aroma_dir = opts.work_dir / ("ica-cicada" if policy.classifier == "cicada" else "ica-aroma")
     aroma_label = (
         ("cicadaAgg" if policy.denoise_type == "aggr" else "cicadaNonAgg")
         if policy.classifier == "cicada"
         else _ica_aroma_output_label(policy.denoise_type)
     )
-    aroma_t1_dir = aroma_dir / "space-T1w"
-    aroma_mni_dir = aroma_dir / "space-MNI152NLin2009cAsym"
+    aroma_t1_dir = aroma_dir.with_name(f"{aroma_dir.name}-t1w")
+    aroma_mni_dir = aroma_dir.with_name(f"{aroma_dir.name}-mni")
     aroma_clean = uncompressed_nifti_path(
-        aroma_t1_dir / _with_suffix(layout.run_prefix, f"_desc-{aroma_label}_bold.nii.gz")
+        aroma_t1_dir.with_name(f"{aroma_t1_dir.name}-install")
+        / _with_suffix(layout.run_prefix, f"_desc-{aroma_label}_bold.nii.gz")
     )
-    aroma_clean_mean = aroma_t1_dir / _with_suffix(
+    aroma_clean_mean = aroma_t1_dir.with_name(f"{aroma_t1_dir.name}-mean") / _with_suffix(
         layout.run_prefix, f"_desc-{aroma_label}_mean.nii.gz"
     )
     aroma_clean_mni = uncompressed_nifti_path(
-        aroma_mni_dir
+        aroma_mni_dir.with_name(f"{aroma_mni_dir.name}-install")
         / _with_suffix(
             f"{layout.run_base}_space-MNI152NLin2009cAsym", f"_desc-{aroma_label}_bold.nii.gz"
         )
     )
-    aroma_clean_mean_mni = aroma_mni_dir / _with_suffix(
+    aroma_clean_mean_mni = aroma_mni_dir.with_name(f"{aroma_mni_dir.name}-mean") / _with_suffix(
         f"{layout.run_base}_space-MNI152NLin2009cAsym", f"_desc-{aroma_label}_mean.nii.gz"
     )
     publication_manifest = functional_manifest_path(
@@ -563,9 +576,9 @@ def build_module(
         publication_manifest = execution_context.output_path(publication_manifest)
 
     t1_ref = (
-        layout.reg_dir / f"{run_stem}_t1_grid_epi_vox.nii.gz"
+        layout.reg_path(f"{run_stem}_t1_grid_epi_vox.nii.gz")
         if opts.output_grid == "t1_epi_vox"
-        else layout.reg_dir / f"{run_stem}_t1_native.nii.gz"
+        else layout.reg_path(f"{run_stem}_t1_native.nii.gz")
     )
     warp_sbref2t1_refined_planned = layout.epi_to_t1_warp_planned
     if policy.use_syn_fallback:

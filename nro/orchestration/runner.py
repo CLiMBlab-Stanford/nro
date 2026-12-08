@@ -168,16 +168,34 @@ class Runner:
         step_root: Path,
         *,
         move: Callable[[str], str] | None = None,
+        enforce: bool = True,
     ) -> None:
         """Keep each step's intermediates in its own directory below ``step_root``.
 
-        The frozen graph rejects intermediates outside ``step_root/<step key>/``
-        and step keys shared by two steps. ``move`` maps a ``$NRO_WORK/`` path
-        written under an older layout to its current path, so saved contracts
-        keep matching after the move.
+        With ``enforce``, the frozen graph rejects intermediates outside
+        ``step_root/<step key>/`` and step keys shared by two steps. A module
+        that moves its steps in stages passes ``enforce=False`` until every
+        step has its own directory.
+
+        ``move`` maps a path relative to ``step_root`` under an older layout to
+        its current relative path, so saved contracts keep matching after the
+        move. Paths outside ``step_root`` are not moved.
         """
-        self._graph.step_root = Path(step_root)
-        self._graph.layout_move = move
+        from nro.orchestration.runner_graph import _contract_path
+
+        graph = self._graph
+        graph.step_root = Path(step_root) if enforce else None
+        if move is None or graph.work_root is None:
+            graph.layout_move = None
+            return
+        prefix = _contract_path(Path(step_root), graph.work_root).rstrip("/") + "/"
+
+        def move_contract_path(path: str) -> str:
+            if not path.startswith(prefix):
+                return path
+            return prefix + move(path[len(prefix) :])
+
+        graph.layout_move = move_contract_path
 
     def add_steps(self, steps: Sequence[Step]) -> tuple[Step, ...]:
         """Add an ordered collection of externally constructed steps."""

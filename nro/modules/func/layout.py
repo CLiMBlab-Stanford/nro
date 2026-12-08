@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .step_support import _with_suffix
+from .work_layout import registration_key
 
 if TYPE_CHECKING:
     from .config import Options
@@ -49,30 +50,14 @@ class FuncLayout:
         """Public fieldmap output directory beside the functional outputs."""
         return self.func_dir.parent / "fmap"
 
-    @property
-    def sdc_dir(self) -> Path:
-        """Work directory for distortion correction."""
-        return self.opts.work_dir / "sdc"
-
-    @property
-    def reg_dir(self) -> Path:
-        """Work directory for registration."""
-        return self.opts.work_dir / "reg"
+    def reg_path(self, name: str) -> Path:
+        """Return the work path of a registration file in its step directory."""
+        return self.opts.work_dir / registration_key(name) / name
 
     @property
     def mc_dir(self) -> Path:
         """Work directory for motion correction."""
         return self.opts.work_dir / "mc"
-
-    @property
-    def surf_dir(self) -> Path:
-        """Work directory for surface sampling."""
-        return self.opts.work_dir / "surf"
-
-    @property
-    def qc_dir(self) -> Path:
-        """Work directory for quality-control images."""
-        return self.opts.work_dir / "qc"
 
     @property
     def preproc_t1_name(self) -> str:
@@ -104,13 +89,21 @@ class FuncLayout:
     @property
     def epi_mean_t1(self) -> Path:
         """Mean preprocessed BOLD image in T1w space."""
-        return self.qc_dir / _with_suffix(self.run_prefix, "_desc-preproc_mean.nii.gz")
+        return (
+            self.opts.work_dir
+            / "qc-t1w-mean"
+            / _with_suffix(self.run_prefix, "_desc-preproc_mean.nii.gz")
+        )
 
     @property
     def epi_mean_mni(self) -> Path:
         """Mean preprocessed BOLD image in MNI space."""
-        return self.qc_dir / _with_suffix(
-            f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_mean.nii.gz"
+        return (
+            self.opts.work_dir
+            / "qc-mni-mean"
+            / _with_suffix(
+                f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_mean.nii.gz"
+            )
         )
 
     @property
@@ -205,8 +198,10 @@ class FuncLayout:
     @property
     def anat_brain_mask_in_mni(self) -> Path:
         """Anatomical brain mask in MNI space."""
-        return self.qc_dir / _with_suffix(
-            f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-brain_mask.nii.gz"
+        return (
+            self.opts.work_dir
+            / "qc-mni-mask"
+            / _with_suffix(f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-brain_mask.nii.gz")
         )
 
     @property
@@ -222,126 +217,130 @@ class FuncLayout:
     @property
     def t1_to_mni_itk_warp(self) -> Path:
         """T1w-to-MNI warp in ITK format."""
-        return self.reg_dir / f"{self.run_stem}_T1ToMNI_itk_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_T1ToMNI_itk_warp.nii.gz")
 
     @property
     def t1_to_mni_fnirt_warp(self) -> Path:
         """T1w-to-MNI warp in FNIRT format."""
-        return self.reg_dir / f"{self.run_stem}_T1ToMNI_fnirt_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_T1ToMNI_fnirt_warp.nii.gz")
 
     @property
     def warp_epi2mni(self) -> Path:
         """Combined BOLD-to-MNI warp."""
-        return self.reg_dir / f"{self.run_stem}_EPIToMNI_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_EPIToMNI_warp.nii.gz")
 
     @property
     def warp_regref2mni(self) -> Path:
         """Combined functional-reference-to-MNI warp."""
-        return self.reg_dir / f"{self.run_stem}_RegRefToMNI_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_RegRefToMNI_warp.nii.gz")
 
     @property
     def mni_ref(self) -> Path:
         """MNI target resampled to 2 mm."""
-        return self.reg_dir / f"{self.run_stem}_mni_2mm.nii.gz"
+        return self.reg_path(f"{self.run_stem}_mni_2mm.nii.gz")
 
     @property
     def bbr_t1_ref(self) -> Path:
         """FreeSurfer T1 reference for boundary-based registration, on the output grid."""
         return (
-            self.reg_dir / f"{self.run_stem}_fs_t1_grid_epi_vox.nii.gz"
+            self.reg_path(f"{self.run_stem}_fs_t1_grid_epi_vox.nii.gz")
             if self.opts.output_grid == "t1_epi_vox"
-            else self.reg_dir / f"{self.run_stem}_fs_t1_native.nii.gz"
+            else self.reg_path(f"{self.run_stem}_fs_t1_native.nii.gz")
         )
 
     @property
     def epi_mean_to_t1_fallback_mat(self) -> Path:
         """Affine from the mean BOLD image to T1w used by the SyN fallback."""
-        return self.reg_dir / f"{self.run_stem}_epiMeanAffineToT1.mat"
+        return self.reg_path(f"{self.run_stem}_epiMeanAffineToT1.mat")
 
     @property
     def reg_ref_in_t1_affine(self) -> Path:
         """Functional reference after the affine registration to T1w."""
-        return self.reg_dir / f"{self.run_stem}_{REG_REF_TAG}_in_t1_affine.nii.gz"
+        return self.reg_path(f"{self.run_stem}_{REG_REF_TAG}_in_t1_affine.nii.gz")
 
     @property
     def fs_t1_to_t1w_mat(self) -> Path:
         """Affine from the FreeSurfer T1 to the T1w image."""
-        return self.reg_dir / f"{self.run_stem}_fsT1ToT1w.mat"
+        return self.reg_path(f"{self.run_stem}_fsT1ToT1w.mat")
 
     @property
     def reg_ref_to_t1w_mat(self) -> Path:
         """Affine from the functional reference to T1w."""
-        return self.reg_dir / f"{self.run_stem}_{REG_REF_TAG}2t1w.mat"
+        return self.reg_path(f"{self.run_stem}_{REG_REF_TAG}2t1w.mat")
 
     @property
     def epi_mean_nodc_t1_affine(self) -> Path:
         """Mean BOLD image without distortion correction after the affine registration."""
-        return self.reg_dir / f"{self.run_stem}_epi_mean_nodc_t1_affine.nii.gz"
+        return self.reg_path(f"{self.run_stem}_epi_mean_nodc_t1_affine.nii.gz")
 
     @property
     def reg_ref_in_t1_linear(self) -> Path:
         """Functional reference after linear registration to T1w."""
-        return self.reg_dir / f"{self.run_stem}_{REG_REF_TAG}_in_t1_linear.nii.gz"
+        return self.reg_path(f"{self.run_stem}_{REG_REF_TAG}_in_t1_linear.nii.gz")
 
     @property
     def reg_ref_dc_ref_n4(self) -> Path:
         """Bias-corrected, distortion-corrected functional reference."""
-        return self.sdc_dir / f"{REG_REF_TAG}_dc_ref_n4.nii.gz"
+        return self.opts.work_dir / "sdc-reference-n4" / f"{REG_REF_TAG}_dc_ref_n4.nii.gz"
 
     @property
     def reg_ref_in_t1_base_n4(self) -> Path:
         """Bias-corrected functional reference after base registration."""
-        return self.reg_dir / f"{self.run_stem}_{REG_REF_TAG}_in_t1_base_n4.nii.gz"
+        return self.reg_path(f"{self.run_stem}_{REG_REF_TAG}_in_t1_base_n4.nii.gz")
 
     @property
     def reg_ref_in_t1_refine_n4(self) -> Path:
         """Bias-corrected functional reference used for refinement."""
-        return self.reg_dir / f"{self.run_stem}_{REG_REF_TAG}_in_t1_refine_n4.nii.gz"
+        return self.reg_path(f"{self.run_stem}_{REG_REF_TAG}_in_t1_refine_n4.nii.gz")
 
     @property
     def epi_to_t1_warp_planned(self) -> Path:
         """Planned BOLD-to-T1w warp."""
-        return self.reg_dir / f"{self.run_stem}_EPIToT1w_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_EPIToT1w_warp.nii.gz")
 
     @property
     def fallback_affine_warp_planned(self) -> Path:
         """Planned affine warp of the SyN fallback."""
-        return self.reg_dir / f"{self.run_stem}_SyNAffine_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_SyNAffine_warp.nii.gz")
 
     @property
     def fallback_base_itk_planned(self) -> Path:
         """Planned SyN fallback warp in ITK format."""
-        return self.reg_dir / f"{self.run_stem}_SyNBoldAff_itk_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_SyNBoldAff_itk_warp.nii.gz")
 
     @property
     def fallback_base_fnirt_planned(self) -> Path:
         """Planned SyN fallback warp in FNIRT format."""
-        return self.reg_dir / f"{self.run_stem}_SyNBoldAff_fnirt_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_SyNBoldAff_fnirt_warp.nii.gz")
 
     @property
     def fallback_base_warp_planned(self) -> Path:
         """Planned base warp of the SyN fallback."""
-        return self.reg_dir / f"{self.run_stem}_SyNBoldAffBase_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_SyNBoldAffBase_warp.nii.gz")
 
     @property
     def warp_regref2t1_planned(self) -> Path:
         """Planned base functional-reference-to-T1w warp."""
-        return self.reg_dir / f"{self.run_stem}_{REG_REF_TAG}ToT1wBase_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_{REG_REF_TAG}ToT1wBase_warp.nii.gz")
 
     @property
     def syn_refine_fnirt_planned(self) -> Path:
         """Planned SyN refinement warp in FNIRT format."""
-        return self.reg_dir / f"{self.run_stem}_SyNBoldAffRefine_fnirt_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_SyNBoldAffRefine_fnirt_warp.nii.gz")
 
     @property
     def warp_regref2t1_refined_planned(self) -> Path:
         """Planned refined functional-reference-to-T1w warp."""
-        return self.reg_dir / f"{self.run_stem}_{REG_REF_TAG}ToT1wRefined_warp.nii.gz"
+        return self.reg_path(f"{self.run_stem}_{REG_REF_TAG}ToT1wRefined_warp.nii.gz")
 
     @property
     def field_hz_regref(self) -> Path:
         """Fieldmap in Hz in functional-reference space, in work storage."""
-        return self.sdc_dir / f"{self.run_stem}_fieldmap_Hz_{REG_REF_TAG}Space.nii.gz"
+        return (
+            self.opts.work_dir
+            / "sdc-fieldmap-hz"
+            / f"{self.run_stem}_fieldmap_Hz_{REG_REF_TAG}Space.nii.gz"
+        )
 
     @property
     def mc_mat_dir(self) -> Path:
@@ -351,9 +350,9 @@ class FuncLayout:
     @property
     def syn_fixed_mask(self) -> Path:
         """T1w brain mask used as the fixed mask for ANTs SyN."""
-        return self.reg_dir / f"{self.run_stem}_t1_brain_mask.nii.gz"
+        return self.reg_path(f"{self.run_stem}_t1_brain_mask.nii.gz")
 
     @property
     def afni_motion_affines(self) -> Path:
         """Per-volume motion affines in AFNI format."""
-        return self.mc_dir / f"{self.run_stem}_mc_pull.aff12.1D"
+        return self.opts.work_dir / "mc-pull" / f"{self.run_stem}_mc_pull.aff12.1D"
