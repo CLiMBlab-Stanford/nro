@@ -77,8 +77,8 @@ tests = ["tests/test_networks_module.py", "tests/test_networks_references.py", "
 boundaries = ["tests/test_scene.py", "tests/test_render.py"]
 
 [scope.contrasts]
-paths = ["nro/modules/contrasts/**", "tests/test_contrasts.py", "tests/test_stimulus_annotations.py"]
-tests = ["tests/test_contrasts.py", "tests/test_stimulus_annotations.py"]
+paths = ["nro/modules/contrasts/**", "tests/test_contrasts.py", "tests/test_stimulus_annotations.py", "tests/graph_golden.py", "tests/fixtures/graphs/contrasts_*.json", "tests/test_contrasts_graph_golden.py"]
+tests = ["tests/test_contrasts.py", "tests/test_stimulus_annotations.py", "tests/test_contrasts_graph_golden.py"]
 boundaries = ["tests/test_scene.py", "tests/test_render.py"]
 
 [scope.analysis]
