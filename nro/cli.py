@@ -96,6 +96,23 @@ def _command_main(command: str) -> Callable[..., None]:
     return implementation
 
 
+def _exit_on_termination_signals() -> None:
+    """Turn SIGTERM and SIGHUP into SystemExit so cleanup code runs.
+
+    Python's default action ends the process without unwinding, which leaves
+    held locks for later recovery. Commands that install their own handlers
+    replace these.
+    """
+    import signal
+
+    def terminate(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(signum) is signal.SIG_DFL:
+            signal.signal(signum, terminate)
+
+
 def main(argv: list[str] | None = None, *, prog: str = "nro") -> None:
     """Dispatch argv to a user command; unknown commands exit with a parser error."""
     values = list(sys.argv[1:] if argv is None else argv)
@@ -108,6 +125,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro") -> None:
 
     require_current_runtime()
 
+    _exit_on_termination_signals()
     command = values.pop(0)
     if command not in available_commands():
         parser.error(f"unknown command {command!r}; choose from " + ", ".join(available_commands()))

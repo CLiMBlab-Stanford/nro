@@ -454,6 +454,10 @@ class RegistryLockTimeout(TimeoutError):
     pass
 
 
+LOCK_LEASE_SECONDS = 120.0
+"""Default lease of a registry lock holder, renewed about every 15 seconds."""
+
+
 class RegistryLock:
     """Filesystem lock with owner metadata and conservative abandoned-lock recovery."""
 
@@ -464,9 +468,15 @@ class RegistryLock:
         *,
         timeout: float = 120.0,
         stale_after: float = 300.0,
-        lease_seconds: float | None = None,
+        lease_seconds: float | None = LOCK_LEASE_SECONDS,
     ) -> None:
-        """Configure lock paths and waiting/recovery thresholds in seconds."""
+        """Configure lock paths and waiting/recovery thresholds in seconds.
+
+        A holder renews its lease from a heartbeat thread, so any host can
+        recover the lock once the lease expires, even after the holder was
+        killed without releasing it. With ``lease_seconds=None`` only the
+        holder's host or its Slurm job state can show that it is dead.
+        """
         if lease_seconds is not None and lease_seconds <= 0:
             raise ValueError("Lock lease duration must be positive")
         self.path = path

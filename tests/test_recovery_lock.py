@@ -281,3 +281,51 @@ def test_process_state_distinguishes_absent_present_and_unknown(monkeypatch) -> 
         "present",
         "unknown",
     ]
+
+
+def test_registry_lock_records_a_lease_by_default(tmp_path):
+    path = tmp_path / "registry.lock"
+    with RegistryLock(path, tmp_path / "registry.lock.recovery", timeout=5):
+        owner = json.loads((path / "owner.json").read_text())
+    assert owner["lease_expires_at"] > time.time()
+
+
+def test_killed_remote_holder_is_recovered_after_its_lease(tmp_path):
+    path = tmp_path / "registry.lock"
+    path.mkdir()
+    (path / "owner.json").write_text(
+        json.dumps(
+            {
+                "token": "killed",
+                "hostname": "elsewhere.invalid",
+                "pid": 1,
+                "slurm_job_id": None,
+                "lease_expires_at": time.time() - 1,
+            }
+        )
+    )
+
+    with RegistryLock(path, tmp_path / "registry.lock.recovery", timeout=5):
+        assert json.loads((path / "owner.json").read_text())["token"] != "killed"
+
+
+@pytest.mark.parametrize("signame", ["SIGTERM", "SIGHUP"])
+def test_cli_releases_registry_lock_on_termination_signal(tmp_path, signame):
+    path = tmp_path / "registry.lock"
+    script = f"""
+import signal, sys, time
+from pathlib import Path
+from nro.cli import _exit_on_termination_signals
+from nro.orchestration.registry import RegistryLock
+_exit_on_termination_signals()
+with RegistryLock(Path({str(path)!r}), Path({str(path)!r} + ".recovery"), timeout=5):
+    print("held", flush=True)
+    time.sleep(60)
+"""
+    process = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True)
+    assert process.stdout.readline().strip() == "held"
+    import signal
+
+    process.send_signal(getattr(signal, signame))
+    assert process.wait(timeout=30) == 128 + getattr(signal, signame)
+    assert not path.exists()
