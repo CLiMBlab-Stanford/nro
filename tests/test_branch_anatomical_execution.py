@@ -187,6 +187,10 @@ def test_anatomical_graph_routes_all_outputs(context, tmp_path, monkeypatch, mod
     assert not base.exists()
     assert not context.paths.development.exists()
     # Execute the real initialization action without invoking imaging software.
+    # Outside the runner, the test creates the step directories itself.
+    for step in graph.steps:
+        for output in step.outputs:
+            output.parent.mkdir(parents=True, exist_ok=True)
     graph.steps[0].action()
     configuration = next(
         step for step in graph.steps if step.name == "Write Anatomical Configuration"

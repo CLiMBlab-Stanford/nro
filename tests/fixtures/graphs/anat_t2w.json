@@ -26,17 +26,13 @@
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ants_mni_/sub-1_",
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ants_mni_/sub-1_Composite.h5",
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ants_mni_/sub-1_InverseComposite.h5",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/configuration.json",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-brain_mask_fs.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-grayMatter_mask_fs.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-ribbon_mask_fs.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/dependencies.complete",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/initialized.complete",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/configuration/configuration.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/dependencies/dependencies.complete",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/initialize/initialized.complete",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-brain-fs/sub-1_desc-brain_mask_fs.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-grayMatter-fs/sub-1_desc-grayMatter_mask_fs.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-ribbon-fs/sub-1_desc-ribbon_mask_fs.nii.gz",
     "<ROOT>/gradient.sif",
     "<ROOT>/image.sif",
     "<ROOT>/template.nii.gz"
@@ -44,12 +40,12 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "initialized-complete-e2b970e9493e",
+    "id": "initialized-complete-5856f9eb7316",
     "inputs": [],
     "kind": "python",
     "name": "Initialize Anatomical Outputs",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/initialized.complete"
+     "$NRO_WORK/nro/anat/main/sub-1/initialize/initialized.complete"
     ]
    },
    "name": "Initialize Anatomical Outputs",
@@ -57,21 +53,21 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/configuration.json"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/configuration/configuration.json"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "initialized-complete-e2b970e9493e"
+     "initialized-complete-5856f9eb7316"
     ],
-    "id": "configuration-json-3537578e3d68",
+    "id": "configuration-json-137b50d44137",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/initialized.complete"
+     "$NRO_WORK/nro/anat/main/sub-1/initialize/initialized.complete"
     ],
     "kind": "python",
     "name": "Write Anatomical Configuration",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/configuration.json"
+     "$NRO_WORK/nro/anat/main/sub-1/configuration/configuration.json"
     ]
    },
    "name": "Write Anatomical Configuration",
@@ -101,27 +97,23 @@
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ants_mni_/sub-1_",
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ants_mni_/sub-1_Composite.h5",
     "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ants_mni_/sub-1_InverseComposite.h5",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/configuration.json",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-brain_mask_fs.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-grayMatter_mask_fs.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-ribbon_mask_fs.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/dependencies.complete",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/initialized.complete",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/configuration/configuration.json",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/dependencies/dependencies.complete",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/initialize/initialized.complete",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-brain-fs/sub-1_desc-brain_mask_fs.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-grayMatter-fs/sub-1_desc-grayMatter_mask_fs.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-ribbon-fs/sub-1_desc-ribbon_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "dependencies-complete-440e532be3f0",
+    "id": "dependencies-complete-32b3b2e90c65",
     "inputs": [],
     "kind": "python",
     "name": "Check Anatomical Dependencies",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/dependencies.complete"
+     "$NRO_WORK/nro/anat/main/sub-1/dependencies/dependencies.complete"
     ]
    },
    "name": "Check Anatomical Dependencies",
@@ -130,19 +122,19 @@
   {
    "closure_paths": [
     "<ROOT>/BIDS/demo/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w/sub-1_ses-1_T2w.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "sub-1-ses-1-t2w-nii-gz-311e5d993ee3",
+    "id": "sub-1-ses-1-t2w-nii-gz-24c083373911",
     "inputs": [
      "<ROOT>/BIDS/demo/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz"
     ],
     "kind": "python",
     "name": "Stage Session Anatomical Image",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w/sub-1_ses-1_T2w.nii.gz"
     ]
    },
    "name": "Stage Session Anatomical Image",
@@ -152,23 +144,23 @@
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz.tmp.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/brain-extraction-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/brain-extraction-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"singularity\",\"run\",\"--cleanenv\",\"--bind\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat:<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat\",\"--bind\",\"$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level:$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level\",\"<ROOT>/image.sif\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz\",\"-m\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz.tmp.nii.gz\"]",
+    "command_signature": "[\"singularity\",\"run\",\"--cleanenv\",\"--bind\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat:<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat\",\"--bind\",\"$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-1_T2w:$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-1_T2w\",\"--bind\",\"$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w:$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w:ro\",\"<ROOT>/image.sif\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w/sub-1_ses-1_T2w.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz\",\"-m\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz.tmp.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-1-t2w-nii-gz-311e5d993ee3"
+     "sub-1-ses-1-t2w-nii-gz-24c083373911"
     ],
-    "id": "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-cc9ae57c7621",
+    "id": "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-5838eb50667c",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w/sub-1_ses-1_T2w.nii.gz"
     ],
     "kind": "command",
     "name": "Brain Extraction",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preN4Brain_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz"
     ],
     "scientific_signature": "{\"brain_extraction\":\"mri_synthstrip\",\"image\":\"<ROOT>/image.sif\"}"
@@ -178,26 +170,26 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-biasField_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-biasField_T2w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"N4BiasFieldCorrection\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w.nii.gz\",\"-o\",\"[$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz,$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-biasField_T2w.nii.gz]\",\"-x\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz\"]",
+    "command_signature": "[\"N4BiasFieldCorrection\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w/sub-1_ses-1_T2w.nii.gz\",\"-o\",\"[$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz,$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-biasField_T2w.nii.gz]\",\"-x\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-1-t2w-nii-gz-311e5d993ee3",
-     "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-cc9ae57c7621"
+     "sub-1-ses-1-t2w-nii-gz-24c083373911",
+     "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-5838eb50667c"
     ],
-    "id": "sub-1-ses-1-t2w-desc-preproc-t2w-nii-gz-643c4d7a274b",
+    "id": "sub-1-ses-1-t2w-desc-preproc-t2w-nii-gz-a7348ad05f6f",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-1_T2w/sub-1_ses-1_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz"
     ],
     "kind": "command",
     "name": "N4 Bias Field Correction",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-biasField_T2w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-biasField_T2w.nii.gz"
     ],
     "scientific_signature": "{\"bias_field_retained\":true,\"mask_guided\":true,\"method\":\"N4BiasFieldCorrection\"}"
    },
@@ -207,19 +199,19 @@
   {
    "closure_paths": [
     "<ROOT>/BIDS/demo/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w/sub-1_ses-2_T2w.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [],
-    "id": "sub-1-ses-2-t2w-nii-gz-055caa37a967",
+    "id": "sub-1-ses-2-t2w-nii-gz-0e18cffa3696",
     "inputs": [
      "<ROOT>/BIDS/demo/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz"
     ],
     "kind": "python",
     "name": "Stage Session Anatomical Image",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w/sub-1_ses-2_T2w.nii.gz"
     ]
    },
    "name": "Stage Session Anatomical Image",
@@ -229,23 +221,23 @@
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz.tmp.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/brain-extraction-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/brain-extraction-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"singularity\",\"run\",\"--cleanenv\",\"--bind\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat:<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat\",\"--bind\",\"$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level:$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level\",\"<ROOT>/image.sif\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz\",\"-m\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz.tmp.nii.gz\"]",
+    "command_signature": "[\"singularity\",\"run\",\"--cleanenv\",\"--bind\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat:<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat\",\"--bind\",\"$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-2_T2w:$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-2_T2w\",\"--bind\",\"$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w:$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w:ro\",\"<ROOT>/image.sif\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w/sub-1_ses-2_T2w.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz.tmp.nii.gz\",\"-m\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz.tmp.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-2-t2w-nii-gz-055caa37a967"
+     "sub-1-ses-2-t2w-nii-gz-0e18cffa3696"
     ],
-    "id": "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-d17d7fcc54e9",
+    "id": "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-caa3256c18f8",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w/sub-1_ses-2_T2w.nii.gz"
     ],
     "kind": "command",
     "name": "Brain Extraction",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/brain-extraction-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preN4Brain_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz"
     ],
     "scientific_signature": "{\"brain_extraction\":\"mri_synthstrip\",\"image\":\"<ROOT>/image.sif\"}"
@@ -255,26 +247,26 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-biasField_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-biasField_T2w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"N4BiasFieldCorrection\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w.nii.gz\",\"-o\",\"[$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz,$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-biasField_T2w.nii.gz]\",\"-x\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz\"]",
+    "command_signature": "[\"N4BiasFieldCorrection\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w/sub-1_ses-2_T2w.nii.gz\",\"-o\",\"[$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz,$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-biasField_T2w.nii.gz]\",\"-x\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-2-t2w-nii-gz-055caa37a967",
-     "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-d17d7fcc54e9"
+     "sub-1-ses-2-t2w-nii-gz-0e18cffa3696",
+     "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-caa3256c18f8"
     ],
-    "id": "sub-1-ses-2-t2w-desc-preproc-t2w-nii-gz-4546781da46c",
+    "id": "sub-1-ses-2-t2w-desc-preproc-t2w-nii-gz-30f0f1d9d0f2",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/stage-sub-1_ses-2_T2w/sub-1_ses-2_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz"
     ],
     "kind": "command",
     "name": "N4 Bias Field Correction",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-biasField_T2w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-biasField_T2w.nii.gz"
     ],
     "scientific_signature": "{\"bias_field_retained\":true,\"mask_guided\":true,\"method\":\"N4BiasFieldCorrection\"}"
    },
@@ -287,14 +279,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"fslmaths\",\"$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz\",\"-mas\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz\"]",
+    "command_signature": "[\"fslmaths\",\"$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz\",\"-mas\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-cc9ae57c7621",
-     "sub-1-ses-1-t2w-desc-preproc-t2w-nii-gz-643c4d7a274b"
+     "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-5838eb50667c",
+     "sub-1-ses-1-t2w-desc-preproc-t2w-nii-gz-a7348ad05f6f"
     ],
     "id": "sub-1-ses-1-t2w-nii-gz-8edcd4526396",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz"
     ],
     "kind": "command",
@@ -314,13 +306,13 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-cc9ae57c7621",
-     "sub-1-ses-1-t2w-desc-preproc-t2w-nii-gz-643c4d7a274b",
+     "sub-1-ses-1-t2w-desc-pren4brain-t2w-nii-gz-5838eb50667c",
+     "sub-1-ses-1-t2w-desc-preproc-t2w-nii-gz-a7348ad05f6f",
      "sub-1-ses-1-t2w-nii-gz-8edcd4526396"
     ],
     "id": "sub-1-ses-1-t2w-json-259b69bc2d4c",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-1/anat/session_level/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-1_T2w/sub-1_ses-1_T2w_desc-preproc_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w_desc-brain_mask.nii.gz"
     ],
@@ -339,14 +331,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"fslmaths\",\"$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz\",\"-mas\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz\"]",
+    "command_signature": "[\"fslmaths\",\"$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz\",\"-mas\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz\"]",
     "dependencies": [
-     "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-d17d7fcc54e9",
-     "sub-1-ses-2-t2w-desc-preproc-t2w-nii-gz-4546781da46c"
+     "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-caa3256c18f8",
+     "sub-1-ses-2-t2w-desc-preproc-t2w-nii-gz-30f0f1d9d0f2"
     ],
     "id": "sub-1-ses-2-t2w-nii-gz-3cd16d728840",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz"
     ],
     "kind": "command",
@@ -366,13 +358,13 @@
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-d17d7fcc54e9",
-     "sub-1-ses-2-t2w-desc-preproc-t2w-nii-gz-4546781da46c",
+     "sub-1-ses-2-t2w-desc-pren4brain-t2w-nii-gz-caa3256c18f8",
+     "sub-1-ses-2-t2w-desc-preproc-t2w-nii-gz-30f0f1d9d0f2",
      "sub-1-ses-2-t2w-nii-gz-3cd16d728840"
     ],
     "id": "sub-1-ses-2-t2w-json-4be14b712814",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/ses-2/anat/session_level/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/n4-sub-1_ses-2_T2w/sub-1_ses-2_T2w_desc-preproc_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w_desc-brain_mask.nii.gz"
     ],
@@ -387,17 +379,17 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/robust_template_T2w",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-t2w/robust_template_T2w",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_robust_template\",\"--template\",\"$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz\",\"--satit\",\"--mapmov\",\"$NRO_WORK/nro/anat/main/sub-1/robust_template_T2w/T2w_\",\"--mov\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz\",\"--mov\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz\"]",
+    "command_signature": "[\"mri_robust_template\",\"--template\",\"$NRO_WORK/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz\",\"--satit\",\"--mapmov\",\"$NRO_WORK/nro/anat/main/sub-1/reference-t2w/robust_template_T2w/T2w_\",\"--mov\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz\",\"--mov\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz\"]",
     "dependencies": [
      "sub-1-ses-1-t2w-nii-gz-8edcd4526396",
      "sub-1-ses-2-t2w-nii-gz-3cd16d728840"
     ],
-    "id": "sub-1-desc-selected-t2w-nii-gz-d49317618196",
+    "id": "sub-1-desc-selected-t2w-nii-gz-1b01e9228ac3",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-1/anat/sub-1_ses-1_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/ses-2/anat/sub-1_ses-2_T2w.nii.gz"
@@ -405,7 +397,7 @@
     "kind": "command",
     "name": "Construct Subject T2w Robust Template",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz"
     ],
     "scientific_signature": "{\"selection_strategy\":\"average\"}"
    },
@@ -414,26 +406,26 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz",
     "<ROOT>/image.sif",
     "<ROOT>/license.txt"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-desc-selected-t2w-nii-gz-d49317618196"
+     "sub-1-desc-selected-t2w-nii-gz-1b01e9228ac3"
     ],
-    "id": "sub-1-desc-synthetic-t1w-nii-gz-106f5aa40ece",
+    "id": "sub-1-desc-synthetic-t1w-nii-gz-d991681a431c",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz",
      "<ROOT>/image.sif",
      "<ROOT>/license.txt"
     ],
     "kind": "python",
     "name": "Synthesize T1w Reference from T2w",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz"
     ],
     "scientific_signature": "{\"backend\":\"FreeSurfer mri_synthsr\",\"build\":\"freesurfer-linux-centos8_x86_64-7.4.1-20230613-7eb8460\",\"device\":\"CPU\",\"output_contrast\":\"synthetic T1w\",\"output_resolution_mm\":1.0,\"source_contrast\":\"T2w\",\"support_mask\":{\"definition\":\"finite nonzero voxels\",\"interpolation\":\"nearest_neighbor\",\"source\":\"selected skull-stripped T2w\"},\"version\":\"7.4.1\"}"
    },
@@ -442,25 +434,25 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-desc-selected-t2w-nii-gz-d49317618196",
-     "sub-1-desc-synthetic-t1w-nii-gz-106f5aa40ece"
+     "sub-1-desc-selected-t2w-nii-gz-1b01e9228ac3",
+     "sub-1-desc-synthetic-t1w-nii-gz-d991681a431c"
     ],
-    "id": "sub-1-desc-selectedt1w-mask-nii-gz-49a2a152ce9d",
+    "id": "sub-1-desc-selectedt1w-mask-nii-gz-a7d75e9a4e2f",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz"
     ],
     "kind": "python",
     "name": "Map T2w Brain Mask to Synthetic T1w",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz"
     ],
     "scientific_signature": "{\"definition\":\"finite nonzero voxels\",\"interpolation\":\"nearest_neighbor\",\"source\":\"selected skull-stripped T2w\"}"
    },
@@ -469,26 +461,26 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-registration/sub-1_"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"antsRegistration\",\"--dimensionality\",\"3\",\"--float\",\"0\",\"--collapse-output-transforms\",\"1\",\"--write-composite-transform\",\"0\",\"--output\",\"[$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_]\",\"--interpolation\",\"BSpline[3]\",\"--use-histogram-matching\",\"1\",\"--winsorize-image-intensities\",\"[0.005,0.995]\",\"--masks\",\"[<ROOT>/template.nii.gz,$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz]\",\"--initial-moving-transform\",\"[<ROOT>/template.nii.gz,$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz,1]\",\"--transform\",\"Rigid[0.1]\",\"--metric\",\"MI[<ROOT>/template.nii.gz,$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz,1,32,Regular,0.25]\",\"--convergence\",\"[1000x500x250x0,1e-6,10]\",\"--shrink-factors\",\"8x4x2x1\",\"--smoothing-sigmas\",\"3x2x1x0vox\"]",
+    "command_signature": "[\"antsRegistration\",\"--dimensionality\",\"3\",\"--float\",\"0\",\"--collapse-output-transforms\",\"1\",\"--write-composite-transform\",\"0\",\"--output\",\"[$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_]\",\"--interpolation\",\"BSpline[3]\",\"--use-histogram-matching\",\"1\",\"--winsorize-image-intensities\",\"[0.005,0.995]\",\"--masks\",\"[<ROOT>/template.nii.gz,$NRO_WORK/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz]\",\"--initial-moving-transform\",\"[<ROOT>/template.nii.gz,$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz,1]\",\"--transform\",\"Rigid[0.1]\",\"--metric\",\"MI[<ROOT>/template.nii.gz,$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz,1,32,Regular,0.25]\",\"--convergence\",\"[1000x500x250x0,1e-6,10]\",\"--shrink-factors\",\"8x4x2x1\",\"--smoothing-sigmas\",\"3x2x1x0vox\"]",
     "dependencies": [
-     "sub-1-desc-synthetic-t1w-nii-gz-106f5aa40ece",
-     "sub-1-desc-selectedt1w-mask-nii-gz-49a2a152ce9d"
+     "sub-1-desc-synthetic-t1w-nii-gz-d991681a431c",
+     "sub-1-desc-selectedt1w-mask-nii-gz-a7d75e9a4e2f"
     ],
-    "id": "sub-1-0genericaffine-mat-076cca7b69bc",
+    "id": "sub-1-0genericaffine-mat-0a6f73fe6395",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz",
      "<ROOT>/template.nii.gz",
      "<ROOT>/template.nii.gz"
     ],
     "kind": "command",
     "name": "Rigid Anatomical Pose Registration",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
     ],
     "scientific_signature": "{\"degrees_of_freedom\":6,\"metric\":\"mutual_information\",\"template_space\":\"MNI152NLin2009cAsym\"}"
    },
@@ -497,30 +489,30 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
     "<ROOT>/template.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-desc-synthetic-t1w-nii-gz-106f5aa40ece",
-     "sub-1-desc-selectedt1w-mask-nii-gz-49a2a152ce9d",
-     "sub-1-0genericaffine-mat-076cca7b69bc"
+     "sub-1-desc-synthetic-t1w-nii-gz-d991681a431c",
+     "sub-1-desc-selectedt1w-mask-nii-gz-a7d75e9a4e2f",
+     "sub-1-0genericaffine-mat-0a6f73fe6395"
     ],
-    "id": "sub-1-space-t1w-reference-nii-gz-f03e066993e0",
+    "id": "sub-1-space-t1w-reference-nii-gz-035964996730",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz",
      "<ROOT>/template.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
     ],
     "kind": "python",
     "name": "Construct Pose-Normalized Anatomical Grid",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz"
     ],
     "scientific_signature": "{\"extent\":\"anatomical_mask\",\"margin_mm\":5.0,\"resolution\":\"source\",\"transform_direction\":\"moving_to_fixed\"}"
    },
@@ -530,16 +522,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-orig_to-T1w_mode-image_xfm.mat",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-0genericaffine-mat-076cca7b69bc"
+     "sub-1-0genericaffine-mat-0a6f73fe6395"
     ],
     "id": "sub-1-from-orig-to-t1w-mode-image-xfm-mat-5d38568b13be",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
     ],
     "kind": "python",
     "name": "Publish Anatomical Pose Transform",
@@ -553,16 +545,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-T1w_to-orig_mode-image_xfm.mat",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-0genericaffine-mat-076cca7b69bc"
+     "sub-1-0genericaffine-mat-0a6f73fe6395"
     ],
     "id": "sub-1-from-t1w-to-orig-mode-image-xfm-mat-a3f6fe4144fc",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
     ],
     "kind": "python",
     "name": "Invert Anatomical Pose Transform",
@@ -575,26 +567,26 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-resampled_T1w.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-resampled/sub-1_space-T1w_desc-resampled_T1w.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"antsApplyTransforms\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz\",\"-r\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-resampled_T1w.nii.gz\",\"-n\",\"BSpline[3]\",\"-t\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat\"]",
+    "command_signature": "[\"antsApplyTransforms\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz\",\"-r\",\"$NRO_WORK/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/pose-resampled/sub-1_space-T1w_desc-resampled_T1w.nii.gz\",\"-n\",\"BSpline[3]\",\"-t\",\"$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat\"]",
     "dependencies": [
-     "sub-1-desc-synthetic-t1w-nii-gz-106f5aa40ece",
-     "sub-1-0genericaffine-mat-076cca7b69bc",
-     "sub-1-space-t1w-reference-nii-gz-f03e066993e0"
+     "sub-1-desc-synthetic-t1w-nii-gz-d991681a431c",
+     "sub-1-0genericaffine-mat-0a6f73fe6395",
+     "sub-1-space-t1w-reference-nii-gz-035964996730"
     ],
-    "id": "sub-1-space-t1w-desc-resampled-t1w-nii-gz-ed37ed4e5f85",
+    "id": "sub-1-space-t1w-desc-resampled-t1w-nii-gz-cd77a991508c",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+     "$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
     ],
     "kind": "command",
     "name": "Resample Anatomy to Reference",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-resampled_T1w.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-resampled/sub-1_space-T1w_desc-resampled_T1w.nii.gz"
     ],
     "scientific_signature": "{\"interpolation\":\"cubic_bspline\"}"
    },
@@ -603,26 +595,26 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-brain_mask.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-brain-mask/sub-1_space-T1w_desc-brain_mask.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"antsApplyTransforms\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz\",\"-r\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-brain_mask.nii.gz\",\"-n\",\"NearestNeighbor\",\"-t\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat\"]",
+    "command_signature": "[\"antsApplyTransforms\",\"-d\",\"3\",\"-i\",\"$NRO_WORK/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz\",\"-r\",\"$NRO_WORK/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz\",\"-o\",\"$NRO_WORK/nro/anat/main/sub-1/pose-brain-mask/sub-1_space-T1w_desc-brain_mask.nii.gz\",\"-n\",\"NearestNeighbor\",\"-t\",\"$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat\"]",
     "dependencies": [
-     "sub-1-desc-selectedt1w-mask-nii-gz-49a2a152ce9d",
-     "sub-1-0genericaffine-mat-076cca7b69bc",
-     "sub-1-space-t1w-reference-nii-gz-f03e066993e0"
+     "sub-1-desc-selectedt1w-mask-nii-gz-a7d75e9a4e2f",
+     "sub-1-0genericaffine-mat-0a6f73fe6395",
+     "sub-1-space-t1w-reference-nii-gz-035964996730"
     ],
-    "id": "sub-1-space-t1w-desc-brain-mask-nii-gz-d5a1106e2d96",
+    "id": "sub-1-space-t1w-desc-brain-mask-nii-gz-4dd163007224",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat"
+     "$NRO_WORK/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat"
     ],
     "kind": "command",
     "name": "Resample Anatomical Mask to Reference",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-brain_mask.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-brain-mask/sub-1_space-T1w_desc-brain_mask.nii.gz"
     ],
     "scientific_signature": "{\"interpolation\":\"nearest\"}"
    },
@@ -635,15 +627,15 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"fslmaths\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-resampled_T1w.nii.gz\",\"-mas\",\"$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-brain_mask.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"fslmaths\",\"$NRO_WORK/nro/anat/main/sub-1/pose-resampled/sub-1_space-T1w_desc-resampled_T1w.nii.gz\",\"-mas\",\"$NRO_WORK/nro/anat/main/sub-1/pose-brain-mask/sub-1_space-T1w_desc-brain_mask.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
-     "sub-1-space-t1w-desc-resampled-t1w-nii-gz-ed37ed4e5f85",
-     "sub-1-space-t1w-desc-brain-mask-nii-gz-d5a1106e2d96"
+     "sub-1-space-t1w-desc-resampled-t1w-nii-gz-cd77a991508c",
+     "sub-1-space-t1w-desc-brain-mask-nii-gz-4dd163007224"
     ],
     "id": "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-resampled_T1w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-brain_mask.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-resampled/sub-1_space-T1w_desc-resampled_T1w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/pose-brain-mask/sub-1_space-T1w_desc-brain_mask.nii.gz"
     ],
     "kind": "command",
     "name": "Finalize Pose-Normalized Anatomical Image",
@@ -659,29 +651,29 @@
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-T1w_desc-poseQC_metrics.json",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
     "<ROOT>/template.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-desc-synthetic-t1w-nii-gz-106f5aa40ece",
-     "sub-1-desc-selectedt1w-mask-nii-gz-49a2a152ce9d",
-     "sub-1-0genericaffine-mat-076cca7b69bc",
-     "sub-1-space-t1w-reference-nii-gz-f03e066993e0",
+     "sub-1-desc-synthetic-t1w-nii-gz-d991681a431c",
+     "sub-1-desc-selectedt1w-mask-nii-gz-a7d75e9a4e2f",
+     "sub-1-0genericaffine-mat-0a6f73fe6395",
+     "sub-1-space-t1w-reference-nii-gz-035964996730",
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229"
     ],
     "id": "sub-1-space-t1w-desc-poseqc-metrics-json-ef1809418679",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-synthetic_T1w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selectedT1w_mask.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-synthetic-t1w/sub-1_desc-synthetic_T1w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-mask/sub-1_desc-selectedT1w_mask.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz",
      "<ROOT>/template.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_0GenericAffine.mat",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_reference.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/pose-registration/sub-1_0GenericAffine.mat",
+     "$NRO_WORK/nro/anat/main/sub-1/pose-reference/sub-1_space-T1w_reference.nii.gz"
     ],
     "kind": "python",
     "name": "Validate Anatomical Pose Alignment",
@@ -699,14 +691,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"flirt\",\"-in\",\"$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz\",\"-ref\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"-omat\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-T2w_to-T1w_mode-image_xfm.mat\",\"-out\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-T1w_desc-preproc_T2w.nii.gz\",\"-dof\",\"6\"]",
+    "command_signature": "[\"flirt\",\"-in\",\"$NRO_WORK/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz\",\"-ref\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"-omat\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-T2w_to-T1w_mode-image_xfm.mat\",\"-out\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-T1w_desc-preproc_T2w.nii.gz\",\"-dof\",\"6\"]",
     "dependencies": [
-     "sub-1-desc-selected-t2w-nii-gz-d49317618196",
+     "sub-1-desc-selected-t2w-nii-gz-1b01e9228ac3",
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229"
     ],
     "id": "sub-1-space-t1w-desc-preproc-t2w-nii-gz-6bacfa6b4a6f",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subject_reference/sub-1_desc-selected_T2w.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/reference-t2w/sub-1_desc-selected_T2w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -798,14 +790,14 @@
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz",
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-T1w_desc-preproc_T2w.nii.gz",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-brain_mask.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/pose-brain-mask/sub-1_space-T1w_desc-brain_mask.nii.gz",
     "<ROOT>/image.sif",
     "<ROOT>/license.txt"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-space-t1w-desc-brain-mask-nii-gz-d5a1106e2d96",
+     "sub-1-space-t1w-desc-brain-mask-nii-gz-4dd163007224",
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-space-t1w-desc-preproc-t2w-nii-gz-6bacfa6b4a6f"
     ],
@@ -813,7 +805,7 @@
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-T1w_desc-preproc_T2w.nii.gz",
-     "$NRO_WORK/nro/anat/main/sub-1/pose_normalization/sub-1_space-T1w_desc-brain_mask.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/pose-brain-mask/sub-1_space-T1w_desc-brain_mask.nii.gz",
      "<ROOT>/image.sif",
      "<ROOT>/license.txt"
     ],
@@ -837,22 +829,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-cerebellum_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-cerebellum-fs/sub-1_desc-cerebellum_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-cerebellum_mask_fs.nii.gz\",\"--match\",\"7\",\"--match\",\"8\",\"--match\",\"46\",\"--match\",\"47\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-cerebellum-fs/sub-1_desc-cerebellum_mask_fs.nii.gz\",\"--match\",\"7\",\"--match\",\"8\",\"--match\",\"46\",\"--match\",\"47\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-cerebellum-mask-fs-nii-gz-26928209c593",
+    "id": "sub-1-desc-cerebellum-mask-fs-nii-gz-c0c372467501",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract cerebellum FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-cerebellum_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-cerebellum-fs/sub-1_desc-cerebellum_mask_fs.nii.gz"
     ]
    },
    "name": "Extract cerebellum FreeSurfer Labels",
@@ -864,14 +856,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-cerebellum_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-cerebellum_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-cerebellum-fs/sub-1_desc-cerebellum_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-cerebellum_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-cerebellum-mask-fs-nii-gz-26928209c593"
+     "sub-1-desc-cerebellum-mask-fs-nii-gz-c0c372467501"
     ],
     "id": "sub-1-desc-cerebellum-mask-nii-gz-76d292d84d48",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-cerebellum_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-cerebellum-fs/sub-1_desc-cerebellum_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -909,22 +901,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-thalamus_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-thalamus-fs/sub-1_desc-thalamus_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-thalamus_mask_fs.nii.gz\",\"--match\",\"10\",\"--match\",\"49\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-thalamus-fs/sub-1_desc-thalamus_mask_fs.nii.gz\",\"--match\",\"10\",\"--match\",\"49\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-thalamus-mask-fs-nii-gz-804010ef46bc",
+    "id": "sub-1-desc-thalamus-mask-fs-nii-gz-7df154ede17f",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract thalamus FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-thalamus_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-thalamus-fs/sub-1_desc-thalamus_mask_fs.nii.gz"
     ]
    },
    "name": "Extract thalamus FreeSurfer Labels",
@@ -936,14 +928,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-thalamus_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-thalamus_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-thalamus-fs/sub-1_desc-thalamus_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-thalamus_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-thalamus-mask-fs-nii-gz-804010ef46bc"
+     "sub-1-desc-thalamus-mask-fs-nii-gz-7df154ede17f"
     ],
     "id": "sub-1-desc-thalamus-mask-nii-gz-86aceed02cc4",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-thalamus_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-thalamus-fs/sub-1_desc-thalamus_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -981,22 +973,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-caudate_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-caudate-fs/sub-1_desc-caudate_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-caudate_mask_fs.nii.gz\",\"--match\",\"11\",\"--match\",\"50\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-caudate-fs/sub-1_desc-caudate_mask_fs.nii.gz\",\"--match\",\"11\",\"--match\",\"50\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-caudate-mask-fs-nii-gz-d0f145919043",
+    "id": "sub-1-desc-caudate-mask-fs-nii-gz-da207a6c08b0",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract caudate FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-caudate_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-caudate-fs/sub-1_desc-caudate_mask_fs.nii.gz"
     ]
    },
    "name": "Extract caudate FreeSurfer Labels",
@@ -1008,14 +1000,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-caudate_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-caudate_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-caudate-fs/sub-1_desc-caudate_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-caudate_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-caudate-mask-fs-nii-gz-d0f145919043"
+     "sub-1-desc-caudate-mask-fs-nii-gz-da207a6c08b0"
     ],
     "id": "sub-1-desc-caudate-mask-nii-gz-e273aac29b1f",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-caudate_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-caudate-fs/sub-1_desc-caudate_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1053,22 +1045,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-putamen_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-putamen-fs/sub-1_desc-putamen_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-putamen_mask_fs.nii.gz\",\"--match\",\"12\",\"--match\",\"51\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-putamen-fs/sub-1_desc-putamen_mask_fs.nii.gz\",\"--match\",\"12\",\"--match\",\"51\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-putamen-mask-fs-nii-gz-f55a58cd4c2d",
+    "id": "sub-1-desc-putamen-mask-fs-nii-gz-5b5d1e765147",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract putamen FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-putamen_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-putamen-fs/sub-1_desc-putamen_mask_fs.nii.gz"
     ]
    },
    "name": "Extract putamen FreeSurfer Labels",
@@ -1080,14 +1072,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-putamen_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-putamen_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-putamen-fs/sub-1_desc-putamen_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-putamen_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-putamen-mask-fs-nii-gz-f55a58cd4c2d"
+     "sub-1-desc-putamen-mask-fs-nii-gz-5b5d1e765147"
     ],
     "id": "sub-1-desc-putamen-mask-nii-gz-9522e369ee03",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-putamen_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-putamen-fs/sub-1_desc-putamen_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1125,22 +1117,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-pallidum_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-pallidum-fs/sub-1_desc-pallidum_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-pallidum_mask_fs.nii.gz\",\"--match\",\"13\",\"--match\",\"52\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-pallidum-fs/sub-1_desc-pallidum_mask_fs.nii.gz\",\"--match\",\"13\",\"--match\",\"52\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-pallidum-mask-fs-nii-gz-19f8f0a4b8c0",
+    "id": "sub-1-desc-pallidum-mask-fs-nii-gz-51f0baf204ad",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract pallidum FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-pallidum_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-pallidum-fs/sub-1_desc-pallidum_mask_fs.nii.gz"
     ]
    },
    "name": "Extract pallidum FreeSurfer Labels",
@@ -1152,14 +1144,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-pallidum_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-pallidum_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-pallidum-fs/sub-1_desc-pallidum_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-pallidum_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-pallidum-mask-fs-nii-gz-19f8f0a4b8c0"
+     "sub-1-desc-pallidum-mask-fs-nii-gz-51f0baf204ad"
     ],
     "id": "sub-1-desc-pallidum-mask-nii-gz-2672e8dc80b4",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-pallidum_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-pallidum-fs/sub-1_desc-pallidum_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1197,22 +1189,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-brainStem_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-brainStem-fs/sub-1_desc-brainStem_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-brainStem_mask_fs.nii.gz\",\"--match\",\"16\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-brainStem-fs/sub-1_desc-brainStem_mask_fs.nii.gz\",\"--match\",\"16\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-brainstem-mask-fs-nii-gz-49e81b7c7418",
+    "id": "sub-1-desc-brainstem-mask-fs-nii-gz-de2bc4c14fe5",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract brainStem FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-brainStem_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-brainStem-fs/sub-1_desc-brainStem_mask_fs.nii.gz"
     ]
    },
    "name": "Extract brainStem FreeSurfer Labels",
@@ -1224,14 +1216,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-brainStem_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-brainStem_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-brainStem-fs/sub-1_desc-brainStem_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-brainStem_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-brainstem-mask-fs-nii-gz-49e81b7c7418"
+     "sub-1-desc-brainstem-mask-fs-nii-gz-de2bc4c14fe5"
     ],
     "id": "sub-1-desc-brainstem-mask-nii-gz-6d3b8f594a25",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-brainStem_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-brainStem-fs/sub-1_desc-brainStem_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1269,22 +1261,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-hippocampus_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-hippocampus-fs/sub-1_desc-hippocampus_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-hippocampus_mask_fs.nii.gz\",\"--match\",\"17\",\"--match\",\"53\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-hippocampus-fs/sub-1_desc-hippocampus_mask_fs.nii.gz\",\"--match\",\"17\",\"--match\",\"53\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-hippocampus-mask-fs-nii-gz-8d99097f3628",
+    "id": "sub-1-desc-hippocampus-mask-fs-nii-gz-95c7625994ce",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract hippocampus FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-hippocampus_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-hippocampus-fs/sub-1_desc-hippocampus_mask_fs.nii.gz"
     ]
    },
    "name": "Extract hippocampus FreeSurfer Labels",
@@ -1296,14 +1288,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-hippocampus_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-hippocampus_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-hippocampus-fs/sub-1_desc-hippocampus_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-hippocampus_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-hippocampus-mask-fs-nii-gz-8d99097f3628"
+     "sub-1-desc-hippocampus-mask-fs-nii-gz-95c7625994ce"
     ],
     "id": "sub-1-desc-hippocampus-mask-nii-gz-ede00ab57eae",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-hippocampus_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-hippocampus-fs/sub-1_desc-hippocampus_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1341,22 +1333,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-amygdala_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-amygdala-fs/sub-1_desc-amygdala_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-amygdala_mask_fs.nii.gz\",\"--match\",\"18\",\"--match\",\"54\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-amygdala-fs/sub-1_desc-amygdala_mask_fs.nii.gz\",\"--match\",\"18\",\"--match\",\"54\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-amygdala-mask-fs-nii-gz-51a481b705b2",
+    "id": "sub-1-desc-amygdala-mask-fs-nii-gz-1fb6cc864c09",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract amygdala FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-amygdala_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-amygdala-fs/sub-1_desc-amygdala_mask_fs.nii.gz"
     ]
    },
    "name": "Extract amygdala FreeSurfer Labels",
@@ -1368,14 +1360,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-amygdala_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-amygdala_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-amygdala-fs/sub-1_desc-amygdala_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-amygdala_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-amygdala-mask-fs-nii-gz-51a481b705b2"
+     "sub-1-desc-amygdala-mask-fs-nii-gz-1fb6cc864c09"
     ],
     "id": "sub-1-desc-amygdala-mask-nii-gz-e9a0748e48fb",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/subcortical_masks/sub-1_desc-amygdala_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-amygdala-fs/sub-1_desc-amygdala_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1413,22 +1405,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-brain_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-brain-fs/sub-1_desc-brain_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/brainmask.mgz\",\"$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-brain_mask_fs.nii.gz\"]",
+    "command_signature": "[\"mri_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/brainmask.mgz\",\"$NRO_WORK/nro/anat/main/sub-1/mask-brain-fs/sub-1_desc-brain_mask_fs.nii.gz\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-brain-mask-fs-nii-gz-a57e75c2f22f",
+    "id": "sub-1-desc-brain-mask-fs-nii-gz-c2eb8167497b",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/brainmask.mgz"
     ],
     "kind": "command",
     "name": "Export FreeSurfer Volume",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-brain_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-brain-fs/sub-1_desc-brain_mask_fs.nii.gz"
     ]
    },
    "name": "Export FreeSurfer Volume",
@@ -1440,14 +1432,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-brain_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-brain_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-brain-fs/sub-1_desc-brain_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-brain_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-brain-mask-fs-nii-gz-a57e75c2f22f"
+     "sub-1-desc-brain-mask-fs-nii-gz-c2eb8167497b"
     ],
     "id": "sub-1-desc-brain-mask-nii-gz-237e69e3bf4d",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-brain_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-brain-fs/sub-1_desc-brain_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1485,22 +1477,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-grayMatter_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-grayMatter-fs/sub-1_desc-grayMatter_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-grayMatter_mask_fs.nii.gz\",\"--match\",\"3\",\"--match\",\"42\",\"--match\",\"8\",\"--match\",\"47\",\"--match\",\"10\",\"--match\",\"49\",\"--match\",\"11\",\"--match\",\"50\",\"--match\",\"12\",\"--match\",\"51\",\"--match\",\"13\",\"--match\",\"52\",\"--match\",\"17\",\"--match\",\"53\",\"--match\",\"18\",\"--match\",\"54\",\"--match\",\"26\",\"--match\",\"58\",\"--match\",\"28\",\"--match\",\"60\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-grayMatter-fs/sub-1_desc-grayMatter_mask_fs.nii.gz\",\"--match\",\"3\",\"--match\",\"42\",\"--match\",\"8\",\"--match\",\"47\",\"--match\",\"10\",\"--match\",\"49\",\"--match\",\"11\",\"--match\",\"50\",\"--match\",\"12\",\"--match\",\"51\",\"--match\",\"13\",\"--match\",\"52\",\"--match\",\"17\",\"--match\",\"53\",\"--match\",\"18\",\"--match\",\"54\",\"--match\",\"26\",\"--match\",\"58\",\"--match\",\"28\",\"--match\",\"60\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-graymatter-mask-fs-nii-gz-a9dce6734aa3",
+    "id": "sub-1-desc-graymatter-mask-fs-nii-gz-d05ce23dc5c2",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/aseg.mgz"
     ],
     "kind": "command",
     "name": "Extract Gray Matter FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-grayMatter_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-grayMatter-fs/sub-1_desc-grayMatter_mask_fs.nii.gz"
     ]
    },
    "name": "Extract Gray Matter FreeSurfer Labels",
@@ -1512,14 +1504,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-grayMatter_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-grayMatter_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-grayMatter-fs/sub-1_desc-grayMatter_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-grayMatter_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-graymatter-mask-fs-nii-gz-a9dce6734aa3"
+     "sub-1-desc-graymatter-mask-fs-nii-gz-d05ce23dc5c2"
     ],
     "id": "sub-1-desc-graymatter-mask-nii-gz-4197f8b45365",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-grayMatter_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-grayMatter-fs/sub-1_desc-grayMatter_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1557,22 +1549,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/core_masks/sub-1_desc-ribbon_mask_fs.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/mask-ribbon-fs/sub-1_desc-ribbon_mask_fs.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/ribbon.mgz\",\"--min\",\"1\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-ribbon_mask_fs.nii.gz\"]",
+    "command_signature": "[\"mri_binarize\",\"--i\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/ribbon.mgz\",\"--min\",\"1\",\"--o\",\"$NRO_WORK/nro/anat/main/sub-1/mask-ribbon-fs/sub-1_desc-ribbon_mask_fs.nii.gz\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-desc-ribbon-mask-fs-nii-gz-3f85e2703f74",
+    "id": "sub-1-desc-ribbon-mask-fs-nii-gz-87a8976dbfb5",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/ribbon.mgz"
     ],
     "kind": "command",
     "name": "Extract Cortical Ribbon FreeSurfer Labels",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-ribbon_mask_fs.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/mask-ribbon-fs/sub-1_desc-ribbon_mask_fs.nii.gz"
     ]
    },
    "name": "Extract Cortical Ribbon FreeSurfer Labels",
@@ -1584,14 +1576,14 @@
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-ribbon_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-ribbon_mask.nii.gz\"]",
+    "command_signature": "[\"mri_vol2vol\",\"--mov\",\"$NRO_WORK/nro/anat/main/sub-1/mask-ribbon-fs/sub-1_desc-ribbon_mask_fs.nii.gz\",\"--targ\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\",\"--regheader\",\"--interp\",\"nearest\",\"--o\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-ribbon_mask.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
-     "sub-1-desc-ribbon-mask-fs-nii-gz-3f85e2703f74"
+     "sub-1-desc-ribbon-mask-fs-nii-gz-87a8976dbfb5"
     ],
     "id": "sub-1-desc-ribbon-mask-nii-gz-7538d6f5e0da",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/core_masks/sub-1_desc-ribbon_mask_fs.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/mask-ribbon-fs/sub-1_desc-ribbon_mask_fs.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
@@ -1723,22 +1715,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mri_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/T1.mgz\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\"]",
+    "command_signature": "[\"mri_convert\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/T1.mgz\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-fs-t1-ref-nii-gz-9460c339efab",
+    "id": "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/mri/T1.mgz"
     ],
     "kind": "command",
     "name": "Convert FreeSurfer T1 Reference to NIfTI",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz"
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz"
     ]
    },
    "name": "Convert FreeSurfer T1 Reference to NIfTI",
@@ -1746,22 +1738,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-L-white/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-white/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "scanner-sub-1-space-fsnative-hemi-l-white-surf-gii-cbaf03d8964e",
+    "id": "scanner-sub-1-space-fsnative-hemi-l-white-surf-gii-0a794a70d953",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-white/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -1771,24 +1763,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_white.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-white/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-white/affined_sub-1_space-fsnative_hemi-L_white.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-l-white-surf-gii-cbaf03d8964e"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-l-white-surf-gii-0a794a70d953"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-l-white-surf-gii-19634eca3aaf",
+    "id": "affined-sub-1-space-fsnative-hemi-l-white-surf-gii-b36c61c6d5c1",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-white/scanner_sub-1_space-fsnative_hemi-L_white.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_white.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-white/affined_sub-1_space-fsnative_hemi-L_white.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -1797,16 +1789,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-L_white.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_white.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-L-white/affined_sub-1_space-fsnative_hemi-L_white.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-l-white-surf-gii-19634eca3aaf"
+     "affined-sub-1-space-fsnative-hemi-l-white-surf-gii-b36c61c6d5c1"
     ],
     "id": "sub-1-space-fsnative-hemi-l-white-surf-gii-42e52b30c31e",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_white.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-white/affined_sub-1_space-fsnative_hemi-L_white.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -1841,20 +1833,20 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-L-pial/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.pial\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.pial\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-pial/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii\"]",
     "dependencies": [],
-    "id": "scanner-sub-1-space-fsnative-hemi-l-pial-surf-gii-35f23d5b0c7f",
+    "id": "scanner-sub-1-space-fsnative-hemi-l-pial-surf-gii-395d4211e6da",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.pial"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-pial/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -1864,24 +1856,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-pial/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-pial/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-l-pial-surf-gii-35f23d5b0c7f"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-l-pial-surf-gii-395d4211e6da"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-l-pial-surf-gii-35eb38d80029",
+    "id": "affined-sub-1-space-fsnative-hemi-l-pial-surf-gii-28668ca28c1b",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-pial/scanner_sub-1_space-fsnative_hemi-L_pial.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-pial/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -1890,16 +1882,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-L_pial.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-L-pial/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-l-pial-surf-gii-35eb38d80029"
+     "affined-sub-1-space-fsnative-hemi-l-pial-surf-gii-28668ca28c1b"
     ],
     "id": "sub-1-space-fsnative-hemi-l-pial-surf-gii-44af62eadb06",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-pial/affined_sub-1_space-fsnative_hemi-L_pial.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -1932,20 +1924,20 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-L-inflated/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.inflated\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.inflated\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-inflated/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii\"]",
     "dependencies": [],
-    "id": "scanner-sub-1-space-fsnative-hemi-l-inflated-surf-gii-2697b9d74b8e",
+    "id": "scanner-sub-1-space-fsnative-hemi-l-inflated-surf-gii-2a7be3825407",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.inflated"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-inflated/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -1955,24 +1947,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-inflated/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-inflated/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-l-inflated-surf-gii-2697b9d74b8e"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-l-inflated-surf-gii-2a7be3825407"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-l-inflated-surf-gii-7653e7af9e62",
+    "id": "affined-sub-1-space-fsnative-hemi-l-inflated-surf-gii-c82b80babf5f",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-inflated/scanner_sub-1_space-fsnative_hemi-L_inflated.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-inflated/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -1981,16 +1973,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-L_inflated.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-L-inflated/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-l-inflated-surf-gii-7653e7af9e62"
+     "affined-sub-1-space-fsnative-hemi-l-inflated-surf-gii-c82b80babf5f"
     ],
     "id": "sub-1-space-fsnative-hemi-l-inflated-surf-gii-0c13b9ce6ec1",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-inflated/affined_sub-1_space-fsnative_hemi-L_inflated.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -2023,20 +2015,20 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-L-smoothwm/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.smoothwm\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.smoothwm\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-smoothwm/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii\"]",
     "dependencies": [],
-    "id": "scanner-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-737d9a9d04b0",
+    "id": "scanner-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-ce98f19e6818",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.smoothwm"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-smoothwm/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -2046,24 +2038,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-smoothwm/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-smoothwm/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-737d9a9d04b0"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-ce98f19e6818"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-78e0e2d61141",
+    "id": "affined-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-319b417905f2",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-L-smoothwm/scanner_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-smoothwm/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -2072,16 +2064,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-L_smoothwm.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-L-smoothwm/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-78e0e2d61141"
+     "affined-sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-319b417905f2"
     ],
     "id": "sub-1-space-fsnative-hemi-l-smoothwm-surf-gii-ffe77ac20f22",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-L-smoothwm/affined_sub-1_space-fsnative_hemi-L_smoothwm.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -2196,16 +2188,16 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/lh.sub-1_space-fsnative_hemi-L_thickness.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-L-thickness/lh.sub-1_space-fsnative_hemi-L_thickness.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-L-thickness/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.thickness\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/lh.sub-1_space-fsnative_hemi-L_thickness.shape.gii\"]",
+    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.thickness\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white\",\"$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-L-thickness/lh.sub-1_space-fsnative_hemi-L_thickness.shape.gii\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-space-fsnative-hemi-l-thickness-shape-gii-7be3695d1386",
+    "id": "sub-1-space-fsnative-hemi-l-thickness-shape-gii-6108b3ff2b70",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.thickness",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white"
@@ -2213,7 +2205,7 @@
     "kind": "command",
     "name": "Convert FreeSurfer Cortical Thickness Metric",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-L-thickness/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
     ]
    },
    "name": "Convert FreeSurfer Cortical Thickness Metric",
@@ -2222,16 +2214,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-L_thickness.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-L-thickness/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-space-fsnative-hemi-l-thickness-shape-gii-7be3695d1386"
+     "sub-1-space-fsnative-hemi-l-thickness-shape-gii-6108b3ff2b70"
     ],
     "id": "sub-1-space-fsnative-hemi-l-thickness-shape-gii-36f158ceafc1",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-L-thickness/sub-1_space-fsnative_hemi-L_thickness.shape.gii"
     ],
     "kind": "python",
     "name": "Assign Cortical Thickness Metric Structure",
@@ -2268,16 +2260,16 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/lh.sub-1_space-fsnative_hemi-L_sulc.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-L-sulc/lh.sub-1_space-fsnative_hemi-L_sulc.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-L-sulc/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.sulc\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/lh.sub-1_space-fsnative_hemi-L_sulc.shape.gii\"]",
+    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.sulc\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white\",\"$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-L-sulc/lh.sub-1_space-fsnative_hemi-L_sulc.shape.gii\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-space-fsnative-hemi-l-sulc-shape-gii-bd048790342a",
+    "id": "sub-1-space-fsnative-hemi-l-sulc-shape-gii-e8cc23dbb879",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.sulc",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/lh.white"
@@ -2285,7 +2277,7 @@
     "kind": "command",
     "name": "Convert FreeSurfer Sulcal Depth Metric",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-L-sulc/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
     ]
    },
    "name": "Convert FreeSurfer Sulcal Depth Metric",
@@ -2294,16 +2286,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-L_sulc.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-L-sulc/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-space-fsnative-hemi-l-sulc-shape-gii-bd048790342a"
+     "sub-1-space-fsnative-hemi-l-sulc-shape-gii-e8cc23dbb879"
     ],
     "id": "sub-1-space-fsnative-hemi-l-sulc-shape-gii-daa0aad52b5b",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-L-sulc/sub-1_space-fsnative_hemi-L_sulc.shape.gii"
     ],
     "kind": "python",
     "name": "Assign Sulcal Depth Metric Structure",
@@ -2387,22 +2379,22 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-R-white/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-white/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "scanner-sub-1-space-fsnative-hemi-r-white-surf-gii-caf61f03530f",
+    "id": "scanner-sub-1-space-fsnative-hemi-r-white-surf-gii-aa3d46055c39",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-white/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -2412,24 +2404,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_white.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-white/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-white/affined_sub-1_space-fsnative_hemi-R_white.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-r-white-surf-gii-caf61f03530f"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-r-white-surf-gii-aa3d46055c39"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-r-white-surf-gii-74c172d65d7b",
+    "id": "affined-sub-1-space-fsnative-hemi-r-white-surf-gii-315965fa935e",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-white/scanner_sub-1_space-fsnative_hemi-R_white.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_white.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-white/affined_sub-1_space-fsnative_hemi-R_white.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -2438,16 +2430,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-R_white.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_white.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-R-white/affined_sub-1_space-fsnative_hemi-R_white.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-r-white-surf-gii-74c172d65d7b"
+     "affined-sub-1-space-fsnative-hemi-r-white-surf-gii-315965fa935e"
     ],
     "id": "sub-1-space-fsnative-hemi-r-white-surf-gii-6e2d54925c8b",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_white.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-white/affined_sub-1_space-fsnative_hemi-R_white.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -2482,20 +2474,20 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-R-pial/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.pial\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.pial\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-pial/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii\"]",
     "dependencies": [],
-    "id": "scanner-sub-1-space-fsnative-hemi-r-pial-surf-gii-4eac0821cd88",
+    "id": "scanner-sub-1-space-fsnative-hemi-r-pial-surf-gii-4194c93a61b8",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.pial"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-pial/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -2505,24 +2497,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-pial/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-pial/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-r-pial-surf-gii-4eac0821cd88"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-r-pial-surf-gii-4194c93a61b8"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-r-pial-surf-gii-6fe632f2411a",
+    "id": "affined-sub-1-space-fsnative-hemi-r-pial-surf-gii-a26a644e0061",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-pial/scanner_sub-1_space-fsnative_hemi-R_pial.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-pial/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -2531,16 +2523,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-R_pial.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-R-pial/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-r-pial-surf-gii-6fe632f2411a"
+     "affined-sub-1-space-fsnative-hemi-r-pial-surf-gii-a26a644e0061"
     ],
     "id": "sub-1-space-fsnative-hemi-r-pial-surf-gii-ed31fabb8047",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-pial/affined_sub-1_space-fsnative_hemi-R_pial.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -2573,20 +2565,20 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-R-inflated/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.inflated\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.inflated\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-inflated/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii\"]",
     "dependencies": [],
-    "id": "scanner-sub-1-space-fsnative-hemi-r-inflated-surf-gii-79975ef6b858",
+    "id": "scanner-sub-1-space-fsnative-hemi-r-inflated-surf-gii-63fdd099f1ab",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.inflated"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-inflated/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -2596,24 +2588,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-inflated/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-inflated/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-r-inflated-surf-gii-79975ef6b858"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-r-inflated-surf-gii-63fdd099f1ab"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-r-inflated-surf-gii-c96afb53d9ca",
+    "id": "affined-sub-1-space-fsnative-hemi-r-inflated-surf-gii-5cf95c12d1b1",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-inflated/scanner_sub-1_space-fsnative_hemi-R_inflated.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-inflated/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -2622,16 +2614,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-R_inflated.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-R-inflated/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-r-inflated-surf-gii-c96afb53d9ca"
+     "affined-sub-1-space-fsnative-hemi-r-inflated-surf-gii-5cf95c12d1b1"
     ],
     "id": "sub-1-space-fsnative-hemi-r-inflated-surf-gii-7aee8531bdc7",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-inflated/affined_sub-1_space-fsnative_hemi-R_inflated.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -2664,20 +2656,20 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-conversion-hemi-R-smoothwm/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.smoothwm\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii\"]",
+    "command_signature": "[\"mris_convert\",\"--to-scanner\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.smoothwm\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-smoothwm/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii\"]",
     "dependencies": [],
-    "id": "scanner-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-9286d5596092",
+    "id": "scanner-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-d052d2a31238",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.smoothwm"
     ],
     "kind": "command",
     "name": "Surface Conversion",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-smoothwm/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
     ]
    },
    "name": "Surface Conversion",
@@ -2687,24 +2679,24 @@
    "closure_paths": [],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
+    "command_signature": "[\"wb_command\",\"-surface-apply-affine\",\"$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-smoothwm/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt\",\"$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-smoothwm/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii\",\"-flirt\",\"$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz\"]",
     "dependencies": [
      "sub-1-desc-preproc-t1w-nii-gz-a43cb21c0229",
      "sub-1-from-fsnative-to-t1w-mode-image-xfm-txt-e6660f41dbf8",
-     "sub-1-fs-t1-ref-nii-gz-9460c339efab",
-     "scanner-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-9286d5596092"
+     "sub-1-fs-t1-ref-nii-gz-b562694dfb8d",
+     "scanner-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-d052d2a31238"
     ],
-    "id": "affined-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-26a2b6bb4eee",
+    "id": "affined-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-0d28e84392df",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii",
+     "$NRO_WORK/nro/anat/main/sub-1/surface-conversion-hemi-R-smoothwm/scanner_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_from-fsnative_to-T1w_mode-image_xfm.txt",
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/sub-1_fs_t1_ref.nii.gz",
+     "$NRO_WORK/nro/anat/main/sub-1/fs-t1-reference/sub-1_fs_t1_ref.nii.gz",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_desc-preproc_T1w.nii.gz"
     ],
     "kind": "command",
     "name": "Surface Affine Transform",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-smoothwm/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
     ]
    },
    "name": "Surface Affine Transform",
@@ -2713,16 +2705,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-R_smoothwm.surf.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface-affine-hemi-R-smoothwm/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "affined-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-26a2b6bb4eee"
+     "affined-sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-0d28e84392df"
     ],
     "id": "sub-1-space-fsnative-hemi-r-smoothwm-surf-gii-7f000147519f",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/surface-affine-hemi-R-smoothwm/affined_sub-1_space-fsnative_hemi-R_smoothwm.surf.gii"
     ],
     "kind": "python",
     "name": "Normalize Surface Metadata",
@@ -2837,16 +2829,16 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/rh.sub-1_space-fsnative_hemi-R_thickness.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-R-thickness/rh.sub-1_space-fsnative_hemi-R_thickness.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-R-thickness/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.thickness\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/rh.sub-1_space-fsnative_hemi-R_thickness.shape.gii\"]",
+    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.thickness\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white\",\"$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-R-thickness/rh.sub-1_space-fsnative_hemi-R_thickness.shape.gii\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-space-fsnative-hemi-r-thickness-shape-gii-86381bbef2ec",
+    "id": "sub-1-space-fsnative-hemi-r-thickness-shape-gii-85abd1bc4d25",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.thickness",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white"
@@ -2854,7 +2846,7 @@
     "kind": "command",
     "name": "Convert FreeSurfer Cortical Thickness Metric",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-R-thickness/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
     ]
    },
    "name": "Convert FreeSurfer Cortical Thickness Metric",
@@ -2863,16 +2855,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-R_thickness.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-R-thickness/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-space-fsnative-hemi-r-thickness-shape-gii-86381bbef2ec"
+     "sub-1-space-fsnative-hemi-r-thickness-shape-gii-85abd1bc4d25"
     ],
     "id": "sub-1-space-fsnative-hemi-r-thickness-shape-gii-c5ed50284322",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-R-thickness/sub-1_space-fsnative_hemi-R_thickness.shape.gii"
     ],
     "kind": "python",
     "name": "Assign Cortical Thickness Metric Structure",
@@ -2909,16 +2901,16 @@
   },
   {
    "closure_paths": [
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/rh.sub-1_space-fsnative_hemi-R_sulc.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-R-sulc/rh.sub-1_space-fsnative_hemi-R_sulc.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-R-sulc/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
-    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.sulc\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white\",\"$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/rh.sub-1_space-fsnative_hemi-R_sulc.shape.gii\"]",
+    "command_signature": "[\"mris_convert\",\"-c\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.sulc\",\"<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white\",\"$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-R-sulc/rh.sub-1_space-fsnative_hemi-R_sulc.shape.gii\"]",
     "dependencies": [
      "001-mgz-8abb21270b25"
     ],
-    "id": "sub-1-space-fsnative-hemi-r-sulc-shape-gii-4bef01315cd4",
+    "id": "sub-1-space-fsnative-hemi-r-sulc-shape-gii-c6e3eaa73020",
     "inputs": [
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.sulc",
      "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/code/freesurfer/sub-1/surf/rh.white"
@@ -2926,7 +2918,7 @@
     "kind": "command",
     "name": "Convert FreeSurfer Sulcal Depth Metric",
     "outputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-R-sulc/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
     ]
    },
    "name": "Convert FreeSurfer Sulcal Depth Metric",
@@ -2935,16 +2927,16 @@
   {
    "closure_paths": [
     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/anat/main/sub-1/anat/sub-1_space-fsnative_hemi-R_sulc.shape.gii",
-    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/anat/main/sub-1/metric-conversion-hemi-R-sulc/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
    ],
    "completion_boundary": false,
    "contract": {
     "dependencies": [
-     "sub-1-space-fsnative-hemi-r-sulc-shape-gii-4bef01315cd4"
+     "sub-1-space-fsnative-hemi-r-sulc-shape-gii-c6e3eaa73020"
     ],
     "id": "sub-1-space-fsnative-hemi-r-sulc-shape-gii-f73670375eb0",
     "inputs": [
-     "$NRO_WORK/nro/anat/main/sub-1/surface_export/metric_conversion/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
+     "$NRO_WORK/nro/anat/main/sub-1/metric-conversion-hemi-R-sulc/sub-1_space-fsnative_hemi-R_sulc.shape.gii"
     ],
     "kind": "python",
     "name": "Assign Sulcal Depth Metric Structure",

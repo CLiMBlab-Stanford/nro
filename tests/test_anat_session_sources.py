@@ -73,28 +73,23 @@ def test_session_source_brain_extraction_consumes_preprocessed_image(
         time_value=1.0,
     )
     session_dir = tmp_path / "derivatives" / "sub-1" / "ses-1" / "anat"
-    work_dir = tmp_path / "work" / "sub-1" / "ses-1"
     monkeypatch.setattr(
         anat_steps,
         "anat_session_dir",
         lambda *_args, **_kwargs: session_dir,
-    )
-    monkeypatch.setattr(
-        anat_steps,
-        "anat_session_work_dir",
-        lambda *_args, **_kwargs: work_dir,
     )
     plans = anat_steps._plan_session_anatomicals(
         images=(image,),
         project="project",
         anat_id="main",
         sub_id="sub-1",
+        work_directory=lambda key: tmp_path / "work" / key,
     )
 
     assert len(plans) == 1
     plan = plans[0]
     assert plan.staged_preprocessed == (
-        work_dir / "session_level" / "sub-1_ses-1_T1w_desc-preproc_T1w.nii.gz"
+        tmp_path / "work" / "n4-sub-1_ses-1_T1w" / "sub-1_ses-1_T1w_desc-preproc_T1w.nii.gz"
     )
     assert plan.output == session_dir / raw.name
 
@@ -123,16 +118,10 @@ def test_session_plans_keep_modalities_independent_and_repeated_acquisitions_dis
     t2w_run_1 = image("T2w", "1", 2.0)
     t2w_run_2 = image("T2w", "2", 4.0)
     session_dir = tmp_path / "derivatives" / "sub-1" / "ses-1" / "anat"
-    work_dir = tmp_path / "work" / "sub-1" / "ses-1"
     monkeypatch.setattr(
         anat_steps,
         "anat_session_dir",
         lambda *_args, **_kwargs: session_dir,
-    )
-    monkeypatch.setattr(
-        anat_steps,
-        "anat_session_work_dir",
-        lambda *_args, **_kwargs: work_dir,
     )
 
     plans = anat_steps._plan_session_anatomicals(
@@ -140,6 +129,7 @@ def test_session_plans_keep_modalities_independent_and_repeated_acquisitions_dis
         project="project",
         anat_id="main",
         sub_id="sub-1",
+        work_directory=lambda key: tmp_path / "work" / key,
     )
 
     assert len({plan.staged_preprocessed for plan in plans}) == 4
@@ -171,12 +161,13 @@ def test_session_metadata_omits_archival_conversion_provenance(
     monkeypatch.setattr(
         anat_steps, "anat_session_dir", lambda *_args, **_kwargs: tmp_path / "derivatives"
     )
-    monkeypatch.setattr(
-        anat_steps, "anat_session_work_dir", lambda *_args, **_kwargs: tmp_path / "work"
-    )
 
     (plan,) = anat_steps._plan_session_anatomicals(
-        images=(image,), project="project", anat_id="main", sub_id="sub-1"
+        images=(image,),
+        project="project",
+        anat_id="main",
+        sub_id="sub-1",
+        work_directory=lambda key: tmp_path / "work" / key,
     )
 
     assert plan.metadata["SeriesNumber"] == 1

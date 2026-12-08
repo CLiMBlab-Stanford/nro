@@ -3,12 +3,17 @@
 Each path depends only on the anatomical options and the participant, so the
 layout can be computed before any step is added. Paths that depend on
 choices made while the graph is built stay with the stages that make them.
+Intermediates lie in the step directories that the runner expands from the
+keys in `work_layout`.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from nro.modules.anat import work_layout
 
 
 @dataclass(frozen=True)
@@ -20,42 +25,54 @@ class AnatLayout:
     out_dir: Path
     work_dir: Path
     freesurfer_subjects_dir: Path
+    work_directory: Callable[[str], Path] = field(compare=False, repr=False)
 
     @classmethod
-    def for_options(cls, opts, sub_id: str) -> AnatLayout:
-        """Return the layout for routed anatomical options and one participant."""
+    def for_options(cls, opts, sub_id: str, work_directory: Callable[[str], Path]) -> AnatLayout:
+        """Return the layout for routed anatomical options and one participant.
+
+        ``work_directory`` expands a step key into its directory; it is the
+        expander that `Runner.declare_work_root` returns for ``opts.work_dir``.
+        """
         return cls(
             sub_id=sub_id,
             fs_subject=opts.fs_subject,
             out_dir=opts.out_dir,
             work_dir=opts.work_dir,
             freesurfer_subjects_dir=opts.freesurfer_subjects_dir,
+            work_directory=work_directory,
         )
+
+    def reference_file(self, name: str) -> Path:
+        """Return the subject-reference intermediate named ``name``."""
+        return self.work_directory(work_layout.reference_key(name)) / name
+
+    def pose_file(self, name: str) -> Path:
+        """Return the pose-normalization intermediate named ``name``."""
+        return self.work_directory(work_layout.pose_key(name)) / name
+
+    def mask_file(self, name: str) -> Path:
+        """Return the FreeSurfer-derived mask intermediate named ``name``."""
+        return self.work_directory(work_layout.mask_key(name)) / name
+
+    def surface_file(self, name: str, *, kind: str = "") -> Path:
+        """Return the surface-export intermediate named ``name``; see `work_layout.surface_key`."""
+        return self.work_directory(work_layout.surface_key(name, kind=kind)) / name
 
     @property
     def initialized(self) -> Path:
         """Breadcrumb written once output directories exist."""
-        return self.work_dir / "initialized.complete"
+        return self.work_directory("initialize") / "initialized.complete"
 
     @property
     def configuration_snapshot(self) -> Path:
         """Recorded anatomical configuration."""
-        return self.work_dir / "configuration.json"
+        return self.work_directory("configuration") / "configuration.json"
 
     @property
     def dependency_check(self) -> Path:
         """Breadcrumb written once required commands are available."""
-        return self.work_dir / "dependencies.complete"
-
-    @property
-    def reference_work(self) -> Path:
-        """Work directory for the subject reference template."""
-        return self.work_dir / "subject_reference"
-
-    @property
-    def pose_work(self) -> Path:
-        """Work directory for rigid pose normalization."""
-        return self.work_dir / "pose_normalization"
+        return self.work_directory("dependencies") / "dependencies.complete"
 
     @property
     def subject_dir(self) -> Path:
@@ -83,24 +100,19 @@ class AnatLayout:
         return self.out_dir / f"{self.sub_id}_desc-ribbon_mask.nii.gz"
 
     @property
-    def core_work(self) -> Path:
-        """Work directory for masks derived from FreeSurfer volumes."""
-        return self.work_dir / "core_masks"
-
-    @property
     def brain_temporary(self) -> Path:
         """Brain mask resampled from FreeSurfer before publication."""
-        return self.core_work / f"{self.sub_id}_desc-brain_mask_fs.nii.gz"
+        return self.mask_file(f"{self.sub_id}_desc-brain_mask_fs.nii.gz")
 
     @property
     def gray_temporary(self) -> Path:
         """Gray-matter mask resampled from FreeSurfer before publication."""
-        return self.core_work / f"{self.sub_id}_desc-grayMatter_mask_fs.nii.gz"
+        return self.mask_file(f"{self.sub_id}_desc-grayMatter_mask_fs.nii.gz")
 
     @property
     def ribbon_temporary(self) -> Path:
         """Ribbon mask resampled from FreeSurfer before publication."""
-        return self.core_work / f"{self.sub_id}_desc-ribbon_mask_fs.nii.gz"
+        return self.mask_file(f"{self.sub_id}_desc-ribbon_mask_fs.nii.gz")
 
     @property
     def brainmask_mgz(self) -> Path:
@@ -133,11 +145,6 @@ class AnatLayout:
         return self.out_dir / f"{self.fs_subject}_from-T1w_to-fsnative_mode-image_xfm.dat"
 
     @property
-    def surface_work_dir(self) -> Path:
-        """Work directory for surface export."""
-        return self.work_dir / "surface_export"
-
-    @property
     def surface_dir(self) -> Path:
         """FreeSurfer surface directory."""
         return self.freesurfer_subjects_dir / self.fs_subject / "surf"
@@ -145,12 +152,12 @@ class AnatLayout:
     @property
     def fs_t1_ref_nii(self) -> Path:
         """FreeSurfer T1 reference converted to NIfTI for surface export."""
-        return self.surface_work_dir / f"{self.fs_subject}_fs_t1_ref.nii.gz"
+        return self.surface_file(f"{self.fs_subject}_fs_t1_ref.nii.gz")
 
     @property
     def mni_prefix(self) -> Path:
         """Output prefix for the ANTs T1w-to-MNI registration."""
-        return self.work_dir / "ants_mni_" / f"{self.fs_subject}_"
+        return self.work_directory("ants_mni_") / f"{self.fs_subject}_"
 
     @property
     def t1_to_mni(self) -> Path:
