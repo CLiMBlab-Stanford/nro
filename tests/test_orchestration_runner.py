@@ -1027,7 +1027,8 @@ def test_dirty_step_replaces_output_symlink_without_writing_target(tmp_path: Pat
     target = tmp_path / "raw" / "source.txt"
     target.parent.mkdir(parents=True)
     target.write_text("raw")
-    output = paths.private_project("demo") / "derivatives/nro/func/alias.txt"
+    work = paths.private_project("demo") / "derivatives/nro/func"
+    output = work / "replace-alias" / "alias.txt"
     output.parent.mkdir(parents=True)
     output.symlink_to(target)
     observed = []
@@ -1044,6 +1045,7 @@ def test_dirty_step_replaces_output_symlink_without_writing_target(tmp_path: Pat
         next_step=count(1).__next__,
         execution_context=ExecutionContext(paths, "demo", "func:test", ()),
     )
+    runner.declare_work_root(work)
     runner.add_step(
         Step.python(
             name="Replace Alias",
@@ -1792,8 +1794,8 @@ def _intermediate_runner(tmp_path: Path, actions: list[str]):
     work = tmp_path / "WORK" / "proj" / "derivatives" / "nro"
     public = tmp_path / "BIDS" / "proj" / "derivatives" / "nro"
     files = {
-        "a": work / "a.txt",
-        "b": work / "b.txt",
+        "a": work / "step-a" / "a.txt",
+        "b": work / "step-b" / "b.txt",
         "out": public / "out.txt",
         "side": public / "side.txt",
     }
@@ -1805,6 +1807,7 @@ def _intermediate_runner(tmp_path: Path, actions: list[str]):
         next_step=count(1).__next__,
         execution_context=context,
     )
+    runner.declare_work_root(work)
 
     def writer(name: str, source: str | None = None):
         def action() -> None:
@@ -2054,6 +2057,25 @@ def test_shared_work_directory_is_kept_while_any_owner_is_skipped(
     assert actions == ["a", "b", "side", "out"]
     assert not files["a"].parent.exists()
     assert files["out"].read_text() == "about"
+
+
+def test_work_item_runner_requires_a_work_root(tmp_path: Path) -> None:
+    from nro.orchestration.branches import BranchPaths
+    from nro.orchestration.execution_context import ExecutionContext
+
+    paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
+    output = paths.output_project("demo") / "derivatives/nro/out.txt"
+    runner = Runner(
+        module_name="No Root",
+        container=None,
+        binds=(),
+        logger=logging.getLogger("test.runner.no-root"),
+        execution_context=ExecutionContext(paths, "demo", "func:test", ()),
+    )
+    runner.add_step(Step.python(name="Write", outputs=(output,), action=output.touch))
+    with pytest.raises(RuntimeError, match="declares no work root"), runner.run_context():
+        runner.execute()
+    assert not output.exists()
 
 
 def test_work_directory_rejects_keys_that_are_not_one_path_component(tmp_path: Path) -> None:

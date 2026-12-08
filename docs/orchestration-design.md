@@ -317,8 +317,9 @@ when read. Because their command signatures cannot be recomputed, a translated
 step accepts the current command signature once, and the runner stores it in
 the current form when it next rewrites the contract.
 
-The runner places intermediates. A module declares its work root with
-`Runner.declare_work_root` and names each step's directory with a stable key:
+The runner places intermediates. Every module declares its work root with
+`Runner.declare_work_root`; a runner with an execution context refuses to
+execute without one. The module names each step's directory with a stable key:
 `Runner.work_directory(key)`, or the `WorkDirectories` expander that
 `declare_work_root` returns for builders that do not hold the runner, returns
 `<work root>/<key>/`. Keys need only be unique among the steps of one graph,

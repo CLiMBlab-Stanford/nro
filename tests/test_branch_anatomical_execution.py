@@ -32,7 +32,7 @@ def context(tmp_path):
 
 
 def runner(context):
-    return Runner(
+    job = Runner(
         module_name="Test",
         container=None,
         binds=(),
@@ -40,6 +40,8 @@ def runner(context):
         next_step=iter(range(100)).__next__,
         execution_context=context,
     )
+    job.declare_work_root(context.paths.private_project("demo") / "derivatives/test")
+    return job
 
 
 def test_runner_executes_owned_outputs(context):

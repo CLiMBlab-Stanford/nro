@@ -275,12 +275,18 @@ class Runner:
         Graph construction is deliberately outside this method. Freshness,
         semantic validation, dirty propagation, logging, and execution all
         begin only after :meth:`RunnerGraph.freeze` has validated the complete
-        topology. Call inside :meth:`run_context`; otherwise RuntimeError is
+        topology. Call inside :meth:`run_context`, and with an execution
+        context only after `declare_work_root`; otherwise RuntimeError is
         raised before any step runs. Return a mapping from step IDs to states.
         """
         state = _RUNNER_EXECUTION.get()
         if state is None:
             raise RuntimeError("Runner.execute() requires an active run_context().")
+        if self._execution_context is not None and self._work_directories is None:
+            # Intermediates of a module work item always lie in step directories.
+            raise RuntimeError(
+                f"{self._graph.module_name} declares no work root; call Runner.declare_work_root."
+            )
         graph = self._graph.freeze()
         for step in graph.ordered_steps():
             self._validate_step_destinations(step)

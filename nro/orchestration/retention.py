@@ -110,22 +110,17 @@ def keeps_step(module: str, step_key: str | None, level: int) -> bool:
     return kept
 
 
-LAYOUT_MODULES = frozenset({"func"})
-"""Modules whose work-item WORK directory holds one directory per step."""
-
-
 def removable_work_paths(module: str, work_paths: list[Path], level: int) -> list[Path]:
     """Return the WORK paths of one work item that ``level`` does not keep.
 
     Level 0 keeps nothing, so every path is returned. Between 0 and the highest
-    level, only the step directories that the level drops are returned, and
-    only for modules in ``LAYOUT_MODULES``. Each directory is judged by its
-    name as a step key, so a directory left by an older layout counts as a step
-    that no level lists. Loose files are kept.
+    level, only the step directories that the level drops are returned. Each
+    directory is judged by its name as a step key, so a directory left by an
+    older layout counts as a step that no level lists. Loose files are kept.
     """
     if level <= 0:
         return list(work_paths)
-    if level >= HIGHEST_LEVEL or module not in LAYOUT_MODULES:
+    if level >= HIGHEST_LEVEL:
         return []
     return [
         child
