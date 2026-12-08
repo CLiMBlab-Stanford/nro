@@ -191,7 +191,7 @@ def test_bold_to_topup_transform_always_composes_selected_reference_transform(
         force=False,
     )
 
-    assert step.outputs == (tmp_path / "pose" / "epiRef2topup_6dof.mat",)
+    assert step.outputs == (tmp_path / "pose-bold-ref-to-topup" / "epiRef2topup_6dof.mat",)
     assert list(step.command) == [
         "convert_xfm",
         "-omat",

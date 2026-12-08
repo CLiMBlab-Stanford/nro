@@ -153,6 +153,11 @@ class ReferenceProducts:
     gradient_afni_warp: Path | None
 
 
+def _ica_step(base: Path, key: str) -> Path:
+    """Return the work directory of one ICA denoising step for one output space."""
+    return base.with_name(f"{base.name}-{key}")
+
+
 def plan_initialization(
     *,
     opts: Options,
@@ -162,7 +167,7 @@ def plan_initialization(
     require_commands: Callable[[Sequence[str]], None],
 ) -> StagePlan[InitializationProducts]:
     """Declare output initialization, configuration capture, and dependency checks."""
-    initialized = opts.work_dir / "initialized.complete"
+    initialized = opts.work_dir / "initialize" / "initialized.complete"
 
     def initialize_outputs() -> None:
         ensure_directory(derivative_root)
@@ -177,14 +182,14 @@ def plan_initialization(
         ),
         "configuration_fingerprint": selected_configuration_fingerprint(),
     }
-    configuration_snapshot = opts.work_dir / "configuration.json"
+    configuration_snapshot = opts.work_dir / "configuration" / "configuration.json"
 
     def scientific_snapshot(recorded: dict) -> dict:
         if isinstance(recorded.get("configuration"), dict):
             recorded["configuration"] = scientific_values("func", recorded["configuration"])
         return recorded
 
-    dependency_check = opts.work_dir / "dependencies.complete"
+    dependency_check = opts.work_dir / "dependencies" / "dependencies.complete"
 
     def check_dependencies() -> None:
         require_commands(required_commands)
@@ -262,7 +267,7 @@ def plan_input_preparation(
         motion_step, marss_motion = create_marss_motion_step(
             run_child=run_child,
             source_bold=processing_bold,
-            work_dir=marss_dir / "motion",
+            work_dir=opts.work_dir / "marss-motion",
             env=environment,
             force=opts.overwrite,
         )
@@ -288,7 +293,7 @@ def plan_input_preparation(
     gradient_directory: Path | None = None
     bold_resolution = gradient_resolutions["epi"]
     if bold_resolution.applied:
-        gradient_directory = opts.work_dir / "gradient_unwarping" / "bold"
+        gradient_directory = opts.work_dir / "gradient-bold"
         corrected_bold = gradient_directory / f"{run_stem}_desc-gradientCorrected_bold.nii.gz"
         gradient_relative_warp = gradient_directory / f"{run_stem}_gradient_warp.nii.gz"
         steps.append(
@@ -310,7 +315,7 @@ def plan_input_preparation(
         resolution = gradient_resolutions[kind]
         if source is None or not resolution.applied:
             return source, None
-        directory = opts.work_dir / "gradient_unwarping" / kind
+        directory = opts.work_dir / f"gradient-{kind}"
         corrected = directory / source.name
         stem = nifti_stem(source)
         return corrected, create_gradient_unwarping_step(
@@ -374,8 +379,12 @@ def plan_reference_preparation(
 
     gradient_afni_warp: Path | None = None
     if gradient_relative_warp is not None and gradient_directory is not None:
-        gradient_world_warp = gradient_directory / f"{run_stem}_gradient_world.nii.gz"
-        gradient_afni_warp = gradient_directory / f"{run_stem}_gradient_afni_lps.nii.gz"
+        gradient_world_warp = (
+            opts.work_dir / "gradient-bold-world" / f"{run_stem}_gradient_world.nii.gz"
+        )
+        gradient_afni_warp = (
+            opts.work_dir / "gradient-bold-afni" / f"{run_stem}_gradient_afni_lps.nii.gz"
+        )
         steps.extend(
             (
                 _create_world_warp_step(
@@ -578,9 +587,10 @@ def plan_publication(
         )
         motion_indices: list[int] = []
         classified = (
-            aroma_t1_dir / "aroma/classified_motion_ICs.txt"
+            _ica_step(aroma_t1_dir, "melodic") / "classified_motion_ICs.txt"
             if policy.classifier == "ica_aroma"
-            else aroma_t1_dir / "cicada/classification/cicada_python/noise_components.txt"
+            else _ica_step(aroma_t1_dir, "cicada-classification")
+            / "classification/cicada_python/noise_components.txt"
         )
         if policy.ica_enabled and classified.is_file():
             try:
@@ -731,11 +741,13 @@ def plan_surface_outputs(
         layout.preproc_fsnative
         if policy.want_fsnative
         else {
-            "L": layout.surf_dir
+            "L": opts.work_dir
+            / "surface-fsnative-L"
             / _with_suffix(
                 f"{layout.run_base}_space-fsnative_hemi-L", "_desc-preproc_internal.func.gii"
             ),
-            "R": layout.surf_dir
+            "R": opts.work_dir
+            / "surface-fsnative-R"
             / _with_suffix(
                 f"{layout.run_base}_space-fsnative_hemi-R", "_desc-preproc_internal.func.gii"
             ),
@@ -756,13 +768,21 @@ def plan_surface_outputs(
             )
             if policy.want_fsaverage:
                 if anatomical_domain.lesion_aware:
-                    resampled = layout.surf_dir / _with_suffix(
-                        f"{layout.run_base}_space-{policy.fsaverage_space}_hemi-{hemi}",
-                        "_desc-preproc_unmasked.func.gii",
+                    resampled = (
+                        opts.work_dir
+                        / f"surface-fsaverage-{hemi}"
+                        / _with_suffix(
+                            f"{layout.run_base}_space-{policy.fsaverage_space}_hemi-{hemi}",
+                            "_desc-preproc_unmasked.func.gii",
+                        )
                     )
-                    valid_roi = layout.surf_dir / _with_suffix(
-                        f"{layout.run_base}_space-{policy.fsaverage_space}_hemi-{hemi}",
-                        "_desc-validAnatomicalDomain_roi.shape.gii",
+                    valid_roi = (
+                        opts.work_dir
+                        / f"surface-fsaverage-{hemi}"
+                        / _with_suffix(
+                            f"{layout.run_base}_space-{policy.fsaverage_space}_hemi-{hemi}",
+                            "_desc-validAnatomicalDomain_roi.shape.gii",
+                        )
                     )
                     steps.append(
                         _create_wb_metric_resample_step(
@@ -882,7 +902,7 @@ def plan_confounds_and_ica(
                     step_name="Finalize BOLD-Readout SDC Warp",
                 )
             )
-        jac_sbref = layout.sdc_dir / f"Jacobian_{reg_ref_tag}Space.nii.gz"
+        jac_sbref = opts.work_dir / "sdc-jacobian" / f"Jacobian_{reg_ref_tag}Space.nii.gz"
         if opts.use_jacobian:
             steps.append(
                 create_copy_nifti_step(
@@ -914,7 +934,7 @@ def plan_confounds_and_ica(
     if policy.ica_enabled:
         steps.append(
             create_copy_nifti_step(
-                src=aroma_t1_dir / "aroma" / "melodic.ica" / "melodic_IC.nii.gz",
+                src=_ica_step(aroma_t1_dir, "melodic") / "melodic.ica" / "melodic_IC.nii.gz",
                 dst=layout.melodic_ic_t1_out,
                 force=opts.overwrite,
                 step_name="Finalize ICA-AROMA Derivative",
@@ -1030,7 +1050,7 @@ def plan_space_outputs(
             ref_img, warp_img = t1_ref, warp_sbref2t1_refined
             aroma_out_4d, aroma_out_mean, aroma_work = aroma_clean, aroma_clean_mean, aroma_t1_dir
             final_dst = layout.preproc_t1
-            resampling_work = opts.work_dir / "resampling_t1w"
+            resampling_space = "t1w"
         else:
             raw_4d, mean_3d, mask_3d = epi_mni, layout.epi_mean_mni, layout.anat_brain_mask_in_mni
             ref_img, warp_img = layout.mni_ref, layout.warp_epi2mni
@@ -1040,7 +1060,7 @@ def plan_space_outputs(
                 aroma_mni_dir,
             )
             final_dst = layout.preproc_mni
-            resampling_work = opts.work_dir / "resampling_mni"
+            resampling_space = "mni"
 
         space_name = (
             f"Output Space: {space}"
@@ -1048,8 +1068,8 @@ def plan_space_outputs(
             else "Preparing Required T1w Source"
         )
         LOG.info("Constructing %s", space_name)
-        world_warp = resampling_work / "warp_world.nii.gz"
-        afni_warp = resampling_work / "warp_afni_lps.nii.gz"
+        world_warp = opts.work_dir / f"resampling-{resampling_space}-world" / "warp_world.nii.gz"
+        afni_warp = opts.work_dir / f"resampling-{resampling_space}-afni" / "warp_afni_lps.nii.gz"
         steps.append(
             _create_world_warp_step(
                 run_child=run_child,
@@ -1104,23 +1124,25 @@ def plan_space_outputs(
         final_4d = raw_4d
         final_mean = mean_3d
         if policy.ica_enabled:
-            support_brain = aroma_work / "epi_support_bet.nii.gz"
-            support_mask = aroma_work / "epi_support_bet_mask.nii.gz"
-            regression_mask = aroma_work / "regression_mask.nii.gz"
-            policy_path = aroma_work / f"{policy.classifier}_policy.json"
+            support_brain = _ica_step(aroma_work, "bet") / "epi_support_bet.nii.gz"
+            support_mask = _ica_step(aroma_work, "bet") / "epi_support_bet_mask.nii.gz"
+            regression_mask = _ica_step(aroma_work, "regression-mask") / "regression_mask.nii.gz"
+            policy_path = _ica_step(aroma_work, "policy") / f"{policy.classifier}_policy.json"
             steps.append(
                 _create_epi_support_step(
                     epi_mean=mean_3d,
                     support_brain=support_brain,
                     support_mask=support_mask,
-                    work_dir=aroma_work,
+                    work_dir=_ica_step(aroma_work, "bet"),
                     env=env,
                     force=opts.overwrite,
                 )
             )
             if space == "T1w":
-                melodic_mask = aroma_work / "melodic_mask.nii.gz"
-                melodic_input = aroma_work / "melodic_input_smooth6mm.nii.gz"
+                melodic_mask = _ica_step(aroma_work, "melodic-mask") / "melodic_mask.nii.gz"
+                melodic_input = (
+                    _ica_step(aroma_work, "melodic-input") / "melodic_input_smooth6mm.nii.gz"
+                )
                 steps.append(
                     _create_dilated_anatomical_mask_step(
                         anatomical_mask=mask_3d,
@@ -1149,9 +1171,8 @@ def plan_space_outputs(
                         force=opts.overwrite,
                     )
                 )
-                aroma_anat = aroma_work / "anat"
-                t1_to_mni_itk = aroma_anat / "t1_to_mni_itk_warp.nii.gz"
-                t1_to_mni_warp = aroma_anat / "t1_to_mni_warp.nii.gz"
+                t1_to_mni_itk = _ica_step(aroma_work, "t1-to-mni-itk") / "t1_to_mni_itk_warp.nii.gz"
+                t1_to_mni_warp = _ica_step(aroma_work, "t1-to-mni") / "t1_to_mni_warp.nii.gz"
                 steps.append(
                     _create_ants_composite_to_itk_warp_step(
                         composite_xfm=policy.t1_to_mni_xfm,
@@ -1170,9 +1191,9 @@ def plan_space_outputs(
                         force=opts.overwrite,
                     )
                 )
-                identity_transform = aroma_work / "epi_in_t1_identity.mat"
+                identity_transform = _ica_step(aroma_work, "identity") / "epi_in_t1_identity.mat"
                 steps.append(create_identity_transform_step(identity_transform))
-                aroma_dir = aroma_work / "aroma"
+                aroma_dir = _ica_step(aroma_work, "melodic")
                 melodic_dir = aroma_dir / "melodic.ica"
                 melodic_products = (
                     melodic_dir / "melodic_IC.nii.gz",
@@ -1238,8 +1259,8 @@ def plan_space_outputs(
                 if policy.classifier == "cicada":
                     if opts.container is None:
                         raise SystemExit("CICADA requires the configured FSL container.")
-                    cicada_root = aroma_work / "cicada"
-                    cicada_metrics = cicada_root / "motion_metrics.tsv"
+                    cicada_root = _ica_step(aroma_work, "cicada-classification")
+                    cicada_metrics = _ica_step(aroma_work, "cicada-metrics") / "motion_metrics.tsv"
                     cicada_task = cicada_root / "classification"
                     cicada_adapter = cicada_root / "melodic_mni"
                     cicada_manifest = cicada_root / "classification.json"
@@ -1287,7 +1308,7 @@ def plan_space_outputs(
                     )
                     classified_components = cicada_task / "cicada_python/noise_components.txt"
                     classifier_policy = cicada_manifest
-                    regression_dir = aroma_work / "regression"
+                    regression_dir = _ica_step(aroma_work, "regression")
                     denoised_outputs = (
                         regression_dir
                         / (
@@ -1314,7 +1335,9 @@ def plan_space_outputs(
                         )
                     )
                 cleaned_epi = (
-                    aroma_work / "regression" if policy.classifier == "cicada" else aroma_dir
+                    _ica_step(aroma_work, "regression")
+                    if policy.classifier == "cicada"
+                    else aroma_dir
                 ) / (
                     "denoised_func_data_aggr.nii.gz"
                     if policy.denoise_type == "aggr"
@@ -1354,17 +1377,18 @@ def plan_space_outputs(
                 final_4d = aroma_out_4d
                 final_mean = aroma_out_mean
             else:
-                shared_aroma_dir = aroma_t1_dir / "aroma"
+                shared_aroma_dir = _ica_step(aroma_t1_dir, "melodic")
                 shared_mixing = shared_aroma_dir / "melodic.ica" / "melodic_mix"
                 shared_classified = (
                     shared_aroma_dir / "classified_motion_ICs.txt"
                     if policy.classifier == "ica_aroma"
-                    else aroma_t1_dir / "cicada/classification/cicada_python/noise_components.txt"
+                    else _ica_step(aroma_t1_dir, "cicada-classification")
+                    / "classification/cicada_python/noise_components.txt"
                 )
                 shared_policy = (
-                    aroma_t1_dir / "ica_aroma_policy.json"
+                    _ica_step(aroma_t1_dir, "policy") / "ica_aroma_policy.json"
                     if policy.classifier == "ica_aroma"
-                    else aroma_t1_dir / "cicada/classification.json"
+                    else _ica_step(aroma_t1_dir, "cicada-classification") / "classification.json"
                 )
                 steps.append(
                     _create_dilated_anatomical_mask_step(
@@ -1376,7 +1400,7 @@ def plan_space_outputs(
                         force=opts.overwrite,
                     )
                 )
-                aroma_dir = aroma_work / "aroma"
+                aroma_dir = _ica_step(aroma_work, "regression")
                 denoised_outputs = [
                     aroma_dir
                     / (
@@ -1607,7 +1631,7 @@ def plan_anatomical_refinement(
     Without refinement, the base warps pass through unchanged."""
     steps: list[Step] = []
     if policy.do_refinement:
-        syn_work = layout.reg_dir / "ants_syn_refine"
+        syn_work = opts.work_dir / "reg-syn-refine"
         steps.append(
             create_n4_bias_correction_step(
                 in_img=base_ref_in_t1,
@@ -1734,13 +1758,13 @@ def plan_registration(
     if policy.use_syn_fallback:
         assert reg_ref_dist_ref is not None and epi_mc_ref is not None
         syn_moving = reg_ref_dist_ref
-        syn_work = layout.reg_dir / "ants_syn"
+        syn_work = opts.work_dir / "reg-syn"
         fallback_rigid_step = _create_synbold_rigid_registration_step(
             run_child=run_child,
             distorted_reference=syn_moving,
             anatomical_t1=t1_ref,
             anatomical_mask=layout.syn_fixed_mask,
-            work_dir=layout.reg_dir / "whole_brain_rigid",
+            work_dir=opts.work_dir / "reg-rigid" / "whole_brain_rigid",
             env=env,
             max_translation_mm=opts.synbold_max_rigid_translation_mm,
             max_rotation_degrees=opts.synbold_max_rigid_rotation_degrees,
@@ -2049,8 +2073,8 @@ def plan_distortion_correction(
 
         topup_label = "fieldmap" if policy.use_fieldmap_sdc else "synbold_disco"
         topup_work_dir = opts.work_dir / f"topup_{topup_label}_native"
-        reg_dat = layout.reg_dir / f"{run_stem}_{reg_ref_tag}2t1.dat"
-        fsl_mat = layout.reg_dir / f"{run_stem}_{reg_ref_tag}2t1.mat"
+        reg_dat = layout.reg_path(f"{run_stem}_{reg_ref_tag}2t1.dat")
+        fsl_mat = layout.reg_path(f"{run_stem}_{reg_ref_tag}2t1.mat")
         raw_epi_ped = policy.epi_input_meta.get("PhaseEncodingDirection")
         epi_ped = str(raw_epi_ped).strip() if raw_epi_ped is not None else ""
         if not epi_ped:
@@ -2068,8 +2092,7 @@ def plan_distortion_correction(
                     "SynBOLD-DisCo requires TotalReadoutTime, or EffectiveEchoSpacing with "
                     "a usable phase-encoding matrix size in the effective BIDS metadata."
                 )
-            synbold_work = opts.work_dir / "synbold_disco"
-            t1_brain = synbold_work / "T1_brain.nii.gz"
+            t1_brain = opts.work_dir / "synbold-t1" / "T1_brain.nii.gz"
             t1_brain_cmd = [
                 "fslmaths",
                 str(policy.registration_t1),
@@ -2096,7 +2119,7 @@ def plan_distortion_correction(
                 distorted_reference=reg_ref_dist_ref,
                 anatomical_t1=policy.registration_t1,
                 anatomical_mask=policy.anat_brain_mask,
-                work_dir=synbold_work / "rigid_registration",
+                work_dir=opts.work_dir / "synbold-rigid",
                 env=env,
                 max_translation_mm=opts.synbold_max_rigid_translation_mm,
                 max_rotation_degrees=opts.synbold_max_rigid_rotation_degrees,
@@ -2113,7 +2136,7 @@ def plan_distortion_correction(
                 image=synbold_image,
                 license_file=opts.synbold_disco_license,
                 engine=opts.synbold_disco_engine,
-                work_dir=synbold_work,
+                work_dir=opts.work_dir / "synbold-synthesis",
                 force=opts.overwrite,
             )
             steps.append(synthetic_step)
@@ -2137,11 +2160,13 @@ def plan_distortion_correction(
                 volumes_b=1,
             )
             steps.append(topup_native.step)
-            se2sbref_mat = opts.work_dir / "pose" / f"se2{reg_ref_tag}_6dof.mat"
+            se2sbref_mat = opts.work_dir / "pose-se-to-ref" / f"se2{reg_ref_tag}_6dof.mat"
             steps.append(create_identity_transform_step(se2sbref_mat))
-            sbref2se_mat = opts.work_dir / "pose" / f"{reg_ref_tag}2se_6dof.mat"
+            sbref2se_mat = opts.work_dir / "pose-ref-to-se" / f"{reg_ref_tag}2se_6dof.mat"
             steps.append(create_identity_transform_step(sbref2se_mat))
-            warp_sbref = layout.sdc_dir / f"WarpField_{reg_ref_tag}Space.nii.gz"
+            warp_sbref = (
+                opts.work_dir / "sdc-reference-warp" / f"WarpField_{reg_ref_tag}Space.nii.gz"
+            )
             steps.append(
                 create_copy_nifti_step(
                     src=topup_native.dfout,
@@ -2240,7 +2265,7 @@ def plan_distortion_correction(
                     f"Functional reference PE direction {reg_ref_ped!r} does not match "
                     f"the canonical fieldmap pair ({ped_a!r}, {ped_b!r})."
                 )
-            se_match_ref = opts.work_dir / "pose" / "se_match_ref.nii.gz"
+            se_match_ref = opts.work_dir / "pose-se-match" / "se_match_ref.nii.gz"
             steps.append(
                 create_nifti_volume_extraction_step(
                     img=matching_se,
@@ -2254,10 +2279,10 @@ def plan_distortion_correction(
                     ),
                 )
             )
-            se2sbref_mat = opts.work_dir / "pose" / f"se2{reg_ref_tag}_6dof.mat"
-            sbref2se_mat = opts.work_dir / "pose" / f"{reg_ref_tag}2se_6dof.mat"
+            se2sbref_mat = opts.work_dir / "pose-se-to-ref" / f"se2{reg_ref_tag}_6dof.mat"
+            sbref2se_mat = opts.work_dir / "pose-ref-to-se" / f"{reg_ref_tag}2se_6dof.mat"
             pose_work = se2sbref_mat.parent / f"{se2sbref_mat.stem}_qc"
-            pose_mask = pose_work / "fixed_support_mask.nii.gz"
+            pose_mask = opts.work_dir / "pose-support-mask" / "fixed_support_mask.nii.gz"
             steps.append(
                 create_image_support_mask_step(
                     image=reg_ref_dist_ref,
@@ -2292,7 +2317,9 @@ def plan_distortion_correction(
                 topup_native.rbmout,
                 index_1based=matching_index_1based,
             )
-            reg_ref_to_topup_mat = opts.work_dir / "pose" / f"{reg_ref_tag}2topup_6dof.mat"
+            reg_ref_to_topup_mat = (
+                opts.work_dir / "pose-ref-to-topup" / f"{reg_ref_tag}2topup_6dof.mat"
+            )
             steps.append(
                 _create_concat_mats_step(
                     first=matching_motion_mat,
@@ -2302,7 +2329,9 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            topup_to_reg_ref_mat = opts.work_dir / "pose" / f"topup2{reg_ref_tag}_6dof.mat"
+            topup_to_reg_ref_mat = (
+                opts.work_dir / "pose-topup-to-ref" / f"topup2{reg_ref_tag}_6dof.mat"
+            )
             steps.append(
                 _create_invert_mat_step(
                     mat=reg_ref_to_topup_mat,
@@ -2312,7 +2341,7 @@ def plan_distortion_correction(
                 )
             )
 
-            corrected_se_median = topup_work_dir / "se_unwarped_median.nii.gz"
+            corrected_se_median = opts.work_dir / "topup-se-median" / "se_unwarped_median.nii.gz"
             corrected_se_cmd = [
                 "fslmaths",
                 str(topup_native.iout),
@@ -2331,10 +2360,14 @@ def plan_distortion_correction(
             )
 
             registration_shift_vox = (
-                topup_work_dir / f"{reg_ref_tag}_registrationReadout_shift_vox.nii.gz"
+                opts.work_dir
+                / "topup-ref-shift"
+                / f"{reg_ref_tag}_registrationReadout_shift_vox.nii.gz"
             )
             registration_warp_topup = (
-                topup_work_dir / f"WarpField_{reg_ref_tag}_registrationReadout.nii.gz"
+                opts.work_dir
+                / "topup-ref-warp"
+                / f"WarpField_{reg_ref_tag}_registrationReadout.nii.gz"
             )
             steps.append(
                 _create_target_shift_step(
@@ -2358,7 +2391,11 @@ def plan_distortion_correction(
                 )
             )
 
-            initial_dc_topup = topup_work_dir / f"{reg_ref_tag}_dc_initial_topupSpace.nii.gz"
+            initial_dc_topup = (
+                opts.work_dir
+                / "topup-ref-initial-dc"
+                / f"{reg_ref_tag}_dc_initial_topupSpace.nii.gz"
+            )
             steps.append(
                 _create_applywarp_step(
                     in_img=reg_ref_dist_ref,
@@ -2370,10 +2407,16 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            postdc_refine_mat = opts.work_dir / "pose" / f"{reg_ref_tag}2topup_postdc_6dof.mat"
-            postdc_registered = topup_work_dir / f"{reg_ref_tag}_dc_postRigid_topupSpace.nii.gz"
+            postdc_refine_mat = (
+                opts.work_dir / "pose-postdc-refine" / f"{reg_ref_tag}2topup_postdc_6dof.mat"
+            )
+            postdc_registered = (
+                opts.work_dir
+                / "pose-postdc-refine"
+                / f"{reg_ref_tag}_dc_postRigid_topupSpace.nii.gz"
+            )
             postdc_refine_qc_path = (
-                opts.work_dir / "pose" / f"{reg_ref_tag}2topup_postdc_6dof_qc.json"
+                opts.work_dir / "pose-postdc-refine" / f"{reg_ref_tag}2topup_postdc_6dof_qc.json"
             )
             steps.append(
                 _create_local_rigid_refinement_step(
@@ -2389,7 +2432,9 @@ def plan_distortion_correction(
             )
             postdc_refine_qc = postdc_refine_qc_path
             topup_to_reg_ref_refined_mat = (
-                opts.work_dir / "pose" / f"topup2{reg_ref_tag}_postdcRefined_6dof.mat"
+                opts.work_dir
+                / "pose-topup-to-ref-refined"
+                / f"topup2{reg_ref_tag}_postdcRefined_6dof.mat"
             )
             steps.append(
                 _create_concat_mats_step(
@@ -2401,8 +2446,7 @@ def plan_distortion_correction(
                 )
             )
 
-            pe_work = topup_work_dir / "pe_residual_to_corrected_se"
-            pe_overlap = pe_work / "overlap_mask.nii.gz"
+            pe_overlap = opts.work_dir / "pe-overlap" / "overlap_mask.nii.gz"
             steps.append(
                 create_native_overlap_mask_step(
                     images=[postdc_registered, corrected_se_median],
@@ -2413,10 +2457,9 @@ def plan_distortion_correction(
                 )
             )
             pe_frame = _ants_pe_aligned_frame(inputs.epi, reg_ref_ped)
-            pe_aligned_dir = pe_work / "pe_aligned"
-            pe_moving = pe_aligned_dir / "moving_reference.nii.gz"
-            pe_fixed = pe_aligned_dir / "fixed_corrected_se.nii.gz"
-            pe_mask = pe_aligned_dir / "overlap_mask.nii.gz"
+            pe_moving = opts.work_dir / "pe-aligned-moving" / "moving_reference.nii.gz"
+            pe_fixed = opts.work_dir / "pe-aligned-fixed" / "fixed_corrected_se.nii.gz"
+            pe_mask = opts.work_dir / "pe-aligned-mask" / "overlap_mask.nii.gz"
             steps.append(
                 _create_nifti_in_ants_frame_step(
                     source=postdc_registered,
@@ -2445,7 +2488,7 @@ def plan_distortion_correction(
                 run_child=run_child,
                 moving_img=pe_moving,
                 fixed_img=pe_fixed,
-                work_dir=pe_aligned_dir / "ants",
+                work_dir=opts.work_dir / "pe-ants",
                 out_prefix="PEResidual_",
                 env=env,
                 force=opts.overwrite,
@@ -2460,7 +2503,7 @@ def plan_distortion_correction(
                 restrict_deformation=pe_frame.restriction,
             )
             steps.append(pe_registration.step)
-            pe_residual_itk = pe_work / "residual_itk_warp.nii.gz"
+            pe_residual_itk = opts.work_dir / "pe-residual-itk" / "residual_itk_warp.nii.gz"
             steps.append(
                 _create_restore_ants_warp_step(
                     aligned_warp=pe_registration.forward_transform,
@@ -2470,7 +2513,7 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            pe_residual_fnirt = pe_work / "residual_fnirt_warp.nii.gz"
+            pe_residual_fnirt = opts.work_dir / "pe-residual-fnirt" / "residual_fnirt_warp.nii.gz"
             steps.append(
                 _create_wb_convert_itk_warp_to_fnirt_step(
                     itk_warp=pe_residual_itk,
@@ -2499,7 +2542,9 @@ def plan_distortion_correction(
             }
 
             registration_rigid_warp_topup = (
-                topup_work_dir / f"WarpField_{reg_ref_tag}_registrationReadout_postRigid.nii.gz"
+                opts.work_dir
+                / "topup-ref-warp-rigid"
+                / f"WarpField_{reg_ref_tag}_registrationReadout_postRigid.nii.gz"
             )
             steps.append(
                 _create_convertwarp_postmat_step(
@@ -2512,7 +2557,9 @@ def plan_distortion_correction(
                 )
             )
             registration_complete_warp_topup = (
-                topup_work_dir / f"WarpField_{reg_ref_tag}_registrationReadout_complete.nii.gz"
+                opts.work_dir
+                / "topup-ref-warp-complete"
+                / f"WarpField_{reg_ref_tag}_registrationReadout_complete.nii.gz"
             )
             steps.append(
                 _create_convertwarp_merge_warps_step(
@@ -2524,7 +2571,9 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            warp_sbref = layout.sdc_dir / f"WarpField_{reg_ref_tag}Space.nii.gz"
+            warp_sbref = (
+                opts.work_dir / "sdc-reference-warp" / f"WarpField_{reg_ref_tag}Space.nii.gz"
+            )
             steps.append(
                 _create_convertwarp_conjugate_affine_step(
                     ref=reg_ref_dist_ref,
@@ -2546,8 +2595,10 @@ def plan_distortion_correction(
             )
             steps.append(bold_ref_to_topup_step)
             bold_ref_to_topup_mat = bold_ref_to_topup_step.outputs[0]
-            bold_shift_vox = topup_work_dir / "bold_target_shift_vox.nii.gz"
-            bold_warp_topup = topup_work_dir / "WarpField_bold_targetReadout.nii.gz"
+            bold_shift_vox = opts.work_dir / "topup-bold-shift" / "bold_target_shift_vox.nii.gz"
+            bold_warp_topup = (
+                opts.work_dir / "topup-bold-warp" / "WarpField_bold_targetReadout.nii.gz"
+            )
             steps.append(
                 _create_target_shift_step(
                     field_hz=topup_native.field_hz,
@@ -2569,7 +2620,9 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            bold_rigid_warp_topup = topup_work_dir / "WarpField_bold_postRigid.nii.gz"
+            bold_rigid_warp_topup = (
+                opts.work_dir / "topup-bold-warp-rigid" / "WarpField_bold_postRigid.nii.gz"
+            )
             steps.append(
                 _create_convertwarp_postmat_step(
                     ref=corrected_se_median,
@@ -2580,7 +2633,9 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            bold_complete_warp_topup = topup_work_dir / "WarpField_bold_complete.nii.gz"
+            bold_complete_warp_topup = (
+                opts.work_dir / "topup-bold-warp-complete" / "WarpField_bold_complete.nii.gz"
+            )
             steps.append(
                 _create_convertwarp_merge_warps_step(
                     ref=corrected_se_median,
@@ -2591,7 +2646,7 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            warp_bold_to_reg_ref = layout.sdc_dir / "WarpField_boldToRegRef.nii.gz"
+            warp_bold_to_reg_ref = opts.work_dir / "sdc-bold-warp" / "WarpField_boldToRegRef.nii.gz"
             steps.append(
                 _create_convertwarp_conjugate_affine_step(
                     ref=reg_ref_dist_ref,
@@ -2637,7 +2692,7 @@ def plan_distortion_correction(
                 "FinalInterpolationCount": 1,
             }
 
-        reg_ref_dc = layout.sdc_dir / f"{reg_ref_tag}_dc.nii.gz"
+        reg_ref_dc = opts.work_dir / "sdc-reference-corrected" / f"{reg_ref_tag}_dc.nii.gz"
         steps.append(
             _create_applywarp_step(
                 in_img=reg_ref_dist_ref,
@@ -2649,11 +2704,13 @@ def plan_distortion_correction(
             )
         )
         if opts.use_jacobian:
-            jac_sbref = layout.sdc_dir / f"Jacobian_{reg_ref_tag}Space.nii.gz"
-            jacobian_temporary = jac_sbref.parent / (
-                jac_sbref.name.replace(".nii.gz", "") + "_tmp8.nii.gz"
+            jac_sbref = opts.work_dir / "sdc-jacobian" / f"Jacobian_{reg_ref_tag}Space.nii.gz"
+            jacobian_temporary = (
+                opts.work_dir
+                / "sdc-jacobian-raw"
+                / (jac_sbref.name.replace(".nii.gz", "") + "_tmp8.nii.gz")
             )
-            jacobian_junk = jac_sbref.parent / "junk_warp.nii.gz"
+            jacobian_junk = jacobian_temporary.parent / "junk_warp.nii.gz"
             steps.append(
                 _create_warp_jacobian_step(
                     warp=warp_sbref,
@@ -2675,7 +2732,9 @@ def plan_distortion_correction(
                     force=opts.overwrite,
                 )
             )
-            reg_ref_dc_jac = layout.sdc_dir / f"{reg_ref_tag}_dc_jac.nii.gz"
+            reg_ref_dc_jac = (
+                opts.work_dir / "sdc-reference-jacobian" / f"{reg_ref_tag}_dc_jac.nii.gz"
+            )
             jac_cmd = ["fslmaths", str(reg_ref_dc), "-mul", str(jac_sbref), str(reg_ref_dc_jac)]
             steps.append(
                 Step.command_step(
@@ -2755,7 +2814,7 @@ def plan_t1_reference(
     """Declare the T1w output grid, the BBR reference, and the registration masks and targets."""
     steps: list[Step] = []
     if opts.output_grid == "t1_epi_vox":
-        t1_ref = layout.reg_dir / f"{run_stem}_t1_grid_epi_vox.nii.gz"
+        t1_ref = layout.reg_path(f"{run_stem}_t1_grid_epi_vox.nii.gz")
         steps.append(
             _create_t1_epi_vox_target_step(
                 t1_image=policy.registration_t1,
@@ -2766,7 +2825,7 @@ def plan_t1_reference(
             )
         )
     else:
-        t1_ref = layout.reg_dir / f"{run_stem}_t1_native.nii.gz"
+        t1_ref = layout.reg_path(f"{run_stem}_t1_native.nii.gz")
         steps.append(
             _create_t1_native_target_step(
                 t1_image=policy.registration_t1,

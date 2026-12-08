@@ -286,7 +286,7 @@ def test_functional_graph_reads_raw_fieldmap_geometry_before_gradient_steps(
     topup = next(
         step for step in graph.steps if step.name == "TOPUP Distortion Estimation Directory"
     )
-    assert all("gradient_unwarping" in str(path) for path in topup.inputs)
+    assert all(path.parent.name.startswith("gradient-") for path in topup.inputs)
 
 
 def test_functional_graph_accepts_existing_marss_passthrough_alias(functional_case):
