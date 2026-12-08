@@ -874,10 +874,13 @@ def test_viz_serves_analysis_viewers_and_only_published_outputs(study_roots, ups
             upstream_outputs = json.loads(response.read())
         assert upstream_outputs and all(entry["participant"] for entry in upstream_outputs)
         first = upstream_outputs[0]
-        assert status(
-            f"/api/analysis/file?analysis=s1/similarity&project=p1"
-            f"&participant={first['participant']}&file={first['file']}"
-        ) == 200
+        assert (
+            status(
+                f"/api/analysis/file?analysis=s1/similarity&project=p1"
+                f"&participant={first['participant']}&file={first['file']}"
+            )
+            == 200
+        )
         assert status("/api/analysis/outputs?analysis=s1/missing") == 404
         assert status("/api/analysis/outputs?analysis=s2/group") == 404
         assert status("/api/template-mesh?space=fsLR&hemi=L&kind=pial") == 400
