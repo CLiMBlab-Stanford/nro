@@ -1891,8 +1891,18 @@ def test_missing_public_output_still_reruns_its_step(tmp_path: Path) -> None:
     assert actions == ["side"]
 
 
-def _layout_runner(tmp_path: Path, actions: list[str], *, fail: str | None = None):
-    """Build A -> (B, Side), B -> Publish with one work directory per step."""
+def _layout_runner(
+    tmp_path: Path,
+    actions: list[str],
+    *,
+    fail: str | None = None,
+    shared: bool | None = None,
+):
+    """Build A -> (B, Side), B -> Publish with one work directory per step.
+
+    With ``shared``, A and B write into one directory, which the runner is
+    told they share only when ``shared`` is true.
+    """
     from nro.orchestration.branches import BranchPaths
     from nro.orchestration.execution_context import ExecutionContext
 
@@ -1911,9 +1921,11 @@ def _layout_runner(tmp_path: Path, actions: list[str], *, fail: str | None = Non
     step_directory = runner.declare_work_root(
         tmp_path / "WORK" / "proj" / "derivatives" / "nro" / "run"
     )
+    if shared:
+        runner.share_work_directory("tree")
     files = {
-        "a": step_directory("step-a") / "a.txt",
-        "b": runner.work_directory("step-b") / "b.txt",
+        "a": step_directory("tree" if shared is not None else "step-a") / "a.txt",
+        "b": runner.work_directory("tree" if shared is not None else "step-b") / "b.txt",
         "out": public / "out.txt",
         "side": public / "side.txt",
     }
@@ -2002,6 +2014,46 @@ def test_failed_attempt_keeps_unreleased_intermediates(tmp_path: Path, monkeypat
         _run_layout(tmp_path, monkeypatch, "0", fail="side")
     files = _layout_runner(tmp_path, [])[1]
     assert files["a"].is_file() and files["b"].is_file()
+
+
+def test_steps_share_a_work_directory_only_when_declared(tmp_path: Path) -> None:
+    runner, _ = _layout_runner(tmp_path, [], shared=False)
+    with pytest.raises(ValueError, match="share step directory 'tree'"):
+        runner._graph.freeze()
+    runner, _ = _layout_runner(tmp_path / "declared", [], shared=True)
+    runner._graph.freeze()
+
+
+def test_shared_work_directory_is_kept_while_any_owner_is_skipped(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("NRO_RETENTION_LEVEL", "all")
+    runner, files = _layout_runner(tmp_path, [], shared=True)
+    with runner.run_context():
+        runner.execute()
+    for name in ("out", "b"):
+        files[name].unlink()
+
+    monkeypatch.setenv("NRO_RETENTION_LEVEL", "0")
+    actions: list[str] = []
+    runner, files = _layout_runner(tmp_path, actions, shared=True)
+    with runner.run_context():
+        runner.execute()
+    # B reran without clearing A's file, and A was skipped, so the tree stays.
+    assert actions == ["b", "out"]
+    assert files["a"].is_file() and files["b"].is_file()
+
+    files["side"].unlink()
+    files["out"].unlink()
+    files["b"].unlink()
+    files["a"].unlink()
+    actions = []
+    runner, files = _layout_runner(tmp_path, actions, shared=True)
+    with runner.run_context():
+        runner.execute()
+    assert actions == ["a", "b", "side", "out"]
+    assert not files["a"].parent.exists()
+    assert files["out"].read_text() == "about"
 
 
 def test_work_directory_rejects_keys_that_are_not_one_path_component(tmp_path: Path) -> None:

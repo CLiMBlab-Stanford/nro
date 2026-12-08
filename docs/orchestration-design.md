@@ -332,6 +332,14 @@ clears a step's directory before the step reruns, unless the step sets
 It also removes directories that the attempt's retention level does not keep;
 the retention policy names the module by the prefix of the work item key.
 
+Some tools need one working tree across several steps. The HCP stages behind
+anatomical MSMAll, for example, read and extend one study directory.
+`Runner.share_work_directory(key)` lets every step that writes below `key` own
+it together. The runner never clears a shared directory before a step runs, so
+each step must clean the parts it rewrites. Pruning removes the directory only
+after all of its steps have run in the attempt and their dependents have run or
+been skipped.
+
 A module that moves its files supplies a function that maps old `$NRO_WORK/`
 paths to new ones, so saved contracts keep matching. Steps with moved paths
 accept their current command and parameter signatures once, as after a

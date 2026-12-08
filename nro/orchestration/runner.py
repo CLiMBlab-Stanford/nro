@@ -231,6 +231,20 @@ class Runner:
         graph.layout_move = move_contract_path
         return self._work_directories
 
+    def share_work_directory(self, key: str) -> Path:
+        """Let several steps own the directory for ``key`` together and return it.
+
+        This is for a tool that needs one working tree across several steps,
+        such as a staged pipeline whose stages read and extend each other's
+        files. The runner never clears a shared directory before a step runs;
+        each step cleans the parts it rewrites. Pruning removes the directory
+        only after every step that writes into it has run in the attempt and
+        all of their dependents have run or been skipped.
+        """
+        directory = self.work_directory(key)
+        self._graph.shared_step_keys.add(key)
+        return directory
+
     def work_directory(self, key: str) -> Path:
         """Return the directory for the step named ``key``; see `WorkDirectories`.
 
@@ -419,9 +433,10 @@ class Runner:
     def _reset_work_directory(self, step: Step) -> None:
         """Prepare a running step's work directory.
 
-        The directory is cleared unless the step sets ``reset_directory=False``,
-        so only the step's new files remain, and then created, except for a
-        directory step that owns it, whose tool creates it.
+        The directory is cleared unless the step sets ``reset_directory=False``
+        or shares it with other steps, so only the step's new files remain, and
+        then created, except for a directory step that owns it, whose tool
+        creates it.
         """
         graph = self._graph
         if graph.step_root is None:
@@ -430,7 +445,13 @@ class Runner:
         if key is None:
             return
         directory = Path(graph.step_root) / key
-        if step.reset_directory and directory.is_dir() and not directory.is_symlink():
+        shared = key in graph.shared_step_keys
+        if (
+            step.reset_directory
+            and not shared
+            and directory.is_dir()
+            and not directory.is_symlink()
+        ):
             shutil.rmtree(directory)
         if step.directory is None or Path(step.directory) != directory:
             directory.mkdir(parents=True, exist_ok=True)
@@ -1948,9 +1969,22 @@ class _Pruning:
         key = self.graph.step_key(step_id)
         if key is None or keeps_step(self.module, key, self.level):
             return
-        if any(dependent not in self.finished_steps for dependent in self.dependents[step_id]):
+        owners = (
+            tuple(step.id for step in self.graph.steps_with_key(key))
+            if key in self.graph.shared_step_keys
+            else (step_id,)
+        )
+        # A shared directory also holds the files of its other steps, so it
+        # goes only once all of them ran and released it.
+        if any(owner not in self.ran for owner in owners):
             return
-        self.removed.add(step_id)
+        if any(
+            dependent not in self.finished_steps
+            for owner in owners
+            for dependent in self.dependents[owner]
+        ):
+            return
+        self.removed.update(owners)
         directory = Path(self.graph.step_root) / key
         if directory.is_dir() and not directory.is_symlink():
             shutil.rmtree(directory)
