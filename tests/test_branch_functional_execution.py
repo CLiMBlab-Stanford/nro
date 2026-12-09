@@ -14,6 +14,8 @@ from nro.definitions.runtime import configure
 
 configure({"common": {"qunex_container": "/tmp/qunex.sif"}})
 
+from nro.modules.func import construction as func_construction
+from nro.modules.func import graph_policy as func_graph_policy
 from nro.modules.func import module as func
 from nro.modules.func.config import functional_config_payload
 from nro.orchestration.branches import BranchPaths
@@ -128,7 +130,7 @@ def functional_case(tmp_path, monkeypatch):
     )
     values["synbold_disco_image"].write_bytes(b"test image")
     monkeypatch.setattr(
-        func,
+        func_construction,
         "find_fsaverage_template_surface",
         lambda **kwargs: tmp_path / f"{kwargs['hemi']}.sphere.surf.gii",
     )
@@ -268,7 +270,7 @@ def test_functional_graph_reads_raw_fieldmap_geometry_before_gradient_steps(
         coefficient_sha256="test",
         override_existing_correction=False,
     )
-    monkeypatch.setattr(func, "resolve_gradient_unwarping", lambda *_args, **_kwargs: resolution)
+    monkeypatch.setattr(func_graph_policy, "resolve_gradient_unwarping", lambda *_args, **_kwargs: resolution)
 
     job = func.build_module(
         replace(
@@ -537,7 +539,7 @@ def test_functional_graph_matches_golden_contract(functional_case, monkeypatch, 
             coefficient_sha256="test",
             override_existing_correction=False,
         )
-        monkeypatch.setattr(func, "resolve_gradient_unwarping", lambda *_a, **_k: resolution)
+        monkeypatch.setattr(func_graph_policy, "resolve_gradient_unwarping", lambda *_a, **_k: resolution)
     if settings.get("sdc_method") == "synbold_disco":
         options.synbold_disco_license.write_text("license")
     options = replace(options, **settings)

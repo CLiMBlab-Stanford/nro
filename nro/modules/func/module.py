@@ -29,15 +29,12 @@ from __future__ import annotations
 
 import argparse
 import logging
-import math
 import time
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Optional, Sequence
 
-from nro.definitions.hardware import resolve_gradient_unwarping
 from nro.definitions.runtime import SETTINGS
-from nro.engine.anatomical_domain import load_anatomical_domain
 from nro.engine.container import (
     ContainerSettings,
     add_container_arguments,
@@ -46,21 +43,13 @@ from nro.engine.container import (
 )
 from nro.engine.execution import (
     collect_bind_directories,
-    create_copy_file_step,
-    neuroimaging_environment,
-    require_existing_path,
 )
-from nro.engine.image_paths import nifti_stem, uncompressed_nifti_path
+from nro.engine.image_paths import nifti_stem
 from nro.engine.images import (
     nifti_spatial_shape,
     nifti_volume_count,
 )
-from nro.engine.io import read_json
-from nro.engine.manifests import (
-    require_nested_manifest_output,
-)
 from nro.engine.paths import (
-    anatomical_manifest_path,
     func_session_dir,
     func_subject_dir,
     functional_manifest_path,
@@ -73,7 +62,6 @@ from nro.engine.paths import (
     work_item_work_dir,
 )
 from nro.engine.targets import supported_output_spaces
-from nro.engine.templates import find_fsaverage_template_surface
 from nro.modules.func.resolver import (
     ResolvedFuncRun,
     resolve_func_run_request,
@@ -88,6 +76,7 @@ from .construction import (
     plan_anatomical_refinement,
     plan_confounds_and_ica,
     plan_distortion_correction,
+    plan_fsaverage_spheres,
     plan_initialization,
     plan_input_preparation,
     plan_publication,
@@ -98,17 +87,8 @@ from .construction import (
     plan_surface_outputs,
     plan_t1_reference,
 )
-from .graph_policy import FuncGraphPolicy
+from .graph_policy import FuncGraphPolicy, resolve_input_policy, resolve_output_spaces
 from .layout import FuncLayout
-from .registration_steps import (
-    _create_mris_convert_step,
-)
-from .step_support import (
-    _ica_aroma_output_label,
-    _resolve_fieldmapless_sdc_method,
-    _resolve_sdc_reference_policy,
-    _with_suffix,
-)
 
 LOG = logging.getLogger("func")
 
@@ -132,117 +112,7 @@ def build_module(
             out_dir=execution_context.output_path(opts.out_dir),
             work_dir=execution_context.output_path(opts.work_dir, private=True),
         )
-    classifier = str(opts.ica_classifier).strip().lower()
-    if classifier not in {"none", "ica_aroma", "cicada"}:
-        raise SystemExit(f"Unsupported ICA classifier: {classifier!r}")
-    denoise_type = {
-        "aggressive": "aggr",
-        "nonaggressive": "nonaggr",
-    }.get(str(opts.ica_regression).strip().lower())
-    if denoise_type is None:
-        raise SystemExit(f"Unsupported ICA regression policy: {opts.ica_regression!r}")
-    ica_enabled = classifier != "none"
-    require_existing_path(inputs.epi, "epi")
-    require_existing_path(inputs.epi_json, "epi-json")
-    assert inputs.epi_json is not None
-    epi_metadata_sources = inputs.epi_metadata_sources or (inputs.epi_json,)
-    for source in epi_metadata_sources:
-        require_existing_path(source, "EPI metadata source")
-    epi_input_meta = (
-        dict(inputs.epi_metadata) if inputs.epi_metadata is not None else read_json(inputs.epi_json)
-    )
-    sbref_metadata_sources = inputs.sbref_metadata_sources or (
-        (inputs.sbref_json,) if inputs.sbref_json is not None else ()
-    )
-    se1_metadata_sources = inputs.se1_metadata_sources or (
-        (inputs.se1_json,) if inputs.se1_json is not None else ()
-    )
-    se2_metadata_sources = inputs.se2_metadata_sources or (
-        (inputs.se2_json,) if inputs.se2_json is not None else ()
-    )
-
-    def acquisition_metadata(
-        path: Path | None,
-        explicit: dict[str, Any] | None,
-        sidecar: Path | None,
-    ) -> dict[str, Any]:
-        if path is None:
-            return {}
-        if explicit is not None:
-            return dict(explicit)
-        return read_json(sidecar) if sidecar is not None and sidecar.is_file() else {}
-
-    gradient_resolutions = {
-        "epi": resolve_gradient_unwarping(epi_input_meta, mode=opts.gradient_unwarping),
-        "sbref": resolve_gradient_unwarping(
-            acquisition_metadata(inputs.sbref, inputs.sbref_metadata, inputs.sbref_json),
-            mode=opts.gradient_unwarping,
-        ),
-        "se1": resolve_gradient_unwarping(
-            acquisition_metadata(inputs.se1, inputs.se1_metadata, inputs.se1_json),
-            mode=opts.gradient_unwarping,
-        ),
-        "se2": resolve_gradient_unwarping(
-            acquisition_metadata(inputs.se2, inputs.se2_metadata, inputs.se2_json),
-            mode=opts.gradient_unwarping,
-        ),
-    }
-    gradient_resolution = gradient_resolutions["epi"]
-    if any(resolution.applied for resolution in gradient_resolutions.values()):
-        require_existing_path(opts.gradient_unwarp_image, "gradient-unwarping image")
-    anat_manifest = anatomical_manifest_path(
-        opts.sub_id,
-        project=opts.project,
-        anat_id=opts.anat_id,
-        bids_root=None if execution_context is None else execution_context.paths.bids,
-    )
-    if execution_context is not None:
-        anat_manifest = execution_context.input_path(anat_manifest)
-    if not anat_manifest.exists():
-        raise SystemExit(
-            "Anatomical preprocessing must be completed before functional preprocessing.\n"
-            f"Missing anatomical manifest: {anat_manifest}"
-        )
-    try:
-        anatomical_domain, anat_info = load_anatomical_domain(anat_manifest)
-    except (OSError, ValueError, TypeError) as error:
-        raise SystemExit(str(error)) from error
-    subjects_dir = anatomical_domain.subjects_dir
-    fs_subject = anatomical_domain.fs_subject
-    anat_t1 = anatomical_domain.observed_t1w
-    registration_t1 = anatomical_domain.registration_t1w
-    anat_brain_mask = anatomical_domain.brain_mask
-    anat_mni_template = Path(str(anat_info.get("mni_template", "")).strip())
-    require_existing_path(anat_mni_template, "MNI template from anatomical manifest")
-    t1_to_mni_xfm = require_nested_manifest_output(
-        anat_info,
-        "xfms",
-        "t1w_to_mni",
-        manifest_path=anat_manifest,
-        manifest_name="Anatomical",
-    )
-    require_nested_manifest_output(
-        anat_info,
-        "xfms",
-        "mni_to_t1w",
-        manifest_path=anat_manifest,
-        manifest_name="Anatomical",
-    )
-    fsnative_surfaces = {
-        f"{hemi}.{surface}": anatomical_domain.surfaces[f"{source_hemi}.{surface}"]
-        for hemi, source_hemi in (("L", "lh"), ("R", "rh"))
-        for surface in ("white", "pial", "midthickness")
-    }
-    env = neuroimaging_environment(subjects_dir=subjects_dir)
-    raw_repetition_time = epi_input_meta.get("RepetitionTime")
-    try:
-        repetition_time = float(raw_repetition_time) if raw_repetition_time is not None else None
-    except (TypeError, ValueError):
-        repetition_time = None
-    if repetition_time is not None and (not math.isfinite(repetition_time) or repetition_time <= 0):
-        repetition_time = None
-    if repetition_time is None:
-        raise SystemExit("BOLD metadata require a finite positive RepetitionTime.")
+    resolved = resolve_input_policy(inputs, opts, execution_context)
     binds = collect_bind_directories(
         [
             inputs.sbref,
@@ -253,22 +123,24 @@ def build_module(
             inputs.se2_json,
             inputs.epi_json,
             inputs.sbref_json,
-            *epi_metadata_sources,
-            *sbref_metadata_sources,
-            *se1_metadata_sources,
-            *se2_metadata_sources,
-            anat_t1,
-            registration_t1,
-            anat_brain_mask,
+            *resolved.epi_metadata_sources,
+            *resolved.sbref_metadata_sources,
+            *resolved.se1_metadata_sources,
+            *resolved.se2_metadata_sources,
+            resolved.anat_t1,
+            resolved.registration_t1,
+            resolved.anat_brain_mask,
             opts.ica_aroma_cmd,
-            (subjects_dir if subjects_dir.exists() else None),
-            Path(env["FS_LICENSE"]) if Path(env["FS_LICENSE"]).is_file() else None,
+            (resolved.subjects_dir if resolved.subjects_dir.exists() else None),
+            Path(resolved.env["FS_LICENSE"])
+            if Path(resolved.env["FS_LICENSE"]).is_file()
+            else None,
             opts.out_dir,
             opts.work_dir,
-            opts.gradient_unwarp_image if gradient_resolution.applied else None,
+            opts.gradient_unwarp_image if resolved.gradient_resolution.applied else None,
             *(
                 resolution.coefficients
-                for resolution in gradient_resolutions.values()
+                for resolution in resolved.gradient_resolutions.values()
                 if resolution.applied
             ),
         ]
@@ -291,36 +163,6 @@ def build_module(
     )
     if execution_context is not None:
         derivative_root = execution_context.output_path(derivative_root)
-    fieldmap_pair_available = all(
-        p is not None
-        for p in (
-            inputs.se1,
-            inputs.se2,
-            inputs.se1_json,
-            inputs.se2_json,
-        )
-    )
-    requested_sdc_method = opts.sdc_method.strip().lower()
-    if requested_sdc_method not in {"syn", "synbold_disco"}:
-        raise SystemExit(f"Unknown SDC method {opts.sdc_method!r}; expected syn or synbold_disco.")
-    use_fieldmap_sdc = fieldmap_pair_available
-    sdc_method, sdc_fallback_reason = _resolve_fieldmapless_sdc_method(
-        requested_sdc_method,
-        fieldmap_pair_available=use_fieldmap_sdc,
-        bold_metadata=epi_input_meta,
-    )
-    if sdc_fallback_reason is not None:
-        LOG.warning("Susceptibility distortion correction fallback: %s", sdc_fallback_reason)
-    use_synbold_disco = sdc_method == "synbold_disco"
-    use_synbold_topup = use_synbold_disco and not use_fieldmap_sdc
-    use_syn_fallback = sdc_method == "syn" and not use_fieldmap_sdc
-    use_synbold_reference, fieldmap_refinement_target = _resolve_sdc_reference_policy(
-        requested_sdc_method=sdc_method,
-        fieldmap_pair_available=fieldmap_pair_available,
-        fieldmap_syn_refine=opts.fieldmap_syn_refine,
-    )
-    do_refinement = fieldmap_refinement_target is not None
-    resolved_sdc_method = "topup_sbref_pe" if use_fieldmap_sdc else sdc_method
     base_cmds = [
         "fslmerge",
         "fslmaths",
@@ -340,14 +182,16 @@ def build_module(
         "3drefit",
         "fslcpgeom",
     ]
-    if ica_enabled:
+    if resolved.ica_enabled:
         base_cmds.extend(("bet", "fsl_regfilt", "fslinfo", "fslstats", "melodic"))
     initialization = plan_initialization(
         opts=opts,
         derivative_root=derivative_root,
-        gradient_unwarping=gradient_resolution,
+        gradient_unwarping=resolved.gradient_resolution,
         required_commands=(
-            base_cmds if use_syn_fallback else [*base_cmds, "topup", "bbregister", "tkregister2"]
+            base_cmds
+            if resolved.use_syn_fallback
+            else [*base_cmds, "topup", "bbregister", "tkregister2"]
         ),
         require_commands=runner.require_cmds,
     )
@@ -355,15 +199,20 @@ def build_module(
     configuration = initialization.products.configuration
     LOG.info(
         "Susceptibility distortion correction: base=%s refinement=%s",
-        "fieldmap" if use_fieldmap_sdc else sdc_method,
-        fieldmap_refinement_target or "none",
+        "fieldmap" if resolved.use_fieldmap_sdc else resolved.sdc_method,
+        resolved.fieldmap_refinement_target or "none",
     )
     LOG.info(
         "SynBOLD-DisCo synthetic reference: %s",
-        "enabled (fieldmapless fallback)" if use_synbold_reference else "disabled",
+        "enabled (fieldmapless fallback)" if resolved.use_synbold_reference else "disabled",
     )
     run_stem = nifti_stem(inputs.epi)
-    layout = FuncLayout(opts=opts, run_stem=run_stem, classifier=classifier)
+    layout = FuncLayout(
+        opts=opts,
+        run_stem=run_stem,
+        classifier=resolved.classifier,
+        denoise_type=resolved.denoise_type,
+    )
     source_volume_count = nifti_volume_count(inputs.epi)
     source_spatial_shape = nifti_spatial_shape(inputs.epi)
     source_fieldmap_geometry = (
@@ -379,9 +228,9 @@ def build_module(
     preparation = plan_input_preparation(
         opts=opts,
         inputs=inputs,
-        epi_metadata=epi_input_meta,
-        gradient_resolutions=gradient_resolutions,
-        environment=env,
+        epi_metadata=resolved.epi_input_meta,
+        gradient_resolutions=resolved.gradient_resolutions,
+        environment=resolved.env,
         run_stem=run_stem,
         run_base=layout.run_base,
         source_volume_count=source_volume_count,
@@ -403,9 +252,9 @@ def build_module(
         processing_volume_count=processing_volume_count,
         run_stem=run_stem,
         motion_directory=layout.mc_dir,
-        environment=env,
-        epi_metadata=epi_input_meta,
-        sbref_metadata_sources=sbref_metadata_sources,
+        environment=resolved.env,
+        epi_metadata=resolved.epi_input_meta,
+        sbref_metadata_sources=resolved.sbref_metadata_sources,
         gradient_relative_warp=gradient_relative_warp,
         gradient_directory=gradient_dir,
         run_child=runner.run_child,
@@ -418,147 +267,20 @@ def build_module(
     selected_reference_metadata = reference.products.selected_metadata
     gradient_afni_warp = reference.products.gradient_afni_warp
     reg_ref_tag = "regRef"
-    requested_spaces = set(opts.output_spaces)
-    want_t1 = "T1w" in requested_spaces
-    want_mni = "MNI152NLin2009cAsym" in requested_spaces
-    if classifier == "cicada" and not want_mni:
-        raise SystemExit(
-            "CICADA classification currently requires MNI152NLin2009cAsym among func output spaces."
-        )
-    want_fsnative = "fsnative" in requested_spaces
-    requested_fsaverage = sorted(
-        space for space in requested_spaces if space.startswith("fsaverage")
-    )
-    if requested_fsaverage and requested_fsaverage != [opts.fsaverage_template]:
-        raise SystemExit(
-            "Functional output spaces request "
-            + ", ".join(requested_fsaverage)
-            + f", but anatomy selects {opts.fsaverage_template}."
-        )
-    fsaverage_space = opts.fsaverage_template
-    want_fsaverage = fsaverage_space in requested_spaces
-    compute_t1 = True
-    need_surface_outputs = want_fsnative or want_fsaverage
-    policy = FuncGraphPolicy(
-        classifier=classifier,
-        denoise_type=denoise_type,
-        ica_enabled=ica_enabled,
-        epi_metadata_sources=epi_metadata_sources,
-        epi_input_meta=epi_input_meta,
-        gradient_resolutions=gradient_resolutions,
-        gradient_resolution=gradient_resolution,
-        subjects_dir=subjects_dir,
-        fs_subject=fs_subject,
-        anat_t1=anat_t1,
-        registration_t1=registration_t1,
-        anat_brain_mask=anat_brain_mask,
-        anat_mni_template=anat_mni_template,
-        t1_to_mni_xfm=t1_to_mni_xfm,
-        fsnative_surfaces=fsnative_surfaces,
-        requested_sdc_method=requested_sdc_method,
-        use_fieldmap_sdc=use_fieldmap_sdc,
-        sdc_fallback_reason=sdc_fallback_reason,
-        use_synbold_topup=use_synbold_topup,
-        use_syn_fallback=use_syn_fallback,
-        use_synbold_reference=use_synbold_reference,
-        fieldmap_refinement_target=fieldmap_refinement_target,
-        do_refinement=do_refinement,
-        resolved_sdc_method=resolved_sdc_method,
-        want_t1=want_t1,
-        want_mni=want_mni,
-        want_fsnative=want_fsnative,
-        fsaverage_space=fsaverage_space,
-        want_fsaverage=want_fsaverage,
-        need_surface_outputs=need_surface_outputs,
+    policy = FuncGraphPolicy.from_input_policy(
+        resolved, **resolve_output_spaces(opts, resolved.classifier)
     )
     LOG.info("Output spaces requested: %s", ", ".join(opts.output_spaces))
-    fsnative_to_fsaverage_spheres: dict[str, Path] = {}
-    if policy.want_fsaverage:
-        for hemi, hemi_label in (("lh", "L"), ("rh", "R")):
-            subject_sphere = require_nested_manifest_output(
-                anat_info,
-                "surfaces",
-                f"{hemi}.sphere.reg",
-                manifest_path=anat_manifest,
-                manifest_name="Anatomical",
-            )
-            fsaverage_sphere = find_fsaverage_template_surface(
-                template=policy.fsaverage_space,
-                hemi=hemi_label,
-                surface="sphere",
-            )
-            subject_output = opts.work_directory(f"sphere-registration-{hemi_label}") / (
-                f"subject_hemi-{hemi_label}_from-fsnative_to-{policy.fsaverage_space}_sphere.surf.gii"
-            )
-            fsaverage_output = (
-                opts.work_directory(f"sphere-template-{hemi_label}")
-                / f"{policy.fsaverage_space}_hemi-{hemi_label}_sphere.surf.gii"
-            )
-            runner.add_step(
-                _create_mris_convert_step(
-                    source=subject_sphere,
-                    output=subject_output,
-                    env=env,
-                    force=opts.overwrite,
-                )
-            )
-            runner.add_step(
-                create_copy_file_step(
-                    src=fsaverage_sphere,
-                    dst=fsaverage_output,
-                    force=opts.overwrite,
-                    step_name=f"Stage {policy.fsaverage_space} Hemisphere {hemi_label} Sphere",
-                )
-            )
-            fsnative_to_fsaverage_spheres[f"{hemi_label}.current"] = subject_output
-            fsnative_to_fsaverage_spheres[f"{hemi_label}.new"] = fsaverage_output
+    fsaverage_spheres = plan_fsaverage_spheres(
+        anat_info=resolved.anat_info,
+        anat_manifest=resolved.anat_manifest,
+        env=resolved.env,
+        opts=opts,
+        policy=policy,
+    )
+    runner.add_steps(fsaverage_spheres.steps)
+    fsnative_to_fsaverage_spheres = fsaverage_spheres.products.spheres
 
-    preproc_fsaverage = {
-        "L": layout.func_dir
-        / _with_suffix(
-            f"{layout.run_base}_space-{policy.fsaverage_space}_hemi-L",
-            "_desc-preproc_bold.func.gii",
-        ),
-        "R": layout.func_dir
-        / _with_suffix(
-            f"{layout.run_base}_space-{policy.fsaverage_space}_hemi-R",
-            "_desc-preproc_bold.func.gii",
-        ),
-    }
-    epi_t1 = uncompressed_nifti_path(
-        layout.reg_path(_with_suffix(layout.run_prefix, "_desc-preproc_bold.nii.gz"))
-    )
-    epi_mni = uncompressed_nifti_path(
-        layout.reg_path(
-            _with_suffix(
-                f"{layout.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_bold.nii.gz"
-            )
-        )
-    )
-    aroma_dir = opts.work_directory("ica-cicada" if policy.classifier == "cicada" else "ica-aroma")
-    aroma_label = (
-        ("cicadaAgg" if policy.denoise_type == "aggr" else "cicadaNonAgg")
-        if policy.classifier == "cicada"
-        else _ica_aroma_output_label(policy.denoise_type)
-    )
-    aroma_t1_dir = opts.work_directory(f"{aroma_dir.name}-t1w")
-    aroma_mni_dir = opts.work_directory(f"{aroma_dir.name}-mni")
-    aroma_clean = uncompressed_nifti_path(
-        opts.work_directory(f"{aroma_t1_dir.name}-install")
-        / _with_suffix(layout.run_prefix, f"_desc-{aroma_label}_bold.nii.gz")
-    )
-    aroma_clean_mean = opts.work_directory(f"{aroma_t1_dir.name}-mean") / _with_suffix(
-        layout.run_prefix, f"_desc-{aroma_label}_mean.nii.gz"
-    )
-    aroma_clean_mni = uncompressed_nifti_path(
-        opts.work_directory(f"{aroma_mni_dir.name}-install")
-        / _with_suffix(
-            f"{layout.run_base}_space-MNI152NLin2009cAsym", f"_desc-{aroma_label}_bold.nii.gz"
-        )
-    )
-    aroma_clean_mean_mni = opts.work_directory(f"{aroma_mni_dir.name}-mean") / _with_suffix(
-        f"{layout.run_base}_space-MNI152NLin2009cAsym", f"_desc-{aroma_label}_mean.nii.gz"
-    )
     publication_manifest = functional_manifest_path(
         opts.sub_id,
         layout.run_base,
@@ -570,24 +292,9 @@ def build_module(
     if execution_context is not None:
         publication_manifest = execution_context.output_path(publication_manifest)
 
-    t1_ref = (
-        layout.reg_path(f"{run_stem}_t1_grid_epi_vox.nii.gz")
-        if opts.output_grid == "t1_epi_vox"
-        else layout.reg_path(f"{run_stem}_t1_native.nii.gz")
-    )
-    warp_sbref2t1_refined_planned = layout.epi_to_t1_warp_planned
-    if policy.use_syn_fallback:
-        registration_method = "ants_synboldaff"
-    elif policy.use_synbold_topup:
-        registration_method = "synbold_disco_topup_create_bbregister_step"
-    else:
-        registration_method = (
-            "topup_sbref_pe_create_bbregister_step_then_ants_syn"
-            if policy.do_refinement
-            else "topup_sbref_pe_create_bbregister_step"
-        )
+    t1_ref = layout.t1_grid_target
     distortion_correction = plan_distortion_correction(
-        env=env,
+        env=resolved.env,
         epi_to_reference=epi_to_reference,
         inputs=inputs,
         layout=layout,
@@ -621,7 +328,7 @@ def build_module(
     warp_sbref2t1 = distortion_correction.products.warp_sbref2t1
     # Output grid
     t1_reference = plan_t1_reference(
-        env=env,
+        env=resolved.env,
         fsl_mat=fsl_mat,
         inputs=inputs,
         layout=layout,
@@ -634,7 +341,7 @@ def build_module(
     t1_ref = t1_reference.products.t1_ref
     registration = plan_registration(
         ants_forward_xfm=ants_forward_xfm,
-        env=env,
+        env=resolved.env,
         epi_mc_ref=epi_mc_ref,
         epi_to_reference=epi_to_reference,
         layout=layout,
@@ -666,7 +373,7 @@ def build_module(
         ants_forward_xfm=ants_forward_xfm,
         base_ref_in_t1=base_ref_in_t1,
         base_static_warp=base_static_warp,
-        env=env,
+        env=resolved.env,
         layout=layout,
         opts=opts,
         policy=policy,
@@ -676,7 +383,7 @@ def build_module(
         t1_ref=t1_ref,
         warp_regref2t1_refined=warp_regref2t1_refined,
         warp_sbref2t1_refined=warp_sbref2t1_refined,
-        warp_sbref2t1_refined_planned=warp_sbref2t1_refined_planned,
+        warp_sbref2t1_refined_planned=layout.epi_to_t1_warp_planned,
         run_child=runner.run_child,
     )
     runner.add_steps(anatomical_refinement.steps)
@@ -690,7 +397,7 @@ def build_module(
     )
     registration_qc = plan_registration_qc(
         base_ref_in_t1=base_ref_in_t1,
-        env=env,
+        env=resolved.env,
         fieldmap_hz_in_t1=fieldmap_hz_in_t1,
         layout=layout,
         opts=opts,
@@ -705,24 +412,24 @@ def build_module(
     runner.add_steps(registration_qc.steps)
 
     space_outputs = plan_space_outputs(
-        aroma_clean=aroma_clean,
-        aroma_clean_mean=aroma_clean_mean,
-        aroma_clean_mean_mni=aroma_clean_mean_mni,
-        aroma_clean_mni=aroma_clean_mni,
-        aroma_dir=aroma_dir,
-        aroma_mni_dir=aroma_mni_dir,
-        aroma_t1_dir=aroma_t1_dir,
-        compute_t1=compute_t1,
-        env=env,
+        aroma_clean=layout.ica_clean,
+        aroma_clean_mean=layout.ica_clean_mean,
+        aroma_clean_mean_mni=layout.ica_clean_mean_mni,
+        aroma_clean_mni=layout.ica_clean_mni,
+        aroma_dir=layout.ica_dir,
+        aroma_mni_dir=layout.ica_mni_dir,
+        aroma_t1_dir=layout.ica_t1_dir,
+        compute_t1=True,
+        env=resolved.env,
         epi_for_proc=epi_for_proc,
-        epi_mni=epi_mni,
-        epi_t1=epi_t1,
+        epi_mni=layout.resampled_mni,
+        epi_t1=layout.resampled_t1,
         final_resampling_source=final_resampling_source,
         gradient_afni_warp=gradient_afni_warp,
         layout=layout,
         opts=opts,
         policy=policy,
-        repetition_time=repetition_time,
+        repetition_time=resolved.repetition_time,
         robust_ref=robust_ref,
         syn_moving=syn_moving,
         t1_ref=t1_ref,
@@ -737,7 +444,7 @@ def build_module(
     final_sources_mean = space_outputs.products.final_sources_mean
 
     confounds_and_ica = plan_confounds_and_ica(
-        aroma_t1_dir=aroma_t1_dir,
+        aroma_t1_dir=layout.ica_t1_dir,
         final_masks=final_masks,
         final_sources_4d=final_sources_4d,
         final_sources_mean=final_sources_mean,
@@ -746,7 +453,7 @@ def build_module(
         opts=opts,
         policy=policy,
         reg_ref_tag=reg_ref_tag,
-        repetition_time=repetition_time,
+        repetition_time=resolved.repetition_time,
         synbold_rigid_qc=synbold_rigid_qc,
         synthetic_ref=synthetic_ref,
         topup_native=topup_native,
@@ -757,22 +464,22 @@ def build_module(
     confounds_source_4d = confounds_and_ica.products.confounds_source_4d
 
     surface_outputs = plan_surface_outputs(
-        anatomical_domain=anatomical_domain,
+        anatomical_domain=resolved.anatomical_domain,
         confounds_source_4d=confounds_source_4d,
-        env=env,
+        env=resolved.env,
         final_sources_4d=final_sources_4d,
         fsnative_to_fsaverage_spheres=fsnative_to_fsaverage_spheres,
         layout=layout,
         opts=opts,
         policy=policy,
-        preproc_fsaverage=preproc_fsaverage,
+        preproc_fsaverage=layout.preproc_fsaverage,
     )
     runner.add_steps(surface_outputs.steps)
 
     publication = plan_publication(
-        anat_manifest=anat_manifest,
-        anatomical_domain=anatomical_domain,
-        aroma_t1_dir=aroma_t1_dir,
+        anat_manifest=resolved.anat_manifest,
+        anatomical_domain=resolved.anatomical_domain,
+        aroma_t1_dir=layout.ica_t1_dir,
         configuration=configuration,
         fieldmap_transfer_details=fieldmap_transfer_details,
         layout=layout,
@@ -780,9 +487,9 @@ def build_module(
         opts=opts,
         pe_residual_details=pe_residual_details,
         policy=policy,
-        preproc_fsaverage=preproc_fsaverage,
+        preproc_fsaverage=layout.preproc_fsaverage,
         publication_manifest=publication_manifest,
-        registration_method=registration_method,
+        registration_method=policy.registration_method,
         robust_reference_metadata=robust_reference_metadata,
         selected_reference_metadata=selected_reference_metadata,
         source_inputs=source_inputs,

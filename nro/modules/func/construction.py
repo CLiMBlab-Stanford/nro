@@ -13,13 +13,14 @@ from nro.definitions.schema import scientific_values
 from nro.engine.bids import bids_entity, bids_readout_time
 from nro.engine.execution import (
     create_configuration_snapshot_step,
+    create_copy_file_step,
     ensure_directory,
     require_existing_path,
 )
 from nro.engine.gradient_unwarping import create_gradient_unwarping_step
 from nro.engine.image_paths import nifti_stem, sidecar_json_path
 from nro.engine.io import read_json, read_public_json, write_public_json
-from nro.engine.manifests import create_json_step
+from nro.engine.manifests import create_json_step, require_nested_manifest_output
 from nro.engine.neuroimaging import (
     create_copy_nifti_step,
     create_flirt_transform_step,
@@ -32,6 +33,7 @@ from nro.engine.neuroimaging import (
 )
 from nro.engine.references import portable_public_payload, resolve_public_payload
 from nro.engine.source_metadata import inherited_sidecar_metadata
+from nro.engine.templates import find_fsaverage_template_surface
 from nro.modules.func.contract import (
     final_resampling_metadata,
     functional_output_contract,
@@ -79,6 +81,7 @@ from .registration_steps import (
     _create_invert_mat_step,
     _create_local_rigid_refinement_step,
     _create_mni_2mm_target_step,
+    _create_mris_convert_step,
     _create_nifti_in_ants_frame_step,
     _create_restore_ants_warp_step,
     _create_synbold_rigid_registration_step,
@@ -735,6 +738,70 @@ def plan_publication(
         steps=tuple(steps),
         products=FunctionalPublicationProducts(),
     )
+
+
+@dataclass(frozen=True)
+class FsaverageSphereProducts:
+    """Spheres that resample fsnative surface series to the fsaverage template."""
+
+    spheres: dict[str, Path]
+    """Current and new spheres, keyed `L.current`, `L.new`, `R.current`, `R.new`."""
+
+
+def plan_fsaverage_spheres(
+    *,
+    anat_info: Mapping[str, Any],
+    anat_manifest: Path,
+    env: dict[str, str],
+    opts: Options,
+    policy,
+) -> StagePlan[FsaverageSphereProducts]:
+    """Convert the subject's registration spheres and stage the template spheres.
+
+    Declare no steps when fsaverage outputs were not requested.
+    """
+    steps: list[Step] = []
+    spheres: dict[str, Path] = {}
+    if policy.want_fsaverage:
+        for hemi, hemi_label in (("lh", "L"), ("rh", "R")):
+            subject_sphere = require_nested_manifest_output(
+                anat_info,
+                "surfaces",
+                f"{hemi}.sphere.reg",
+                manifest_path=anat_manifest,
+                manifest_name="Anatomical",
+            )
+            fsaverage_sphere = find_fsaverage_template_surface(
+                template=policy.fsaverage_space,
+                hemi=hemi_label,
+                surface="sphere",
+            )
+            subject_output = opts.work_directory(f"sphere-registration-{hemi_label}") / (
+                f"subject_hemi-{hemi_label}_from-fsnative_to-{policy.fsaverage_space}_sphere.surf.gii"
+            )
+            fsaverage_output = (
+                opts.work_directory(f"sphere-template-{hemi_label}")
+                / f"{policy.fsaverage_space}_hemi-{hemi_label}_sphere.surf.gii"
+            )
+            steps.append(
+                _create_mris_convert_step(
+                    source=subject_sphere,
+                    output=subject_output,
+                    env=env,
+                    force=opts.overwrite,
+                )
+            )
+            steps.append(
+                create_copy_file_step(
+                    src=fsaverage_sphere,
+                    dst=fsaverage_output,
+                    force=opts.overwrite,
+                    step_name=f"Stage {policy.fsaverage_space} Hemisphere {hemi_label} Sphere",
+                )
+            )
+            spheres[f"{hemi_label}.current"] = subject_output
+            spheres[f"{hemi_label}.new"] = fsaverage_output
+    return StagePlan(steps=tuple(steps), products=FsaverageSphereProducts(spheres=spheres))
 
 
 @dataclass(frozen=True)
