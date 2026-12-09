@@ -182,66 +182,33 @@ def build_module(
     runner.add_steps(selection.steps)
     copied_session_files = selection.products.copied_session_files
     lesion_raw_t1_selected = selection.products.lesion_raw_t1_selected
-    subj_t1_selected = selection.products.subj_t1_selected
-    subj_t2_selected = selection.products.subj_t2_selected
-    t1_meta = selection.products.t1_meta
-    t2_meta = selection.products.t2_meta
-    pose_source = selection.products.pose_source
-    pose_modality = selection.products.pose_modality
-    pose_mask = selection.products.pose_mask
     pose_normalization = plan_pose_normalization(
+        selection=selection.products,
         env=env,
         inputs=inputs,
         layout=layout,
         mni_brain_mask=mni_brain_mask,
         mni_brain_template=mni_brain_template,
         opts=opts,
-        pose_mask=pose_mask,
-        pose_modality=pose_modality,
-        pose_source=pose_source,
-        subj_t1_selected=subj_t1_selected,
-        subj_t2_selected=subj_t2_selected,
     )
     runner.add_steps(pose_normalization.steps)
-    pose_output = pose_normalization.products.pose_output
-    published_source_to_reference = pose_normalization.products.published_source_to_reference
-    reference_grid = pose_normalization.products.reference_grid
-    reference_mask = pose_normalization.products.reference_mask
-    reference_space = pose_normalization.products.reference_space
-    reference_to_source = pose_normalization.products.reference_to_source
-    source_to_reference = pose_normalization.products.source_to_reference
     subj_t1 = pose_normalization.products.subj_t1
     subj_t2 = pose_normalization.products.subj_t2
     reference_outputs = plan_reference_outputs(
+        pose_normalization=pose_normalization.products,
+        selection=selection.products,
         env=env,
         inputs=inputs,
         layout=layout,
-        lesion_raw_t1_selected=lesion_raw_t1_selected,
         opts=opts,
-        pose_mask=pose_mask,
-        pose_output=pose_output,
-        pose_source=pose_source,
-        published_source_to_reference=published_source_to_reference,
-        reference_grid=reference_grid,
-        reference_space=reference_space,
-        reference_to_source=reference_to_source,
-        source_to_reference=source_to_reference,
-        subj_t1=subj_t1,
-        subj_t2=subj_t2,
-        subj_t2_selected=subj_t2_selected,
         synthetic_t1w=synthetic_t1w,
-        t1_meta=t1_meta,
-        t2_meta=t2_meta,
     )
     runner.add_steps(reference_outputs.steps)
     lesion_synthsr_input = reference_outputs.products.lesion_synthsr_input
-    myelin_map = reference_outputs.products.myelin_map
-    pose_qc = reference_outputs.products.pose_qc
-    pose_xfms = reference_outputs.products.pose_xfms
     subject_anat = reference_outputs.products.subject_anat
-    t2w_to_t1w_xfms = reference_outputs.products.t2w_to_t1w_xfms
 
     lesion_reconstruction_inputs = plan_lesion_reconstruction_inputs(
+        pose_normalization=pose_normalization.products,
         env=env,
         inputs=inputs,
         layout=layout,
@@ -250,45 +217,23 @@ def build_module(
         lesion_raw_t1_selected=lesion_raw_t1_selected,
         lesion_synthsr_input=lesion_synthsr_input,
         opts=opts,
-        reference_mask=reference_mask,
-        subj_t1=subj_t1,
-        subj_t2=subj_t2,
         synthstroke_data=synthstroke_data,
         run_child=runner.run_child,
     )
     runner.add_steps(lesion_reconstruction_inputs.steps)
     lesion_mask = lesion_reconstruction_inputs.products.lesion_mask
-    lesion_metadata = lesion_reconstruction_inputs.products.lesion_metadata
-    lesion_probability = lesion_reconstruction_inputs.products.lesion_probability
-    lesion_qc = lesion_reconstruction_inputs.products.lesion_qc
-    lesion_reconstruction_summary = (
-        lesion_reconstruction_inputs.products.lesion_reconstruction_summary
-    )
-    reconstruction_mask = lesion_reconstruction_inputs.products.reconstruction_mask
-    reconstruction_t1 = lesion_reconstruction_inputs.products.reconstruction_t1
-    reconstruction_t2 = lesion_reconstruction_inputs.products.reconstruction_t2
-    synthetic_scaffold_t1 = lesion_reconstruction_inputs.products.synthetic_scaffold_t1
     surface_reconstruction = plan_surface_reconstruction(
+        lesion_reconstruction_inputs=lesion_reconstruction_inputs.products,
         derivative_root=derivative_root,
         env=env,
         inputs=inputs,
         layout=layout,
-        lesion_mask=lesion_mask,
-        lesion_reconstruction_summary=lesion_reconstruction_summary,
         opts=opts,
-        reconstruction_mask=reconstruction_mask,
-        reconstruction_t1=reconstruction_t1,
-        reconstruction_t2=reconstruction_t2,
         subj_t1=subj_t1,
         subject_anat=subject_anat,
-        synthetic_scaffold_t1=synthetic_scaffold_t1,
         run_child=runner.run_child,
     )
     runner.add_steps(surface_reconstruction.steps)
-    core_masks = surface_reconstruction.products.core_masks
-    fsnative_xfms = surface_reconstruction.products.fsnative_xfms
-    lesion_reconstruction_summary = surface_reconstruction.products.lesion_reconstruction_summary
-    subcortical_masks = surface_reconstruction.products.subcortical_masks
     subject_t1 = surface_reconstruction.products.subject_t1
     surface_export = plan_surface_export(
         env=env,
@@ -298,9 +243,6 @@ def build_module(
     )
     runner.add_steps(surface_export.steps)
     exported_surfaces = surface_export.products.exported_surfaces
-    intact_surfaces = surface_export.products.intact_surfaces
-    lesion_scaffold_anatomy = surface_export.products.lesion_scaffold_anatomy
-    lesion_scaffold_metrics = surface_export.products.lesion_scaffold_metrics
     lesion_scaffold_surfaces = surface_export.products.lesion_scaffold_surfaces
 
     fsaverage_registration = plan_fsaverage_registration(
@@ -310,7 +252,6 @@ def build_module(
         opts=opts,
     )
     runner.add_steps(fsaverage_registration.steps)
-    fsaverage_space = fsaverage_registration.products.fsaverage_space
     fsaverage_xfms = fsaverage_registration.products.fsaverage_xfms
 
     msmall_outputs: dict[str, object] | None = None
@@ -336,72 +277,49 @@ def build_module(
         )
 
     lesion_surfaces = plan_lesion_surfaces(
+        surface_export=surface_export.products,
         env=env,
         layout=layout,
         lesion_mask=lesion_mask,
-        lesion_scaffold_anatomy=lesion_scaffold_anatomy,
-        lesion_scaffold_metrics=lesion_scaffold_metrics,
-        lesion_scaffold_surfaces=lesion_scaffold_surfaces,
         opts=opts,
     )
     runner.add_steps(lesion_surfaces.steps)
-    lesion_surface_validity = lesion_surfaces.products.lesion_surface_validity
-    lesion_vertex_mappings = lesion_surfaces.products.lesion_vertex_mappings
 
     template_transforms = plan_template_transforms(
-        fsaverage_space=fsaverage_space,
-        fsaverage_xfms=fsaverage_xfms,
+        fsaverage_registration=fsaverage_registration.products,
         opts=opts,
     )
     runner.add_steps(template_transforms.steps)
     t1_fsaverage_xfms = template_transforms.products.t1_fsaverage_xfms
 
     mni_registration = plan_mni_registration(
-        core_masks=core_masks,
+        surface_reconstruction=surface_reconstruction.products,
         env=env,
         layout=layout,
         mni_brain_mask=mni_brain_mask,
         mni_brain_template=mni_brain_template,
         opts=opts,
-        subject_t1=subject_t1,
     )
     runner.add_steps(mni_registration.steps)
-    mni_qc_images = mni_registration.products.mni_qc_images
-    mni_xfms = mni_registration.products.mni_xfms
     publication = plan_publication(
+        pose_normalization=pose_normalization.products,
+        reference_outputs=reference_outputs.products,
+        mni_registration=mni_registration.products,
+        lesion_surfaces=lesion_surfaces.products,
+        lesion_reconstruction_inputs=lesion_reconstruction_inputs.products,
+        surface_export=surface_export.products,
+        surface_reconstruction=surface_reconstruction.products,
         copied_session_files=copied_session_files,
-        core_masks=core_masks,
         execution_context=execution_context,
-        exported_surfaces=exported_surfaces,
         fsaverage_xfms=fsaverage_xfms,
-        fsnative_xfms=fsnative_xfms,
         gradient_resolutions=gradient_resolutions,
         inputs=inputs,
-        intact_surfaces=intact_surfaces,
         layout=layout,
-        lesion_mask=lesion_mask,
-        lesion_metadata=lesion_metadata,
-        lesion_probability=lesion_probability,
-        lesion_qc=lesion_qc,
-        lesion_reconstruction_summary=lesion_reconstruction_summary,
-        lesion_surface_validity=lesion_surface_validity,
-        lesion_vertex_mappings=lesion_vertex_mappings,
-        mni_qc_images=mni_qc_images,
-        mni_xfms=mni_xfms,
         msmall_outputs=msmall_outputs,
-        myelin_map=myelin_map,
         opts=opts,
-        pose_qc=pose_qc,
-        pose_xfms=pose_xfms,
         public_inputs=public_inputs,
-        subcortical_masks=subcortical_masks,
-        subj_t1=subj_t1,
-        subj_t2=subj_t2,
-        subject_anat=subject_anat,
-        synthetic_scaffold_t1=synthetic_scaffold_t1,
         synthetic_t1w=synthetic_t1w,
         t1_fsaverage_xfms=t1_fsaverage_xfms,
-        t2w_to_t1w_xfms=t2w_to_t1w_xfms,
     )
     runner.add_steps(publication.steps)
 

@@ -220,23 +220,16 @@ def build_module(
     inputs = preparation.products.inputs
     epi_for_proc = preparation.products.processing_bold
     final_resampling_source = preparation.products.resampling_source
-    processing_volume_count = preparation.products.processing_volume_count
-    gradient_relative_warp = preparation.products.gradient_relative_warp
-    gradient_dir = preparation.products.gradient_directory
     marss_outputs = preparation.products.marss
 
     reference = plan_reference_preparation(
+        preparation=preparation.products,
         opts=opts,
-        inputs=inputs,
-        processing_bold=epi_for_proc,
-        processing_volume_count=processing_volume_count,
         run_stem=run_stem,
         motion_directory=layout.mc_dir,
         environment=resolved.env,
         epi_metadata=resolved.epi_input_meta,
         sbref_metadata_sources=resolved.sbref_metadata_sources,
-        gradient_relative_warp=gradient_relative_warp,
-        gradient_directory=gradient_dir,
         run_child=runner.run_child,
     )
     runner.add_steps(reference.steps)
@@ -289,23 +282,7 @@ def build_module(
         run_child=runner.run_child,
     )
     runner.add_steps(distortion_correction.steps)
-    ants_forward_xfm = distortion_correction.products.ants_forward_xfm
-    epi_mc_ref = distortion_correction.products.epi_mc_ref
-    fieldmap_hz_in_t1 = distortion_correction.products.fieldmap_hz_in_t1
-    fieldmap_transfer_details = distortion_correction.products.fieldmap_transfer_details
     fsl_mat = distortion_correction.products.fsl_mat
-    jac_sbref = distortion_correction.products.jac_sbref
-    pe_residual_details = distortion_correction.products.pe_residual_details
-    reg_ref_dc_ref = distortion_correction.products.reg_ref_dc_ref
-    reg_ref_dist_ref = distortion_correction.products.reg_ref_dist_ref
-    se2sbref_mat = distortion_correction.products.se2sbref_mat
-    synbold_rigid_qc = distortion_correction.products.synbold_rigid_qc
-    synthetic_ref = distortion_correction.products.synthetic_ref
-    topup_native = distortion_correction.products.topup_native
-    topup_to_reg_ref_refined_mat = distortion_correction.products.topup_to_reg_ref_refined_mat
-    warp_bold_to_reg_ref = distortion_correction.products.warp_bold_to_reg_ref
-    warp_sbref = distortion_correction.products.warp_sbref
-    warp_sbref2t1 = distortion_correction.products.warp_sbref2t1
     # Output grid
     t1_reference = plan_t1_reference(
         env=resolved.env,
@@ -320,49 +297,29 @@ def build_module(
     runner.add_steps(t1_reference.steps)
     t1_ref = t1_reference.products.t1_ref
     registration = plan_registration(
-        ants_forward_xfm=ants_forward_xfm,
+        distortion_correction=distortion_correction.products,
         env=resolved.env,
-        epi_mc_ref=epi_mc_ref,
         epi_to_reference=epi_to_reference,
         layout=layout,
         opts=opts,
         policy=policy,
-        reg_ref_dc_ref=reg_ref_dc_ref,
-        reg_ref_dist_ref=reg_ref_dist_ref,
         run_stem=run_stem,
-        se2sbref_mat=se2sbref_mat,
         t1_ref=t1_ref,
-        topup_native=topup_native,
-        topup_to_reg_ref_refined_mat=topup_to_reg_ref_refined_mat,
-        warp_bold_to_reg_ref=warp_bold_to_reg_ref,
-        warp_sbref=warp_sbref,
-        warp_sbref2t1=warp_sbref2t1,
         run_child=runner.run_child,
     )
     runner.add_steps(registration.steps)
-    ants_forward_xfm = registration.products.ants_forward_xfm
-    base_ref_in_t1 = registration.products.base_ref_in_t1
-    base_static_warp = registration.products.base_static_warp
     pre_nonlinear_ref_in_t1 = registration.products.pre_nonlinear_ref_in_t1
     syn_moving = registration.products.syn_moving
-    syn_refine_fnirt_warp = registration.products.syn_refine_fnirt_warp
-    syn_work = registration.products.syn_work
     warp_regref2t1_refined = registration.products.warp_regref2t1_refined
     warp_sbref2t1_refined = registration.products.warp_sbref2t1_refined
     anatomical_refinement = plan_anatomical_refinement(
-        ants_forward_xfm=ants_forward_xfm,
-        base_ref_in_t1=base_ref_in_t1,
-        base_static_warp=base_static_warp,
+        registration=registration.products,
         env=resolved.env,
         layout=layout,
         opts=opts,
         policy=policy,
         run_stem=run_stem,
-        syn_refine_fnirt_warp=syn_refine_fnirt_warp,
-        syn_work=syn_work,
         t1_ref=t1_ref,
-        warp_regref2t1_refined=warp_regref2t1_refined,
-        warp_sbref2t1_refined=warp_sbref2t1_refined,
         warp_sbref2t1_refined_planned=layout.epi_to_t1_warp_planned,
         run_child=runner.run_child,
     )
@@ -376,22 +333,19 @@ def build_module(
         and warp_regref2t1_refined is not None
     )
     registration_qc = plan_registration_qc(
-        base_ref_in_t1=base_ref_in_t1,
+        anatomical_refinement=anatomical_refinement.products,
+        distortion_correction=distortion_correction.products,
+        registration=registration.products,
         env=resolved.env,
-        fieldmap_hz_in_t1=fieldmap_hz_in_t1,
         layout=layout,
         opts=opts,
         policy=policy,
-        pre_nonlinear_ref_in_t1=pre_nonlinear_ref_in_t1,
-        syn_moving=syn_moving,
         t1_ref=t1_ref,
-        topup_native=topup_native,
-        warp_regref2t1_refined=warp_regref2t1_refined,
-        warp_sbref2t1_refined=warp_sbref2t1_refined,
     )
     runner.add_steps(registration_qc.steps)
 
     space_outputs = plan_space_outputs(
+        anatomical_refinement=anatomical_refinement.products,
         aroma_clean=layout.ica_clean,
         aroma_clean_mean=layout.ica_clean_mean,
         aroma_clean_mean_mni=layout.ica_clean_mean_mni,
@@ -413,32 +367,21 @@ def build_module(
         robust_ref=robust_ref,
         syn_moving=syn_moving,
         t1_ref=t1_ref,
-        warp_regref2t1_refined=warp_regref2t1_refined,
-        warp_sbref2t1_refined=warp_sbref2t1_refined,
         runner=runner,
         run_child=runner.run_child,
     )
     runner.add_steps(space_outputs.steps)
-    final_masks = space_outputs.products.final_masks
     final_sources_4d = space_outputs.products.final_sources_4d
-    final_sources_mean = space_outputs.products.final_sources_mean
 
     confounds_and_ica = plan_confounds_and_ica(
+        distortion_correction=distortion_correction.products,
+        space_outputs=space_outputs.products,
         aroma_t1_dir=layout.ica_t1_dir,
-        final_masks=final_masks,
-        final_sources_4d=final_sources_4d,
-        final_sources_mean=final_sources_mean,
-        jac_sbref=jac_sbref,
         layout=layout,
         opts=opts,
         policy=policy,
         reg_ref_tag=reg_ref_tag,
         repetition_time=resolved.repetition_time,
-        synbold_rigid_qc=synbold_rigid_qc,
-        synthetic_ref=synthetic_ref,
-        topup_native=topup_native,
-        warp_bold_to_reg_ref=warp_bold_to_reg_ref,
-        warp_sbref=warp_sbref,
     )
     runner.add_steps(confounds_and_ica.steps)
     confounds_source_4d = confounds_and_ica.products.confounds_source_4d
@@ -457,15 +400,14 @@ def build_module(
     runner.add_steps(surface_outputs.steps)
 
     publication = plan_publication(
+        distortion_correction=distortion_correction.products,
         anat_manifest=resolved.anat_manifest,
         anatomical_domain=resolved.anatomical_domain,
         aroma_t1_dir=layout.ica_t1_dir,
         configuration=configuration,
-        fieldmap_transfer_details=fieldmap_transfer_details,
         layout=layout,
         marss_outputs=marss_outputs,
         opts=opts,
-        pe_residual_details=pe_residual_details,
         policy=policy,
         preproc_fsaverage=layout.preproc_fsaverage,
         publication_manifest=publication_manifest,
