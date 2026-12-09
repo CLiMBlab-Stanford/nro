@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None, *, execution_context=None) -> None:
         markup=markup,
     )
 
-    from nro.modules.anat.module import main as run_anat
+    from nro.modules.anat.cli import main as run_anat
 
     module_argv = [
         "--project",

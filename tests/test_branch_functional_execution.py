@@ -270,7 +270,9 @@ def test_functional_graph_reads_raw_fieldmap_geometry_before_gradient_steps(
         coefficient_sha256="test",
         override_existing_correction=False,
     )
-    monkeypatch.setattr(func_graph_policy, "resolve_gradient_unwarping", lambda *_args, **_kwargs: resolution)
+    monkeypatch.setattr(
+        func_graph_policy, "resolve_gradient_unwarping", lambda *_args, **_kwargs: resolution
+    )
 
     job = func.build_module(
         replace(
@@ -539,7 +541,9 @@ def test_functional_graph_matches_golden_contract(functional_case, monkeypatch, 
             coefficient_sha256="test",
             override_existing_correction=False,
         )
-        monkeypatch.setattr(func_graph_policy, "resolve_gradient_unwarping", lambda *_a, **_k: resolution)
+        monkeypatch.setattr(
+            func_graph_policy, "resolve_gradient_unwarping", lambda *_a, **_k: resolution
+        )
     if settings.get("sdc_method") == "synbold_disco":
         options.synbold_disco_license.write_text("license")
     options = replace(options, **settings)
