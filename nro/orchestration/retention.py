@@ -38,9 +38,7 @@ LEVELS: tuple[RetentionLevel, ...] = (
         mode="keep",
         steps=_steps("func", "marss", "pe-ants", "reg-syn", "synbold-synthesis")
         | _steps("anat", "ants_mni_", "fastsurfer-segmentation", "lesion_synthsr"),
-        description=(
-            "Keep only intermediates that take tens of minutes or a GPU to recompute."
-        ),
+        description=("Keep only intermediates that take tens of minutes or a GPU to recompute."),
     ),
     RetentionLevel(
         mode="drop",
