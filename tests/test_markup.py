@@ -11,8 +11,8 @@ from nro.definitions.parsing import DefinitionError
 from nro.definitions.repository import create_store, validate_store
 from nro.definitions.store import ConfigStore, WorkflowError
 from nro.engine.bids import discover_raw_runs
+from nro.modules.anat.cli import source_image_path
 from nro.modules.anat.inputs import load_anat_image
-from nro.modules.anat.module import source_image_path
 from nro.modules.anat.planning import (
     _effective_markup_contract,
     raw_anatomical_images,

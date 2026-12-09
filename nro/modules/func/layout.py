@@ -12,7 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .step_support import _with_suffix
+from nro.engine.image_paths import uncompressed_nifti_path
+
+from .step_support import _ica_aroma_output_label, _with_suffix
 from .work_layout import registration_key
 
 if TYPE_CHECKING:
@@ -29,6 +31,8 @@ class FuncLayout:
     opts: Options
     run_stem: str
     classifier: str
+    denoise_type: str
+    """ICA regression mode, `aggr` or `nonaggr`."""
 
     @property
     def run_base(self) -> str:
@@ -230,6 +234,101 @@ class FuncLayout:
     def mni_ref(self) -> Path:
         """MNI target resampled to 2 mm."""
         return self.reg_path(f"{self.run_stem}_mni_2mm.nii.gz")
+
+    @property
+    def t1_grid_target(self) -> Path:
+        """T1w image resampled to the output grid, before registration replaces it."""
+        return (
+            self.reg_path(f"{self.run_stem}_t1_grid_epi_vox.nii.gz")
+            if self.opts.output_grid == "t1_epi_vox"
+            else self.reg_path(f"{self.run_stem}_t1_native.nii.gz")
+        )
+
+    @property
+    def preproc_fsaverage(self) -> dict[str, Path]:
+        """Published fsaverage surface series by hemisphere."""
+        space = self.opts.fsaverage_template
+        return {
+            hemi: self.func_dir
+            / _with_suffix(
+                f"{self.run_base}_space-{space}_hemi-{hemi}", "_desc-preproc_bold.func.gii"
+            )
+            for hemi in ("L", "R")
+        }
+
+    @property
+    def resampled_t1(self) -> Path:
+        """Uncompressed T1w-space BOLD series in WORK before publication."""
+        return uncompressed_nifti_path(
+            self.reg_path(_with_suffix(self.run_prefix, "_desc-preproc_bold.nii.gz"))
+        )
+
+    @property
+    def resampled_mni(self) -> Path:
+        """Uncompressed MNI-space BOLD series in WORK before publication."""
+        return uncompressed_nifti_path(
+            self.reg_path(
+                _with_suffix(
+                    f"{self.run_base}_space-MNI152NLin2009cAsym", "_desc-preproc_bold.nii.gz"
+                )
+            )
+        )
+
+    @property
+    def ica_dir(self) -> Path:
+        """Work directory of the ICA decomposition and classification."""
+        return self.opts.work_directory(
+            "ica-cicada" if self.classifier == "cicada" else "ica-aroma"
+        )
+
+    @property
+    def ica_label(self) -> str:
+        """`desc` label of ICA-denoised series."""
+        if self.classifier == "cicada":
+            return "cicadaAgg" if self.denoise_type == "aggr" else "cicadaNonAgg"
+        return _ica_aroma_output_label(self.denoise_type)
+
+    @property
+    def ica_t1_dir(self) -> Path:
+        """Work directory of T1w-space ICA denoising."""
+        return self.opts.work_directory(f"{self.ica_dir.name}-t1w")
+
+    @property
+    def ica_mni_dir(self) -> Path:
+        """Work directory of MNI-space ICA denoising."""
+        return self.opts.work_directory(f"{self.ica_dir.name}-mni")
+
+    @property
+    def ica_clean(self) -> Path:
+        """ICA-denoised T1w-space series in WORK."""
+        return uncompressed_nifti_path(
+            self.opts.work_directory(f"{self.ica_t1_dir.name}-install")
+            / _with_suffix(self.run_prefix, f"_desc-{self.ica_label}_bold.nii.gz")
+        )
+
+    @property
+    def ica_clean_mean(self) -> Path:
+        """Mean of the ICA-denoised T1w-space series."""
+        return self.opts.work_directory(f"{self.ica_t1_dir.name}-mean") / _with_suffix(
+            self.run_prefix, f"_desc-{self.ica_label}_mean.nii.gz"
+        )
+
+    @property
+    def ica_clean_mni(self) -> Path:
+        """ICA-denoised MNI-space series in WORK."""
+        return uncompressed_nifti_path(
+            self.opts.work_directory(f"{self.ica_mni_dir.name}-install")
+            / _with_suffix(
+                f"{self.run_base}_space-MNI152NLin2009cAsym", f"_desc-{self.ica_label}_bold.nii.gz"
+            )
+        )
+
+    @property
+    def ica_clean_mean_mni(self) -> Path:
+        """Mean of the ICA-denoised MNI-space series."""
+        return self.opts.work_directory(f"{self.ica_mni_dir.name}-mean") / _with_suffix(
+            f"{self.run_base}_space-MNI152NLin2009cAsym", f"_desc-{self.ica_label}_mean.nii.gz"
+        )
 
     @property
     def bbr_t1_ref(self) -> Path:

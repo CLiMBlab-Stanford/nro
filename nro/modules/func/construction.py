@@ -13,13 +13,14 @@ from nro.definitions.schema import scientific_values
 from nro.engine.bids import bids_entity, bids_readout_time
 from nro.engine.execution import (
     create_configuration_snapshot_step,
+    create_copy_file_step,
     ensure_directory,
     require_existing_path,
 )
 from nro.engine.gradient_unwarping import create_gradient_unwarping_step
 from nro.engine.image_paths import nifti_stem, sidecar_json_path
 from nro.engine.io import read_json, read_public_json, write_public_json
-from nro.engine.manifests import create_json_step
+from nro.engine.manifests import create_json_step, require_nested_manifest_output
 from nro.engine.neuroimaging import (
     create_copy_nifti_step,
     create_flirt_transform_step,
@@ -32,6 +33,7 @@ from nro.engine.neuroimaging import (
 )
 from nro.engine.references import portable_public_payload, resolve_public_payload
 from nro.engine.source_metadata import inherited_sidecar_metadata
+from nro.engine.templates import find_fsaverage_template_surface
 from nro.modules.func.contract import (
     final_resampling_metadata,
     functional_output_contract,
@@ -79,6 +81,7 @@ from .registration_steps import (
     _create_invert_mat_step,
     _create_local_rigid_refinement_step,
     _create_mni_2mm_target_step,
+    _create_mris_convert_step,
     _create_nifti_in_ants_frame_step,
     _create_restore_ants_warp_step,
     _create_synbold_rigid_registration_step,
@@ -351,20 +354,21 @@ def plan_input_preparation(
 
 def plan_reference_preparation(
     *,
+    preparation: PreparedInputs,
     opts: Options,
-    inputs: Inputs,
-    processing_bold: Path,
-    processing_volume_count: int,
     run_stem: str,
     motion_directory: Path,
     environment: dict[str, str],
     epi_metadata: dict[str, Any],
     sbref_metadata_sources: tuple[Path, ...],
-    gradient_relative_warp: Path | None,
-    gradient_directory: Path | None,
     run_child: Callable[..., str | None],
 ) -> StagePlan[ReferenceProducts]:
     """Declare robust-reference construction and optional SBRef selection."""
+    inputs = preparation.inputs
+    processing_bold = preparation.processing_bold
+    processing_volume_count = preparation.processing_volume_count
+    gradient_relative_warp = preparation.gradient_relative_warp
+    gradient_directory = preparation.gradient_directory
     steps: list[Step] = []
     robust = _create_robust_bold_reference_step(
         run_child=run_child,
@@ -446,15 +450,14 @@ class FunctionalPublicationProducts:
 
 def plan_publication(
     *,
+    distortion_correction: DistortionCorrectionProducts,
     anat_manifest,
     anatomical_domain,
     aroma_t1_dir,
     configuration,
-    fieldmap_transfer_details,
     layout,
     marss_outputs,
     opts,
-    pe_residual_details,
     policy,
     preproc_fsaverage,
     publication_manifest,
@@ -467,6 +470,8 @@ def plan_publication(
 
     The manifest lists every public image, its metadata, the confounds, and the
     provenance of the inputs."""
+    fieldmap_transfer_details = distortion_correction.fieldmap_transfer_details
+    pe_residual_details = distortion_correction.pe_residual_details
     steps: list[Step] = []
     clean_inputs: dict[str, object] = {
         "desc-preproc": {
@@ -738,6 +743,70 @@ def plan_publication(
 
 
 @dataclass(frozen=True)
+class FsaverageSphereProducts:
+    """Spheres that resample fsnative surface series to the fsaverage template."""
+
+    spheres: dict[str, Path]
+    """Current and new spheres, keyed `L.current`, `L.new`, `R.current`, `R.new`."""
+
+
+def plan_fsaverage_spheres(
+    *,
+    anat_info: Mapping[str, Any],
+    anat_manifest: Path,
+    env: dict[str, str],
+    opts: Options,
+    policy,
+) -> StagePlan[FsaverageSphereProducts]:
+    """Convert the subject's registration spheres and stage the template spheres.
+
+    Declare no steps when fsaverage outputs were not requested.
+    """
+    steps: list[Step] = []
+    spheres: dict[str, Path] = {}
+    if policy.want_fsaverage:
+        for hemi, hemi_label in (("lh", "L"), ("rh", "R")):
+            subject_sphere = require_nested_manifest_output(
+                anat_info,
+                "surfaces",
+                f"{hemi}.sphere.reg",
+                manifest_path=anat_manifest,
+                manifest_name="Anatomical",
+            )
+            fsaverage_sphere = find_fsaverage_template_surface(
+                template=policy.fsaverage_space,
+                hemi=hemi_label,
+                surface="sphere",
+            )
+            subject_output = opts.work_directory(f"sphere-registration-{hemi_label}") / (
+                f"subject_hemi-{hemi_label}_from-fsnative_to-{policy.fsaverage_space}_sphere.surf.gii"
+            )
+            fsaverage_output = (
+                opts.work_directory(f"sphere-template-{hemi_label}")
+                / f"{policy.fsaverage_space}_hemi-{hemi_label}_sphere.surf.gii"
+            )
+            steps.append(
+                _create_mris_convert_step(
+                    source=subject_sphere,
+                    output=subject_output,
+                    env=env,
+                    force=opts.overwrite,
+                )
+            )
+            steps.append(
+                create_copy_file_step(
+                    src=fsaverage_sphere,
+                    dst=fsaverage_output,
+                    force=opts.overwrite,
+                    step_name=f"Stage {policy.fsaverage_space} Hemisphere {hemi_label} Sphere",
+                )
+            )
+            spheres[f"{hemi_label}.current"] = subject_output
+            spheres[f"{hemi_label}.new"] = fsaverage_output
+    return StagePlan(steps=tuple(steps), products=FsaverageSphereProducts(spheres=spheres))
+
+
+@dataclass(frozen=True)
 class SurfaceOutputProducts:
     """Values that later functional stages read from this stage."""
 
@@ -843,23 +912,25 @@ class ConfoundsAndIcaProducts:
 
 def plan_confounds_and_ica(
     *,
+    distortion_correction: DistortionCorrectionProducts,
+    space_outputs: SpaceOutputProducts,
     aroma_t1_dir,
-    final_masks,
-    final_sources_4d,
-    final_sources_mean,
-    jac_sbref,
     layout,
     opts,
     policy,
     reg_ref_tag,
     repetition_time,
-    synbold_rigid_qc,
-    synthetic_ref,
-    topup_native,
-    warp_bold_to_reg_ref,
-    warp_sbref,
 ) -> StagePlan[ConfoundsAndIcaProducts]:
     """Declare confound estimation, fieldmap QC, and ICA classification and denoising."""
+    final_masks = space_outputs.final_masks
+    final_sources_4d = space_outputs.final_sources_4d
+    final_sources_mean = space_outputs.final_sources_mean
+    jac_sbref = distortion_correction.jac_sbref
+    synbold_rigid_qc = distortion_correction.synbold_rigid_qc
+    synthetic_ref = distortion_correction.synthetic_ref
+    topup_native = distortion_correction.topup_native
+    warp_bold_to_reg_ref = distortion_correction.warp_bold_to_reg_ref
+    warp_sbref = distortion_correction.warp_sbref
     steps: list[Step] = []
     confounds_space = "T1w" if "T1w" in final_sources_4d else "MNI152NLin2009cAsym"
     confounds_source_4d = final_sources_4d[confounds_space]
@@ -972,6 +1043,7 @@ class SpaceOutputProducts:
 
 def plan_space_outputs(
     *,
+    anatomical_refinement: AnatomicalRefinementProducts,
     aroma_clean,
     aroma_clean_mean,
     aroma_clean_mean_mni,
@@ -993,8 +1065,6 @@ def plan_space_outputs(
     robust_ref,
     syn_moving,
     t1_ref,
-    warp_regref2t1_refined,
-    warp_sbref2t1_refined,
     runner,
     run_child: Callable,
 ) -> StagePlan[SpaceOutputProducts]:
@@ -1002,6 +1072,8 @@ def plan_space_outputs(
 
     For each space, the run is resampled once with the complete warp, then
     MARSS-cleaned, masked, and optionally ICA-denoised."""
+    warp_regref2t1_refined = anatomical_refinement.warp_regref2t1_refined
+    warp_sbref2t1_refined = anatomical_refinement.warp_sbref2t1_refined
     steps: list[Step] = []
     final_sources_4d: dict[str, Path] = {}
     final_sources_mean: dict[str, Path] = {}
@@ -1515,20 +1587,23 @@ class RegistrationQcProducts:
 
 def plan_registration_qc(
     *,
-    base_ref_in_t1,
+    anatomical_refinement: AnatomicalRefinementProducts,
+    distortion_correction: DistortionCorrectionProducts,
+    registration: RegistrationProducts,
     env,
-    fieldmap_hz_in_t1,
     layout,
     opts,
     policy,
-    pre_nonlinear_ref_in_t1,
-    syn_moving,
     t1_ref,
-    topup_native,
-    warp_regref2t1_refined,
-    warp_sbref2t1_refined,
 ) -> StagePlan[RegistrationQcProducts]:
     """Declare the final registration QC images and the T1w-to-MNI functional warps."""
+    base_ref_in_t1 = registration.base_ref_in_t1
+    pre_nonlinear_ref_in_t1 = registration.pre_nonlinear_ref_in_t1
+    syn_moving = registration.syn_moving
+    fieldmap_hz_in_t1 = distortion_correction.fieldmap_hz_in_t1
+    topup_native = distortion_correction.topup_native
+    warp_regref2t1_refined = anatomical_refinement.warp_regref2t1_refined
+    warp_sbref2t1_refined = anatomical_refinement.warp_sbref2t1_refined
     steps: list[Step] = []
     if (not policy.use_syn_fallback) and topup_native is not None:
         # The Hz field lives in registration-reference space, so its T1w
@@ -1627,25 +1702,26 @@ class AnatomicalRefinementProducts:
 
 def plan_anatomical_refinement(
     *,
-    ants_forward_xfm,
-    base_ref_in_t1,
-    base_static_warp,
+    registration: RegistrationProducts,
     env,
     layout,
     opts,
     policy,
     run_stem,
-    syn_refine_fnirt_warp,
-    syn_work,
     t1_ref,
-    warp_regref2t1_refined,
-    warp_sbref2t1_refined,
     warp_sbref2t1_refined_planned,
     run_child: Callable,
 ) -> StagePlan[AnatomicalRefinementProducts]:
     """Declare the optional post-fieldmap ANTs SyN refinement against the T1w image.
 
     Without refinement, the base warps pass through unchanged."""
+    ants_forward_xfm = registration.ants_forward_xfm
+    base_ref_in_t1 = registration.base_ref_in_t1
+    base_static_warp = registration.base_static_warp
+    syn_refine_fnirt_warp = registration.syn_refine_fnirt_warp
+    syn_work = registration.syn_work
+    warp_regref2t1_refined = registration.warp_regref2t1_refined
+    warp_sbref2t1_refined = registration.warp_sbref2t1_refined
     steps: list[Step] = []
     if policy.do_refinement:
         syn_work = opts.work_directory("reg-syn-refine")
@@ -1741,23 +1817,14 @@ class RegistrationProducts:
 
 def plan_registration(
     *,
-    ants_forward_xfm,
+    distortion_correction: DistortionCorrectionProducts,
     env,
-    epi_mc_ref,
     epi_to_reference,
     layout,
     opts,
     policy,
-    reg_ref_dc_ref,
-    reg_ref_dist_ref,
     run_stem,
-    se2sbref_mat,
     t1_ref,
-    topup_native,
-    topup_to_reg_ref_refined_mat,
-    warp_bold_to_reg_ref,
-    warp_sbref,
-    warp_sbref2t1,
     run_child: Callable,
 ) -> StagePlan[RegistrationProducts]:
     """Declare the BOLD-to-T1w registration and the base static warp.
@@ -1765,6 +1832,16 @@ def plan_registration(
     The SyN fallback registers the distorted reference with nonlinear ANTs SyN.
     With a fieldmap, boundary-based registration aligns the corrected reference
     and the static warp combines it with the fieldmap correction."""
+    ants_forward_xfm = distortion_correction.ants_forward_xfm
+    epi_mc_ref = distortion_correction.epi_mc_ref
+    reg_ref_dc_ref = distortion_correction.reg_ref_dc_ref
+    reg_ref_dist_ref = distortion_correction.reg_ref_dist_ref
+    se2sbref_mat = distortion_correction.se2sbref_mat
+    topup_native = distortion_correction.topup_native
+    topup_to_reg_ref_refined_mat = distortion_correction.topup_to_reg_ref_refined_mat
+    warp_bold_to_reg_ref = distortion_correction.warp_bold_to_reg_ref
+    warp_sbref = distortion_correction.warp_sbref
+    warp_sbref2t1 = distortion_correction.warp_sbref2t1
     steps: list[Step] = []
     syn_refine_fnirt_warp: Optional[Path] = None
     warp_regref2t1_refined: Optional[Path] = None

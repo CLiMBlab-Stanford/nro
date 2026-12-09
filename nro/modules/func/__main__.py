@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None, *, execution_context=None) -> None:
     ses_id = f"ses-{selected.session}" if selected.session else None
     run_stem = selected.stem
 
-    from nro.modules.func.module import main as run_func
+    from nro.modules.func.cli import main as run_func
 
     module_argv = [
         "--run-stem",

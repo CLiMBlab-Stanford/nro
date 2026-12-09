@@ -584,19 +584,20 @@ class PoseNormalizationProducts:
 
 def plan_pose_normalization(
     *,
+    selection: SubjectSelectionProducts,
     env,
     inputs,
     layout,
     mni_brain_mask,
     mni_brain_template,
     opts,
-    pose_mask,
-    pose_modality,
-    pose_source,
-    subj_t1_selected,
-    subj_t2_selected,
 ) -> StagePlan[PoseNormalizationProducts]:
     """Declare rigid pose normalization and the subject T1w and T2w references in that space."""
+    pose_mask = selection.pose_mask
+    pose_modality = selection.pose_modality
+    pose_source = selection.pose_source
+    subj_t1_selected = selection.subj_t1_selected
+    subj_t2_selected = selection.subj_t2_selected
     steps: list[Step] = []
     reference_space = pose_modality
     source_to_reference = layout.pose_file(f"{inputs.sub_id}_0GenericAffine.mat")
@@ -728,27 +729,29 @@ class ReferenceOutputProducts:
 
 def plan_reference_outputs(
     *,
+    pose_normalization: PoseNormalizationProducts,
+    selection: SubjectSelectionProducts,
     env,
     inputs,
     layout,
-    lesion_raw_t1_selected,
     opts,
-    pose_mask,
-    pose_output,
-    pose_source,
-    published_source_to_reference,
-    reference_grid,
-    reference_space,
-    reference_to_source,
-    source_to_reference,
-    subj_t1,
-    subj_t2,
-    subj_t2_selected,
     synthetic_t1w,
-    t1_meta,
-    t2_meta,
 ) -> StagePlan[ReferenceOutputProducts]:
     """Declare pose quality control, T2w-to-T1w registration, and the myelin map."""
+    lesion_raw_t1_selected = selection.lesion_raw_t1_selected
+    pose_mask = selection.pose_mask
+    pose_source = selection.pose_source
+    subj_t2_selected = selection.subj_t2_selected
+    t1_meta = selection.t1_meta
+    t2_meta = selection.t2_meta
+    pose_output = pose_normalization.pose_output
+    published_source_to_reference = pose_normalization.published_source_to_reference
+    reference_grid = pose_normalization.reference_grid
+    reference_space = pose_normalization.reference_space
+    reference_to_source = pose_normalization.reference_to_source
+    source_to_reference = pose_normalization.source_to_reference
+    subj_t1 = pose_normalization.subj_t1
+    subj_t2 = pose_normalization.subj_t2
     steps: list[Step] = []
     lesion_synthsr_input: Optional[Path] = None
     if opts.lesion:
@@ -927,6 +930,7 @@ class LesionInputProducts:
 
 def plan_lesion_reconstruction_inputs(
     *,
+    pose_normalization: PoseNormalizationProducts,
     env,
     inputs,
     layout: AnatLayout,
@@ -935,9 +939,6 @@ def plan_lesion_reconstruction_inputs(
     lesion_raw_t1_selected,
     lesion_synthsr_input,
     opts,
-    reference_mask,
-    subj_t1,
-    subj_t2,
     synthstroke_data,
     run_child: Callable,
 ) -> StagePlan[LesionInputProducts]:
@@ -945,6 +946,9 @@ def plan_lesion_reconstruction_inputs(
 
     Without lesion processing, reconstruction uses the subject T1w, T2w, and
     brain mask unchanged."""
+    reference_mask = pose_normalization.reference_mask
+    subj_t1 = pose_normalization.subj_t1
+    subj_t2 = pose_normalization.subj_t2
     steps: list[Step] = []
     lesion_mask: Optional[Path] = None
     lesion_probability: Optional[Path] = None
@@ -1059,25 +1063,26 @@ class SurfaceReconstructionProducts:
 
 def plan_surface_reconstruction(
     *,
+    lesion_reconstruction_inputs: LesionInputProducts,
     derivative_root,
     env,
     inputs,
     layout,
-    lesion_mask,
-    lesion_reconstruction_summary,
     opts,
-    reconstruction_mask,
-    reconstruction_t1,
-    reconstruction_t2,
     subj_t1,
     subject_anat,
-    synthetic_scaffold_t1,
     run_child: Callable,
 ) -> StagePlan[SurfaceReconstructionProducts]:
     """Declare surface reconstruction and the volumes and transforms derived from it.
 
     This covers subcortical masks, the brain, gray-matter, and ribbon masks in
     T1w space, and the T1w-to-fsnative transforms."""
+    lesion_mask = lesion_reconstruction_inputs.lesion_mask
+    lesion_reconstruction_summary = lesion_reconstruction_inputs.lesion_reconstruction_summary
+    reconstruction_mask = lesion_reconstruction_inputs.reconstruction_mask
+    reconstruction_t1 = lesion_reconstruction_inputs.reconstruction_t1
+    reconstruction_t2 = lesion_reconstruction_inputs.reconstruction_t2
+    synthetic_scaffold_t1 = lesion_reconstruction_inputs.synthetic_scaffold_t1
     steps: list[Step] = []
     reconstruction = create_surface_reconstruction_plan(
         engine=opts.surface_reconstruction_engine,
@@ -1757,15 +1762,16 @@ class MniRegistrationProducts:
 
 def plan_mni_registration(
     *,
-    core_masks,
+    surface_reconstruction: SurfaceReconstructionProducts,
     env,
     layout,
     mni_brain_mask,
     mni_brain_template,
     opts,
-    subject_t1,
 ) -> StagePlan[MniRegistrationProducts]:
     """Declare the T1w-to-MNI registration, its published transforms, and QC images."""
+    core_masks = surface_reconstruction.core_masks
+    subject_t1 = surface_reconstruction.subject_t1
     steps: list[Step] = []
     mni_registration_inputs = (
         subject_t1,
@@ -1891,11 +1897,12 @@ class TemplateTransformProducts:
 
 def plan_template_transforms(
     *,
-    fsaverage_space,
-    fsaverage_xfms,
+    fsaverage_registration: FsaverageRegistrationProducts,
     opts,
 ) -> StagePlan[TemplateTransformProducts]:
     """Declare T1w-to-fsaverage surface transforms for both hemispheres."""
+    fsaverage_space = fsaverage_registration.fsaverage_space
+    fsaverage_xfms = fsaverage_registration.fsaverage_xfms
     steps: list[Step] = []
     t1_fsaverage_xfms: dict[str, str] = {}
     for hemi_label in ("L", "R"):
@@ -1969,15 +1976,16 @@ class LesionSurfaceProducts:
 
 def plan_lesion_surfaces(
     *,
+    surface_export: SurfaceExportProducts,
     env,
     layout,
     lesion_mask,
-    lesion_scaffold_anatomy,
-    lesion_scaffold_metrics,
-    lesion_scaffold_surfaces,
     opts,
 ) -> StagePlan[LesionSurfaceProducts]:
     """Declare lesion cutting on scaffold surfaces and the vertex mappings it records."""
+    lesion_scaffold_anatomy = surface_export.lesion_scaffold_anatomy
+    lesion_scaffold_metrics = surface_export.lesion_scaffold_metrics
+    lesion_scaffold_surfaces = surface_export.lesion_scaffold_surfaces
     steps: list[Step] = []
     lesion_vertex_mappings: dict[str, str] = {}
     lesion_surface_validity: dict[str, str] = {}
@@ -2076,44 +2084,51 @@ class PublicationProducts:
 
 def plan_publication(
     *,
+    pose_normalization: PoseNormalizationProducts,
+    reference_outputs: ReferenceOutputProducts,
+    mni_registration: MniRegistrationProducts,
+    lesion_surfaces: LesionSurfaceProducts,
+    lesion_reconstruction_inputs: LesionInputProducts,
+    surface_export: SurfaceExportProducts,
+    surface_reconstruction: SurfaceReconstructionProducts,
     copied_session_files,
-    core_masks,
     execution_context,
-    exported_surfaces,
     fsaverage_xfms,
-    fsnative_xfms,
     gradient_resolutions,
     inputs,
-    intact_surfaces,
     layout,
-    lesion_mask,
-    lesion_metadata,
-    lesion_probability,
-    lesion_qc,
-    lesion_reconstruction_summary,
-    lesion_surface_validity,
-    lesion_vertex_mappings,
-    mni_qc_images,
-    mni_xfms,
     msmall_outputs,
-    myelin_map,
     opts,
-    pose_qc,
-    pose_xfms,
     public_inputs,
-    subcortical_masks,
-    subj_t1,
-    subj_t2,
-    subject_anat,
-    synthetic_scaffold_t1,
     synthetic_t1w,
     t1_fsaverage_xfms,
-    t2w_to_t1w_xfms,
 ) -> StagePlan[PublicationProducts]:
     """Declare the anatomical manifest and its atomic publication.
 
     The manifest lists every public output and the provenance of the inputs.
     Publication validates the manifest against the anatomical output contract."""
+    core_masks = surface_reconstruction.core_masks
+    fsnative_xfms = surface_reconstruction.fsnative_xfms
+    lesion_reconstruction_summary = surface_reconstruction.lesion_reconstruction_summary
+    subcortical_masks = surface_reconstruction.subcortical_masks
+    exported_surfaces = surface_export.exported_surfaces
+    intact_surfaces = surface_export.intact_surfaces
+    lesion_mask = lesion_reconstruction_inputs.lesion_mask
+    lesion_metadata = lesion_reconstruction_inputs.lesion_metadata
+    lesion_probability = lesion_reconstruction_inputs.lesion_probability
+    lesion_qc = lesion_reconstruction_inputs.lesion_qc
+    synthetic_scaffold_t1 = lesion_reconstruction_inputs.synthetic_scaffold_t1
+    lesion_surface_validity = lesion_surfaces.lesion_surface_validity
+    lesion_vertex_mappings = lesion_surfaces.lesion_vertex_mappings
+    mni_qc_images = mni_registration.mni_qc_images
+    mni_xfms = mni_registration.mni_xfms
+    myelin_map = reference_outputs.myelin_map
+    pose_qc = reference_outputs.pose_qc
+    pose_xfms = reference_outputs.pose_xfms
+    subject_anat = reference_outputs.subject_anat
+    t2w_to_t1w_xfms = reference_outputs.t2w_to_t1w_xfms
+    subj_t1 = pose_normalization.subj_t1
+    subj_t2 = pose_normalization.subj_t2
     steps: list[Step] = []
     manifest = {
         "subject": inputs.sub_id,
