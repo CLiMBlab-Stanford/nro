@@ -29,14 +29,23 @@ class RetentionLevel:
     description: str
 
 
-def _func(*keys: str) -> frozenset[tuple[str, str]]:
-    return frozenset(("func", key) for key in keys)
+def _steps(module: str, *keys: str) -> frozenset[tuple[str, str]]:
+    return frozenset((module, key) for key in keys)
 
 
 LEVELS: tuple[RetentionLevel, ...] = (
     RetentionLevel(
+        mode="keep",
+        steps=_steps("func", "marss", "pe-ants", "reg-syn", "synbold-synthesis")
+        | _steps("anat", "ants_mni_", "fastsurfer-segmentation", "lesion_synthsr"),
+        description=(
+            "Keep only intermediates that take tens of minutes or a GPU to recompute."
+        ),
+    ),
+    RetentionLevel(
         mode="drop",
-        steps=_func(
+        steps=_steps(
+            "func",
             "resample-t1w",
             "resample-mni",
             "ica-aroma-t1w-install",
@@ -48,16 +57,20 @@ LEVELS: tuple[RetentionLevel, ...] = (
             "sdc-bold-warp",
             "sdc-reference-warp",
             "sdc-fieldmap-hz",
-        ),
+        )
+        | _steps("clean", "smooth", "smooth-hemi-L", "smooth-hemi-R"),
         description=(
             "Drop intermediates whose only output a publication step copies to the "
-            "public derivatives."
+            "public derivatives, and the smoothed inputs of cleaning."
         ),
     ),
 )
 """Levels 1 and up, in order. Level ``len(LEVELS) + 1`` keeps everything."""
 
 HIGHEST_LEVEL = len(LEVELS) + 1
+
+DEFAULT_LEVEL = 1
+"""The level of a request that names none."""
 
 
 def parse_retention_level(value: str) -> int:

@@ -14,7 +14,11 @@ from nro.orchestration.catalog import module_descriptor
 from nro.orchestration.contracts import ExecutionEnvelope, WorkItemSpec
 from nro.orchestration.migrations import migrate_database
 from nro.orchestration.registry import Registry
-from nro.orchestration.retention import HIGHEST_LEVEL, retention_level_from_environment
+from nro.orchestration.retention import (
+    DEFAULT_LEVEL,
+    HIGHEST_LEVEL,
+    retention_level_from_environment,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -146,7 +150,7 @@ def test_run_parses_the_retention_level_flag() -> None:
     from nro.bin.run import _retention_level, build_parser
 
     parser = build_parser(prog="nro run")
-    assert _retention_level(parser.parse_args([])) is None
+    assert _retention_level(parser.parse_args([])) == DEFAULT_LEVEL == 1
     assert _retention_level(parser.parse_args(["--retention-level", "all"])) == HIGHEST_LEVEL
     with pytest.raises(SystemExit):
         _retention_level(parser.parse_args(["--retention-level", "-1"]))
@@ -171,27 +175,47 @@ def test_each_level_decides_only_what_the_level_below_drops(monkeypatch) -> None
     assert keeps_step("m", None, 0)
 
 
-def test_level_one_drops_only_steps_whose_output_is_published_verbatim() -> None:
+def test_level_one_keeps_only_slow_steps() -> None:
     from nro.orchestration.retention import keeps_step
 
-    assert not keeps_step("func", "resample-t1w", 1)
-    assert keeps_step("func", "marss-motion", 1)
-    assert keeps_step("func", "ica-aroma-t1w-melodic", 1)
+    assert keeps_step("func", "marss", 1)
+    assert keeps_step("anat", "ants_mni_", 1)
+    assert not keeps_step("func", "mc", 1)
+    assert not keeps_step("anat", "mask-brain-fs", 1)
 
 
-def test_listed_functional_steps_exist_in_the_functional_graphs() -> None:
+def test_level_two_drops_published_copies_and_cleaning_smoothing() -> None:
+    from nro.orchestration.retention import keeps_step
+
+    assert not keeps_step("func", "resample-t1w", 2)
+    assert not keeps_step("clean", "smooth-hemi-L", 2)
+    assert keeps_step("func", "mc", 2)
+    assert keeps_step("func", "marss", 2)
+    assert keeps_step("func", "ica-aroma-t1w-melodic", 2)
+
+
+def _graph_step_keys() -> set[tuple[str, str]]:
     import json
 
     keys = set()
-    for path in (Path(__file__).parent / "fixtures" / "graphs").glob("func_*.json"):
+    for path in (Path(__file__).parent / "fixtures" / "graphs").glob("*.json"):
+        module = path.name.split("_", 1)[0]
         for step in json.loads(path.read_text())["steps"]:
             for output in step["contract"].get("outputs", []):
-                if "/run/" in output:
-                    keys.add(output.split("/run/", 1)[1].split("/", 1)[0])
+                if not output.startswith("$NRO_WORK/"):
+                    continue
+                if module == "func":
+                    keys.add((module, output.split("/run/", 1)[1].split("/", 1)[0]))
+                else:
+                    keys.add((module, output.rsplit("/", 2)[-2]))
+    return keys
+
+
+def test_listed_steps_exist_in_the_module_graphs() -> None:
     from nro.orchestration.retention import LEVELS
 
-    listed = {key for level in LEVELS for module, key in level.steps if module == "func"}
-    assert listed <= keys, sorted(listed - keys)
+    listed = {step for level in LEVELS for step in level.steps}
+    assert listed <= _graph_step_keys(), sorted(listed - _graph_step_keys())
 
 
 def test_removable_work_paths_selects_step_directories_by_level(tmp_path: Path) -> None:
@@ -203,7 +227,6 @@ def test_removable_work_paths_selects_step_directories_by_level(tmp_path: Path) 
     (root / "loose.txt").write_text("x")
 
     assert removable_work_paths("func", [root], 0) == [root]
-    assert removable_work_paths("func", [root], 1) == [root / "resample-t1w"]
+    assert removable_work_paths("func", [root], 1) == [root / "marss-motion", root / "resample-t1w"]
+    assert removable_work_paths("func", [root], 2) == [root / "resample-t1w"]
     assert removable_work_paths("func", [root], HIGHEST_LEVEL) == []
-    # Modules without per-step directories keep everything above level 0.
-    assert removable_work_paths("anat", [root], 1) == []

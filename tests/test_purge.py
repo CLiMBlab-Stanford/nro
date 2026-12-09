@@ -883,7 +883,7 @@ def test_work_only_purge_removes_only_work_paths(tmp_path: Path, capsys) -> None
     assert _work_item_row(registry, "func", "1")["artifact_state"] == state
 
 
-def test_work_only_purge_to_level_one_removes_only_dropped_step_directories(
+def test_work_only_purge_to_level_two_removes_only_dropped_step_directories(
     tmp_path: Path, capsys
 ) -> None:
     _bids, registry, _work_items, _request = _registry_with_two_runs(tmp_path)
@@ -906,9 +906,9 @@ def test_work_only_purge_to_level_one_removes_only_dropped_step_directories(
     selection = ["-p", "01", "-P", "demo", "-m", "func", "-r", "run=1", "--work-root", str(work)]
 
     with pytest.raises(SystemExit, match="add --work-only"):
-        purge_main([*selection, "--retention-level", "1", "-f"])
+        purge_main([*selection, "--retention-level", "2", "-f"])
 
-    purge_main([*selection, "--work-only", "--retention-level", "1", "-f", "--json"])
+    purge_main([*selection, "--work-only", "--retention-level", "2", "-f", "--json"])
     result = json.loads(capsys.readouterr().out)
 
     assert result["work_paths"] == 1
