@@ -31,6 +31,13 @@ from nro.modules.dynconn.contract import dynconn_output_contract
 from nro.modules.dynconn.planning import plan_work_items as plan_dynconn_work_items
 from nro.modules.fcgradients.contract import fcgradients_output_contract
 from nro.modules.fcgradients.planning import plan_work_items as plan_fcgradients_work_items
+from nro.modules.froi.contract import froi_output_contract
+from nro.modules.froi.planning import (
+    plan_dataset_items,
+    referenced_models,
+    select_froi_definitions,
+)
+from nro.modules.froi.planning import plan_work_items as plan_froi_work_items
 from nro.modules.func.contract import final_resampling_contract, functional_output_contract
 from nro.modules.func.planning import plan_work_items as plan_func_work_items
 from nro.modules.microparcellation.contract import microparcellation_output_contract
@@ -98,6 +105,10 @@ def _contrasts_processing_contract() -> Mapping[str, object]:
     return {"output_metadata": contrasts_output_contract()}
 
 
+def _froi_processing_contract() -> Mapping[str, object]:
+    return {"output_metadata": froi_output_contract()}
+
+
 @dataclass(frozen=True)
 class ModuleDescriptor:
     """Planner-facing properties of one built-in scientific module."""
@@ -117,6 +128,23 @@ class ModuleDescriptor:
     validate_public_definition: Callable | None = None
     canonical_processing: Callable | None = None
     dynamic_processing_keys: tuple[str, ...] = ()
+    run_selection: str = "none"
+    select_definitions: Callable | None = None
+    """Select this module's own definitions from ``froi`` and ``froi_sets`` selectors."""
+    definition_models: Callable | None = None
+    """Return the `contrasts` model IDs that selected definitions read."""
+    default_endpoint: bool = True
+    plan_project: Callable | None = None
+    """Plan project-scope work items on top of a project's planned participant items."""
+    """Whether a bare ``nro run`` may request this module as an endpoint."""
+    """How planning chooses the runs this module reads.
+
+    ``none`` reads no runs. ``consumers`` plans the runs its downstream modules
+    select, or every run matching the CLI selectors when it is requested.
+    ``input_filter`` applies the module configuration's ``input_filter``.
+    ``upstream`` uses its primary dependency's runs. ``models`` uses the tasks
+    of the selected models.
+    """
 
     @property
     def configuration_class(self) -> str:
@@ -165,6 +193,7 @@ BUILTIN_MODULES = (
         plan=plan_func_work_items,
         processing_contract=_func_processing_contract,
         dynamic_processing_keys=("gradient_unwarping", "final_resampling", "source_metadata"),
+        run_selection="consumers",
     ),
     ModuleDescriptor(
         name="clean",
@@ -173,6 +202,7 @@ BUILTIN_MODULES = (
         resource_class="medium",
         plan=plan_clean_work_items,
         processing_contract=_clean_processing_contract,
+        run_selection="consumers",
     ),
     ModuleDescriptor(
         name="dynconn",
@@ -181,6 +211,7 @@ BUILTIN_MODULES = (
         resource_class="large",
         plan=plan_dynconn_work_items,
         processing_contract=_dynconn_processing_contract,
+        run_selection="input_filter",
     ),
     ModuleDescriptor(
         name="microparcellation",
@@ -189,6 +220,7 @@ BUILTIN_MODULES = (
         resource_class="large",
         plan=plan_microparcellation_work_items,
         processing_contract=_microparcellation_processing_contract,
+        run_selection="input_filter",
     ),
     ModuleDescriptor(
         name="networks",
@@ -197,6 +229,7 @@ BUILTIN_MODULES = (
         resource_class="medium",
         plan=plan_networks_work_items,
         processing_contract=_networks_processing_contract,
+        run_selection="upstream",
     ),
     ModuleDescriptor(
         name="fcgradients",
@@ -205,6 +238,7 @@ BUILTIN_MODULES = (
         resource_class="large",
         plan=plan_fcgradients_work_items,
         processing_contract=_fcgradients_processing_contract,
+        run_selection="upstream",
     ),
     ModuleDescriptor(
         name="contrasts",
@@ -221,6 +255,19 @@ BUILTIN_MODULES = (
         model_source_tasks=source_tasks,
         validate_public_definition=validate_public_definition,
         canonical_processing=canonical_processing,
+        run_selection="models",
+    ),
+    ModuleDescriptor(
+        name="froi",
+        scope="subject",
+        output_format="Participant fROI masks and values, and dataset-level fROI statistics",
+        resource_class="small",
+        plan=plan_froi_work_items,
+        processing_contract=_froi_processing_contract,
+        select_definitions=select_froi_definitions,
+        definition_models=referenced_models,
+        default_endpoint=False,
+        plan_project=plan_dataset_items,
     ),
 )
 
@@ -302,23 +349,25 @@ def canonical_contract(contract: dict, configuration: dict | None = None) -> dic
 
 
 def terminal_modules(workflow=None) -> tuple[str, ...]:
-    """Return modules with no downstream consumers for one resolved workflow."""
+    """Return default endpoints with no downstream default endpoint in one workflow.
 
-    if workflow is None:
-        upstream = {
-            name
-            for descriptor in MODULE_CATALOG.values()
-            for name in descriptor.dependencies_for({})
-        }
-    else:
-        upstream = {
-            name
-            for descriptor in MODULE_CATALOG.values()
-            for name in descriptor.dependencies_for(
-                workflow.configuration(descriptor.configuration_class).values
-            )
-        }
-    return tuple(name for name in MODULE_CATALOG if name not in upstream)
+    Modules with ``default_endpoint`` false are never returned and do not hide
+    their upstream modules.
+    """
+
+    endpoints = [
+        descriptor for descriptor in MODULE_CATALOG.values() if descriptor.default_endpoint
+    ]
+    upstream = {
+        name
+        for descriptor in endpoints
+        for name in descriptor.dependencies_for(
+            {}
+            if workflow is None
+            else workflow.configuration(descriptor.configuration_class).values
+        )
+    }
+    return tuple(descriptor.name for descriptor in endpoints if descriptor.name not in upstream)
 
 
 def module_descriptor(name: str) -> ModuleDescriptor:

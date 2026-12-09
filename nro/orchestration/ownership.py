@@ -28,7 +28,7 @@ from nro.engine.references import (
     resolve_path_values,
 )
 from nro.orchestration.contracts import WorkItemSpec
-from nro.orchestration.dependencies import primary_dependency
+from nro.orchestration.dependencies import lineage_identity, lineage_parents
 from nro.orchestration.planning_context import work_item_key
 from nro.orchestration.sql_values import JSON_VALUES, chunks, json_values
 from nro.orchestration.work_item_payloads import read_execution
@@ -922,28 +922,22 @@ def _validate_lineage_record(
     upstream = record.get("upstream")
     if not isinstance(upstream, list):
         raise ValueError("upstream lineage list is missing")
-    expected_parent = primary_dependency(configuration_class, configuration["resolved"])
-    parent_fingerprints = [
-        str(item.get("lineage_fingerprint")) for item in upstream if isinstance(item, Mapping)
-    ]
-    if expected_parent is None and parent_fingerprints:
-        raise ValueError("root lineage unexpectedly declares an upstream lineage")
-    if expected_parent is not None and len(parent_fingerprints) != 1:
-        raise ValueError("lineage must declare exactly one upstream lineage")
-    if expected_parent is not None:
-        parent = upstream[0]
-        if (
-            not isinstance(parent, Mapping)
-            or parent.get("configuration_class") != expected_parent
-            or parent.get("role") != expected_parent
-        ):
+    expected_parents = lineage_parents(configuration_class, configuration["resolved"])
+    if not all(isinstance(item, Mapping) for item in upstream):
+        raise ValueError("upstream lineage entries must be mappings")
+    declared = {}
+    for parent in upstream:
+        if parent.get("configuration_class") != parent.get("role"):
             raise ValueError("upstream lineage has the wrong class or role")
+        declared[str(parent.get("configuration_class"))] = str(parent.get("lineage_fingerprint"))
+    if not expected_parents and declared:
+        raise ValueError("root lineage unexpectedly declares an upstream lineage")
+    if len(declared) != len(upstream) or set(declared) != set(expected_parents):
+        if len(expected_parents) == 1 and len(upstream) != 1:
+            raise ValueError("lineage must declare exactly one upstream lineage")
+        raise ValueError("upstream lineage has the wrong class or role")
     expected = fingerprint(
-        {
-            "module": configuration_class,
-            "config_id": configuration.get("id"),
-            "upstream": parent_fingerprints[0] if parent_fingerprints else None,
-        }
+        lineage_identity(configuration_class, str(configuration.get("id")), declared)
     )
     if record.get("lineage_fingerprint") != expected:
         raise ValueError("lineage fingerprint does not match its semantic identity")

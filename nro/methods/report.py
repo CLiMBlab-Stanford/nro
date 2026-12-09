@@ -98,20 +98,24 @@ def workflow_lineages(workflow: Any, modules: Sequence[str] | None = None) -> tu
     closure is also supported is reported.
     """
     from nro.definitions.store import CONFIGURATION_CLASSES, fingerprint
-    from nro.orchestration.dependencies import direct_dependencies, primary_dependency
+    from nro.orchestration.dependencies import (
+        direct_dependencies,
+        lineage_identity,
+        lineage_parents,
+    )
     from nro.orchestration.workflow_registry import lineage_directory_label
 
     lineage_fingerprints: dict[str, str] = {}
     directories: dict[str, str] = {}
     for name in CONFIGURATION_CLASSES:
         resolved = workflow.configurations[name]
-        upstream = primary_dependency(name, resolved.values)
+        parents = lineage_parents(name, resolved.values)
         lineage_fingerprints[name] = fingerprint(
-            {
-                "module": name,
-                "config_id": resolved.config_id,
-                "upstream": lineage_fingerprints[upstream] if upstream else None,
-            }
+            lineage_identity(
+                name,
+                resolved.config_id,
+                {parent: lineage_fingerprints[parent] for parent in parents},
+            )
         )
         directories[name] = lineage_directory_label(resolved.config_id, lineage_fingerprints[name])
 

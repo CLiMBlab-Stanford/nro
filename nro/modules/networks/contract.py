@@ -89,3 +89,16 @@ def validate_network_manifest(document: Mapping[str, object]) -> None:
         raise ValueError("OSLOM requires microparcellation-backed networks")
     if (strategy == "oslom") != (document["feature_reduction"] is None):
         raise ValueError("Networks feature-reduction metadata differs from its estimator")
+
+
+def network_output_paths(subject_root, participant: str, space: str, smoothing: int) -> dict:
+    """Return one participant's network outputs for a space and smoothing target.
+
+    ``subject_root`` is the ``sub-ID`` directory under the networks derivative root.
+    """
+    from nro.engine.targets import target_output_names
+
+    from .paths import fixed_output_paths
+
+    _, prefix = target_output_names(f"sub-{participant.removeprefix('sub-')}", space, smoothing)
+    return fixed_output_paths(subject_root, prefix)

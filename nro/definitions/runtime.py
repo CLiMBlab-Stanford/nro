@@ -18,6 +18,7 @@ _RUNTIME_SUFFIX = {
     "networks": "_networks.yml",
     "fcgradients": "_fcgradients.yml",
     "contrasts": "_contrasts.yml",
+    "froi": "_froi.yml",
 }
 
 
