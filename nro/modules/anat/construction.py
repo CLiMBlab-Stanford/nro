@@ -26,6 +26,7 @@ from nro.engine.neuroimaging import create_n4_bias_correction_step
 from nro.engine.paths import anatomical_manifest_path
 from nro.engine.source_metadata import semantic_metadata_values
 from nro.engine.templates import find_fsaverage_template_surface
+from nro.modules.anat import work_layout
 from nro.modules.anat.contract import anatomical_output_contract, validate_anatomical_manifest
 from nro.modules.anat.inputs import AnatImage
 from nro.modules.anat.layout import AnatLayout
@@ -114,7 +115,6 @@ def plan_initialization(
     def initialize_outputs() -> None:
         ensure_directory(derivative_root)
         ensure_directory(opts.out_dir)
-        ensure_directory(opts.work_dir)
         ensure_directory(opts.freesurfer_subjects_dir)
         write_completion_breadcrumb(layout.initialized, "Anatomical output initialized\n")
 
@@ -210,6 +210,7 @@ class SessionStagingProducts:
 def plan_session_staging(
     *,
     opts: Options,
+    layout: AnatLayout,
     session_plans: Sequence,
     gradient_resolutions: Mapping[Path, GradientUnwarpingResolution],
     env: dict[str, str],
@@ -234,7 +235,9 @@ def plan_session_staging(
         gradient_resolution = gradient_resolutions[plan.source.image]
         n4_input = plan.staged_raw
         if gradient_resolution.applied:
-            gradient_dir = plan.staged_raw.parent / "gradient_unwarping"
+            gradient_dir = layout.work_directory(
+                work_layout.session_key(plan.staged_raw.name, gradient_unwarping=True)
+            )
             n4_input = gradient_dir / plan.staged_raw.name
             gradient_warp = gradient_dir / (
                 plan.staged_raw.name.removesuffix(".nii.gz").removesuffix(".nii") + "_warp.nii.gz"
@@ -257,8 +260,11 @@ def plan_session_staging(
             )
         gradient_corrected_sources[plan.source.image] = n4_input
         plan.metadata["GradientDistortionCorrection"] = gradient_resolution.scientific_record()
-        preliminary_brain = plan.staged_preprocessed.with_name(
-            plan.staged_preprocessed.name.replace("_desc-preproc_", "_desc-preN4Brain_")
+        preliminary_name = plan.staged_preprocessed.name.replace(
+            "_desc-preproc_", "_desc-preN4Brain_"
+        )
+        preliminary_brain = (
+            layout.work_directory(work_layout.session_key(preliminary_name)) / preliminary_name
         )
         bias_field = plan.staged_preprocessed.with_name(
             plan.staged_preprocessed.name.replace("_desc-preproc_", "_desc-biasField_")
@@ -391,10 +397,10 @@ def plan_subject_selection(
         if plan.source.modality == "T1w"
     ]
     subj_t1_selected = (
-        layout.reference_work / f"{inputs.sub_id}_desc-selected_T1w.nii.gz" if copied_t1 else None
+        layout.reference_file(f"{inputs.sub_id}_desc-selected_T1w.nii.gz") if copied_t1 else None
     )
     subj_t2_selected = (
-        layout.reference_work / f"{inputs.sub_id}_desc-selected_T2w.nii.gz" if copied_t2 else None
+        layout.reference_file(f"{inputs.sub_id}_desc-selected_T2w.nii.gz") if copied_t2 else None
     )
     t1_meta: dict[str, object] = {
         "modality": "T1w",
@@ -406,11 +412,11 @@ def plan_subject_selection(
     lesion_selected_t1_mask: Optional[Path] = None
     if subj_t1_selected is not None:
         if opts.lesion:
-            lesion_raw_t1_selected = (
-                layout.reference_work / f"{inputs.sub_id}_desc-selectedRaw_T1w.nii.gz"
+            lesion_raw_t1_selected = layout.reference_file(
+                f"{inputs.sub_id}_desc-selectedRaw_T1w.nii.gz"
             )
-            lesion_bias_corrected_t1_selected = (
-                layout.reference_work / f"{inputs.sub_id}_desc-selectedBiasCorrected_T1w.nii.gz"
+            lesion_bias_corrected_t1_selected = layout.reference_file(
+                f"{inputs.sub_id}_desc-selectedBiasCorrected_T1w.nii.gz"
             )
             source_t1_step, t1_meta = _create_copy_or_average_step(
                 env=env,
@@ -418,21 +424,20 @@ def plan_subject_selection(
                 modality="T1w",
                 strategy=opts.selection_strategy,
                 out_img=lesion_raw_t1_selected,
-                work_dir=opts.work_dir,
                 force=opts.overwrite,
             )
             t1_meta["sources"] = [
                 str(plan.source.image) for plan in session_plans if plan.source.modality == "T1w"
             ]
             steps.append(source_t1_step)
-            lesion_selected_t1_mask = (
-                layout.reference_work / f"{inputs.sub_id}_desc-selectedT1w_mask.nii.gz"
+            lesion_selected_t1_mask = layout.reference_file(
+                f"{inputs.sub_id}_desc-selectedT1w_mask.nii.gz"
             )
-            lesion_preliminary_brain = (
-                layout.reference_work / f"{inputs.sub_id}_desc-selectedPreN4Brain_T1w.nii.gz"
+            lesion_preliminary_brain = layout.reference_file(
+                f"{inputs.sub_id}_desc-selectedPreN4Brain_T1w.nii.gz"
             )
-            lesion_bias_field = (
-                layout.reference_work / f"{inputs.sub_id}_desc-selectedBiasField_T1w.nii.gz"
+            lesion_bias_field = layout.reference_file(
+                f"{inputs.sub_id}_desc-selectedBiasField_T1w.nii.gz"
             )
             steps.append(
                 _brain_extract_anat_copy(
@@ -473,7 +478,6 @@ def plan_subject_selection(
                 modality="T1w",
                 strategy=opts.selection_strategy,
                 out_img=subj_t1_selected,
-                work_dir=opts.work_dir,
                 force=opts.overwrite,
             )
             steps.append(t1_step)
@@ -489,7 +493,6 @@ def plan_subject_selection(
             modality="T2w",
             strategy=opts.selection_strategy,
             out_img=subj_t2_selected,
-            work_dir=opts.work_dir,
             force=opts.overwrite,
         )
         steps.append(t2_step)
@@ -499,7 +502,7 @@ def plan_subject_selection(
         assert opts.freesurfer_image is not None
         fs_license = Path(env["FS_LICENSE"])
         require_nonempty_file(fs_license, "FreeSurfer license")
-        subj_t1_selected = layout.reference_work / f"{inputs.sub_id}_desc-synthetic_T1w.nii.gz"
+        subj_t1_selected = layout.reference_file(f"{inputs.sub_id}_desc-synthetic_T1w.nii.gz")
         steps.append(
             create_t1w_synthesis_step(
                 run_child=run_child,
@@ -513,7 +516,7 @@ def plan_subject_selection(
                 force=opts.overwrite,
             )
         )
-        synthetic_t1w_mask = layout.reference_work / f"{inputs.sub_id}_desc-selectedT1w_mask.nii.gz"
+        synthetic_t1w_mask = layout.reference_file(f"{inputs.sub_id}_desc-selectedT1w_mask.nii.gz")
         steps.append(
             create_t1w_support_mask_step(
                 t2w=subj_t2_selected,
@@ -535,7 +538,7 @@ def plan_subject_selection(
     pose_mask = (
         lesion_selected_t1_mask
         or synthetic_t1w_mask
-        or (layout.reference_work / f"{inputs.sub_id}_desc-selected{pose_modality}_mask.nii.gz")
+        or (layout.reference_file(f"{inputs.sub_id}_desc-selected{pose_modality}_mask.nii.gz"))
     )
     if lesion_selected_t1_mask is None and synthetic_t1w_mask is None:
         steps.append(
@@ -596,15 +599,15 @@ def plan_pose_normalization(
     """Declare rigid pose normalization and the subject T1w and T2w references in that space."""
     steps: list[Step] = []
     reference_space = pose_modality
-    pose_prefix = layout.pose_work / f"{inputs.sub_id}_"
-    source_to_reference = layout.pose_work / f"{inputs.sub_id}_0GenericAffine.mat"
+    source_to_reference = layout.pose_file(f"{inputs.sub_id}_0GenericAffine.mat")
+    pose_prefix = source_to_reference.parent / f"{inputs.sub_id}_"
     reference_to_source = (
         opts.out_dir / f"{inputs.sub_id}_from-{reference_space}_to-orig_mode-image_xfm.mat"
     )
     published_source_to_reference = (
         opts.out_dir / f"{inputs.sub_id}_from-orig_to-{reference_space}_mode-image_xfm.mat"
     )
-    reference_grid = layout.pose_work / f"{inputs.sub_id}_space-{reference_space}_reference.nii.gz"
+    reference_grid = layout.pose_file(f"{inputs.sub_id}_space-{reference_space}_reference.nii.gz")
     steps.append(
         _create_pose_registration_step(
             source=pose_source,
@@ -659,12 +662,11 @@ def plan_pose_normalization(
     )
     pose_output = subj_t1 or subj_t2
     assert pose_output is not None
-    pose_resampled = (
-        layout.pose_work
-        / f"{inputs.sub_id}_space-{reference_space}_desc-resampled_{pose_modality}.nii.gz"
+    pose_resampled = layout.pose_file(
+        f"{inputs.sub_id}_space-{reference_space}_desc-resampled_{pose_modality}.nii.gz"
     )
-    reference_mask = (
-        layout.pose_work / f"{inputs.sub_id}_space-{reference_space}_desc-brain_mask.nii.gz"
+    reference_mask = layout.pose_file(
+        f"{inputs.sub_id}_space-{reference_space}_desc-brain_mask.nii.gz"
     )
     steps.append(
         _create_pose_resampling_step(
@@ -751,8 +753,8 @@ def plan_reference_outputs(
     lesion_synthsr_input: Optional[Path] = None
     if opts.lesion:
         assert lesion_raw_t1_selected is not None
-        lesion_synthsr_input = (
-            layout.reference_work / f"{inputs.sub_id}_desc-synthsrInput_T1w.nii.gz"
+        lesion_synthsr_input = layout.reference_file(
+            f"{inputs.sub_id}_desc-synthsrInput_T1w.nii.gz"
         )
         steps.append(
             _create_pose_resampling_step(
@@ -858,7 +860,9 @@ def plan_reference_outputs(
     myelin_map: Optional[Path] = None
     if subj_t1 is not None and subj_t2 is not None and not synthetic_t1w:
         myelin_map = opts.out_dir / f"{inputs.sub_id}_space-T1w_desc-myelinMap_T1w.nii.gz"
-        t2_nonzero = opts.work_dir / "myelin_map" / f"{inputs.sub_id}_desc-T2wNonzero_T2w.nii.gz"
+        t2_nonzero = (
+            layout.work_directory("myelin_map") / f"{inputs.sub_id}_desc-T2wNonzero_T2w.nii.gz"
+        )
         steps.append(
             Step.command_step(
                 ["fslmaths", str(subj_t2), "-thr", "0.001", str(t2_nonzero)],
@@ -925,6 +929,7 @@ def plan_lesion_reconstruction_inputs(
     *,
     env,
     inputs,
+    layout: AnatLayout,
     lesion_masker_command,
     lesion_masker_module,
     lesion_raw_t1_selected,
@@ -993,7 +998,8 @@ def plan_lesion_reconstruction_inputs(
             image=opts.freesurfer_image,
             license_file=Path(env["FS_LICENSE"]),
             t1w=lesion_synthsr_input,
-            output=opts.work_dir / "lesion_synthsr" / f"{inputs.sub_id}_desc-synthsr_T1w.nii.gz",
+            output=layout.work_directory("lesion_synthsr")
+            / f"{inputs.sub_id}_desc-synthsr_T1w.nii.gz",
             threads=max(1, int(os.environ.get("SLURM_CPUS_PER_TASK", "2"))),
             env=env,
             force=opts.overwrite,
@@ -1087,7 +1093,7 @@ def plan_surface_reconstruction(
             license_file=Path(env["FS_LICENSE"]),
             subjects_dir=opts.freesurfer_subjects_dir,
             template_root=(derivative_root.parents[1] / ".nro/templates/freesurfer"),
-            staging_subjects_dir=opts.work_dir / "fastsurfer-segmentation",
+            staging_subjects_dir=layout.work_directory("fastsurfer-segmentation"),
             subject=opts.fs_subject,
             cpu_threads=max(1, int(os.environ.get("SLURM_CPUS_PER_TASK", "2"))),
         ),
@@ -1120,15 +1126,9 @@ def plan_surface_reconstruction(
     for structure, segmentations in _FREESURFER_SUBCORTICAL_SEGMENTATIONS.items():
         labels = _aseg_label_ids(segmentations)
         output = opts.out_dir / f"{inputs.sub_id}_desc-{structure}_mask.nii.gz"
-        temporary = (
-            opts.work_dir
-            / "subcortical_masks"
-            / (f"{inputs.sub_id}_desc-{structure}_mask_fs.nii.gz")
-        )
+        temporary = layout.mask_file(f"{inputs.sub_id}_desc-{structure}_mask_fs.nii.gz")
         resampled = (
-            opts.work_dir
-            / "subcortical_masks"
-            / f"{inputs.sub_id}_desc-{structure}_mask_scaffold.nii.gz"
+            layout.mask_file(f"{inputs.sub_id}_desc-{structure}_mask_scaffold.nii.gz")
             if opts.lesion
             else output
         )
@@ -1181,17 +1181,17 @@ def plan_surface_reconstruction(
         subcortical_masks[structure] = str(output)
 
     brain_resampled = (
-        layout.core_work / f"{inputs.sub_id}_desc-brain_mask_scaffold.nii.gz"
+        layout.mask_file(f"{inputs.sub_id}_desc-brain_mask_scaffold.nii.gz")
         if opts.lesion
         else layout.brain_mask
     )
     gray_resampled = (
-        layout.core_work / f"{inputs.sub_id}_desc-grayMatter_mask_scaffold.nii.gz"
+        layout.mask_file(f"{inputs.sub_id}_desc-grayMatter_mask_scaffold.nii.gz")
         if opts.lesion
         else layout.gray_mask
     )
     ribbon_resampled = (
-        layout.core_work / f"{inputs.sub_id}_desc-ribbon_mask_scaffold.nii.gz"
+        layout.mask_file(f"{inputs.sub_id}_desc-ribbon_mask_scaffold.nii.gz")
         if opts.lesion
         else layout.ribbon_mask
     )
@@ -1429,7 +1429,7 @@ def plan_surface_export(
             )
             output = opts.out_dir / output_name
             generated_output = (
-                layout.surface_work_dir / "lesion_scaffold" / output_name if opts.lesion else output
+                layout.surface_file(output_name, kind="scaffold") if opts.lesion else output
             )
             is_sphere = source_name in {"sphere", "sphere.reg"}
             if is_sphere:
@@ -1444,8 +1444,8 @@ def plan_surface_export(
                     )
                 )
             else:
-                raw = layout.surface_work_dir / f"scanner_{output_name}"
-                affined = layout.surface_work_dir / f"affined_{output_name}"
+                raw = layout.surface_file(f"scanner_{output_name}")
+                affined = layout.surface_file(f"affined_{output_name}")
                 steps.append(
                     _create_mri_conversion_step(
                         source=source,
@@ -1530,12 +1530,12 @@ def plan_surface_export(
                 / f"{opts.fs_subject}_space-fsnative_hemi-{hemi_label}_{bids_suffix}.shape.gii"
             )
             generated_metric_output = (
-                layout.surface_work_dir / "lesion_scaffold" / metric_output.name
+                layout.surface_file(metric_output.name, kind="scaffold")
                 if opts.lesion
                 else metric_output
             )
-            converted_metric_output = (
-                layout.surface_work_dir / "metric_conversion" / metric_output.name
+            converted_metric_output = layout.surface_file(
+                metric_output.name, kind="metric-conversion"
             )
             metric_structure = f"Cortex{'Left' if hemi_label == 'L' else 'Right'}"
             steps.append(
@@ -1580,9 +1580,7 @@ def plan_surface_export(
             / f"{opts.fs_subject}_space-fsnative_hemi-{hemi_label}_midthickness.surf.gii"
         )
         generated_midthickness = (
-            layout.surface_work_dir / "lesion_scaffold" / midthickness.name
-            if opts.lesion
-            else midthickness
+            layout.surface_file(midthickness.name, kind="scaffold") if opts.lesion else midthickness
         )
         steps.append(
             _create_midthickness_step(
@@ -1685,7 +1683,7 @@ def plan_fsaverage_registration(
             / f"{opts.fs_subject}_from-fsnative_to-{fsaverage_space}_hemi-{hemi_label}_mode-surface_xfm.surf.gii"
         )
         generated_forward = (
-            layout.surface_work_dir / "lesion_scaffold" / forward.name if opts.lesion else forward
+            layout.surface_file(forward.name, kind="scaffold") if opts.lesion else forward
         )
         inverse = (
             opts.out_dir
@@ -1987,8 +1985,8 @@ def plan_lesion_surfaces(
         assert lesion_mask is not None
         for hemi in ("lh", "rh"):
             hemi_label = _hemi_label(hemi)
-            lesion_metric = (
-                layout.surface_work_dir / "lesion_scaffold" / f"hemi-{hemi_label}_lesion.shape.gii"
+            lesion_metric = layout.surface_file(
+                f"hemi-{hemi_label}_lesion.shape.gii", kind="scaffold"
             )
             steps.append(
                 Step.command_step(

@@ -539,7 +539,7 @@ def test_intermediate_mesh_gradient_returns_to_the_target_layout(tmp_path: Path)
     assert mesh["surface_anatomy"] == "participant"
     assert mesh["intermediate_mesh"]["series_resampling"] == "ADAP_BARY_AREA"
     # The silent cap leaves some 32k vertices without valid target coverage.
-    intermediate = tmp_path / "work" / "fsLR32k" / "den-32k_desc-fcGradient_stat.dscalar.nii"
+    intermediate = tmp_path / "work" / "mesh-gradient" / "den-32k_desc-fcGradient_stat.dscalar.nii"
     assert 0 < nib.load(str(intermediate)).shape[1] < 2 * len(mesh_coordinates)
 
 

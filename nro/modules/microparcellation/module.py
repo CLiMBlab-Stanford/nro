@@ -44,6 +44,7 @@ from nro.orchestration.runner import Runner, write_completion_breadcrumb
 from nro.orchestration.runner_graph import Step
 from nro.orchestration.runtime import selected_configuration_fingerprint
 
+from . import work_layout
 from .cifti import (
     surface_parcel_axis,
     volume_parcel_axis,
@@ -132,6 +133,7 @@ def build_module(
     validate_config(cfg)
     out = cfg.output.directory
     work = cfg.output.work_directory
+    step_directory = runner.declare_work_root(work, move=work_layout.move)
     force = bool(cfg.output.overwrite)
 
     paths = microparcellation_output_paths(out, cfg.output.prefix)
@@ -292,11 +294,10 @@ def build_module(
         spatial_cache["load_run"] = loaded_run
         return loaded_edges, loaded_volume_space, loaded_run
 
-    initialization_breadcrumb = work / "initialized.complete"
+    initialization_breadcrumb = step_directory("initialize") / "initialized.complete"
 
     def initialize() -> None:
         out.mkdir(parents=True, exist_ok=True)
-        work.mkdir(parents=True, exist_ok=True)
         write_completion_breadcrumb(
             initialization_breadcrumb,
             "Microparcellation output initialized\n",
@@ -310,7 +311,7 @@ def build_module(
         )
     )
 
-    config_snapshot = work / "module-config.json"
+    config_snapshot = step_directory("configuration") / "module-config.json"
     config_payload = {
         "inputs": asdict(cfg.inputs),
         "coarsening": asdict(cfg.coarsening),
@@ -333,7 +334,7 @@ def build_module(
 
     label_format_inputs: tuple[Path, ...] = ()
     if cfg.inputs.domain == "volume":
-        volume_cifti_format = work / "volume_cifti_format.txt"
+        volume_cifti_format = step_directory("volume-cifti-format") / "volume_cifti_format.txt"
         format_text = "plumb-volume-cifti-v1\n"
 
         def validate_volume_format() -> tuple[bool, str]:
@@ -373,8 +374,13 @@ def build_module(
         return labels
 
     for pass_index, step_target in enumerate(step_targets, start=1):
-        correlation_checkpoint = work / f"pass-{pass_index:02d}_edge_correlations.npz"
-        labels_checkpoint = work / f"pass-{pass_index:02d}_labels.npy"
+        correlation_checkpoint = (
+            step_directory(f"pass-{pass_index:02d}-correlations")
+            / f"pass-{pass_index:02d}_edge_correlations.npz"
+        )
+        labels_checkpoint = (
+            step_directory(f"pass-{pass_index:02d}-labels") / f"pass-{pass_index:02d}_labels.npy"
+        )
         correlation_checkpoints.append(correlation_checkpoint)
         label_checkpoints.append(labels_checkpoint)
         correlation_inputs = (

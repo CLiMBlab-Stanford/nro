@@ -189,12 +189,12 @@ def test_surface_module_concatenates_retained_frames(tmp_path: Path) -> None:
         mask.write_text("motion_outlier00\n0\n0\n0\n0\n")
         for path in run:
             _sidecar(path, mask, frames=4, retained=4)
-    eligibility = compressed_cfg.output.work_directory / "run-eligibility.json"
+    eligibility = compressed_cfg.output.work_directory / "run-eligibility" / "run-eligibility.json"
     future = time.time() + 10
     os.utime(eligibility, (future, future))
     compressed["timeseries"].unlink()
     compressed["manifest"].unlink()
-    (compressed_cfg.output.work_directory / "low-rank-summary.json").unlink()
+    (compressed_cfg.output.work_directory / "concatenation" / "low-rank-summary.json").unlink()
 
     refreshed = _execute(compressed_cfg)
     refreshed_manifest = yaml.safe_load(refreshed["manifest"].read_text())

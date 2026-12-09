@@ -665,7 +665,7 @@ def _create_bold_ref_to_topup_transform_step(
     force: bool,
 ) -> Step:
     """Compose BOLD-reference-to-selected-reference and reference-to-TOPUP transforms."""
-    bold_ref_to_topup_mat = work_dir / "pose-bold-ref-to-topup" / "epiRef2topup_6dof.mat"
+    bold_ref_to_topup_mat = work_dir / "epiRef2topup_6dof.mat"
     return _create_concat_mats_step(
         first=reg_ref_to_topup_mat,
         second=epi_ref_to_reg_ref_mat,

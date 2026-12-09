@@ -13,7 +13,7 @@ from nro.engine.bids import discover_raw_runs, matches_filter
 from nro.engine.clean_targets import CleanTarget, expected_clean_target
 from nro.engine.cli import module_target_parser, start_module_target, stderr
 from nro.engine.io import flatten_paths, read_public_json, write_public_json
-from nro.engine.paths import module_output_roots
+from nro.engine.paths import module_output_roots, work_item_work_dir
 from nro.engine.targets import (
     supported_output_spaces,
     target_output_names,
@@ -64,7 +64,13 @@ def make_target_config(
         ),
         output=OutputConfig(
             directory=output_base / sub_id,
-            work_directory=work_base / target / sub_id,
+            work_directory=work_item_work_dir(
+                "dynconn",
+                work_base,
+                sub_id=sub_id,
+                space=clean_target.space,
+                smoothing_mm=clean_target.smoothing_mm,
+            ),
             prefix=prefix,
             overwrite=config["overwrite"] if overwrite is None else overwrite,
         ),

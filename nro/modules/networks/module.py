@@ -30,6 +30,7 @@ from nro.orchestration.runner import Runner, write_completion_breadcrumb
 from nro.orchestration.runner_graph import Step
 from nro.orchestration.runtime import selected_configuration_fingerprint
 
+from . import work_layout
 from .adjacency import load_adjacency, pconn_to_adjacency, save_adjacency
 from .clustering import clustering_membership
 from .config import ModuleConfig, validate_config
@@ -165,6 +166,7 @@ def build_module(
     validate_config(cfg)
     out = cfg.output.directory
     work = cfg.output.work_directory
+    step_directory = runner.declare_work_root(work, move=work_layout.move)
     manifest_path = fixed_output_paths(out, cfg.output.prefix)["manifest"]
     publication_breadcrumb = out / f".{cfg.output.prefix}_complete"
     labeling_inputs = reference_paths(cfg.labeling.references) if cfg.labeling.enabled else ()
@@ -246,19 +248,25 @@ def build_module(
             recorded_outputs,
         )
 
-    adjacency_path = work / f"{cfg.output.prefix}_adjacency.npz"
-    feature_path = work / f"{cfg.output.prefix}_features.npy"
-    feature_summary_path = work / f"{cfg.output.prefix}_feature_reduction.json"
-    volume_reference_path = work / f"{cfg.output.prefix}_spatial_reference.dscalar.nii"
+    adjacency_path = step_directory("inputs") / f"{cfg.output.prefix}_adjacency.npz"
+    feature_path = step_directory("inputs") / f"{cfg.output.prefix}_features.npy"
+    feature_summary_path = step_directory("inputs") / f"{cfg.output.prefix}_feature_reduction.json"
+    volume_reference_path = (
+        step_directory("inputs") / f"{cfg.output.prefix}_spatial_reference.dscalar.nii"
+    )
     spatial_reference_path = (
         volume_reference_path
         if cfg.inputs.source == "dynconn" and cfg.inputs.domain == "volume"
         else cfg.inputs.spatial_reference
     )
-    input_state_path = work / f"{cfg.output.prefix}_input_state.npz"
-    network_validation_path = work / f"{cfg.output.prefix}_network_validation.json"
-    network_state_path = work / f"{cfg.output.prefix}_network_membership.npz"
-    labeling_path = work / f"{cfg.output.prefix}_network_labels.json"
+    input_state_path = step_directory("inputs") / f"{cfg.output.prefix}_input_state.npz"
+    network_validation_path = (
+        step_directory("input-validation") / f"{cfg.output.prefix}_network_validation.json"
+    )
+    network_state_path = (
+        step_directory("membership") / f"{cfg.output.prefix}_network_membership.npz"
+    )
+    labeling_path = step_directory("labels") / f"{cfg.output.prefix}_network_labels.json"
     strategy_outputs: list[Path] = []
     private_outputs = [input_state_path, network_validation_path, network_state_path, labeling_path]
     if cfg.inputs.source == "microparcellation":
@@ -268,8 +276,8 @@ def build_module(
     if spatial_reference_path == volume_reference_path:
         private_outputs.append(volume_reference_path)
 
-    initialization_breadcrumb = work / "initialized.complete"
-    validation_path = work / f"{cfg.output.prefix}_validated_config.json"
+    initialization_breadcrumb = step_directory("initialize") / "initialized.complete"
+    validation_path = step_directory("configuration") / f"{cfg.output.prefix}_validated_config.json"
     config_payload = scientific_values("networks", asdict(cfg))
     validation_text = json.dumps(config_payload, default=json_path_default, sort_keys=True) + "\n"
 
@@ -496,7 +504,9 @@ def build_module(
             )
         )
     elif cfg.parcellation_strategy == "clustering":
-        clustering_evaluation_path = work / f"{cfg.output.prefix}_clustering_evaluation.json"
+        clustering_evaluation_path = (
+            step_directory("membership") / f"{cfg.output.prefix}_clustering_evaluation.json"
+        )
         strategy_outputs.append(clustering_evaluation_path)
 
         def compute_clustering() -> None:
@@ -539,18 +549,27 @@ def build_module(
             )
         )
     else:
-        graph_path = work / f"{cfg.output.prefix}_graph.dat"
-        executable_path = work / f"{cfg.output.prefix}_oslom_executable.txt"
-        assignments_path = work / f"{cfg.output.prefix}_oslom_assignments.json"
-        oslom_initialization_breadcrumb = work / "oslom_initialization.complete"
+        graph_path = step_directory("oslom-graph") / f"{cfg.output.prefix}_graph.dat"
+        executable_path = (
+            step_directory("oslom-executable") / f"{cfg.output.prefix}_oslom_executable.txt"
+        )
+        assignments_path = (
+            step_directory("membership") / f"{cfg.output.prefix}_oslom_assignments.json"
+        )
+        oslom_initialization_breadcrumb = (
+            step_directory("oslom-initialization") / "oslom_initialization.complete"
+        )
         leiden_hint_path = (
-            work / f"{cfg.output.prefix}_leiden_hint.dat"
+            step_directory("oslom-initialization") / f"{cfg.output.prefix}_leiden_hint.dat"
             if cfg.oslom.initialization == "leiden"
             else None
         )
-        run_root = work / "oslom_runs"
+
+        def run_directory(index: int):
+            return step_directory(f"oslom-run-{index + 1:03d}")
+
         repetition_breadcrumbs = tuple(
-            run_root / f"run_{i + 1:03d}" / ".nro_complete" for i in range(cfg.oslom.repetitions)
+            run_directory(i) / ".nro_complete" for i in range(cfg.oslom.repetitions)
         )
         strategy_outputs.extend(
             (
@@ -641,7 +660,7 @@ def build_module(
 
         for i in range(cfg.oslom.repetitions):
             repetition_name = f"OSLOM Repetition {i + 1}/{cfg.oslom.repetitions}"
-            repetition_dir = run_root / f"run_{i + 1:03d}"
+            repetition_dir = run_directory(i)
             repetition_breadcrumb = repetition_dir / ".nro_complete"
 
             def execute_repetition(
@@ -693,7 +712,7 @@ def build_module(
                 n_microparcels = int(state["n_microparcels"][0])
             runs: list[list[set[int]]] = []
             for index in range(cfg.oslom.repetitions):
-                repetition_dir = run_root / f"run_{index + 1:03d}"
+                repetition_dir = run_directory(index)
                 candidates = (
                     repetition_dir / "graph.dat_oslo_files" / "tp_without_singletons",
                     repetition_dir / "graph.dat_oslo_files" / "tp",

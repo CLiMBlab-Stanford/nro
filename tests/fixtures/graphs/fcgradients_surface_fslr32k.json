@@ -1,0 +1,300 @@
+{
+ "module": "Gradients",
+ "steps": [
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/initialize/initialized.complete"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "initialized-complete-77b4d4088948",
+    "inputs": [],
+    "kind": "python",
+    "name": "Initialize Gradient Outputs",
+    "outputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialize/initialized.complete"
+    ]
+   },
+   "name": "Initialize Gradient Outputs",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/workbench-version/workbench-version.txt"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-77b4d4088948"
+    ],
+    "id": "workbench-version-txt-cad2465cd07d",
+    "inputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialize/initialized.complete"
+    ],
+    "kind": "python",
+    "name": "Record Workbench Version",
+    "outputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/workbench-version/workbench-version.txt"
+    ]
+   },
+   "name": "Record Workbench Version",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-77b4d4088948"
+    ],
+    "id": "hemi-l-den-32k-midthickness-surf-gii-d455270ee0fc",
+    "inputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialize/initialized.complete",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii"
+    ],
+    "kind": "python",
+    "name": "Resample Midthickness to 32k fsLR",
+    "outputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii"
+    ]
+   },
+   "name": "Resample Midthickness to 32k fsLR",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/den-32k_desc-dynamicConnectivity_bold.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-L_den-32k_desc-valid_mask.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-L_desc-targetValid_mask.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-R_den-32k_desc-valid_mask.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-R_desc-targetValid_mask.shape.gii"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-77b4d4088948",
+     "hemi-l-den-32k-midthickness-surf-gii-d455270ee0fc"
+    ],
+    "id": "den-32k-desc-dynamicconnectivity-bold-dtseries-nii-addb415ae6fa",
+    "inputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialize/initialized.complete",
+     "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.label.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.label.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii"
+    ],
+    "kind": "python",
+    "name": "Resample Series to 32k fsLR",
+    "outputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/den-32k_desc-dynamicConnectivity_bold.dtseries.nii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-L_desc-targetValid_mask.shape.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-R_desc-targetValid_mask.shape.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-L_den-32k_desc-valid_mask.shape.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-R_den-32k_desc-valid_mask.shape.gii"
+    ],
+    "scientific_signature": "{\"resampling\":\"ADAP_BARY_AREA\",\"surface_mesh\":\"fsLR32k\"}"
+   },
+   "name": "Resample Series to 32k fsLR",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-gradient/den-32k_desc-fcGradient_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/den-32k_desc-dynamicConnectivity_bold.dtseries.nii"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-77b4d4088948",
+     "hemi-l-den-32k-midthickness-surf-gii-d455270ee0fc",
+     "den-32k-desc-dynamicconnectivity-bold-dtseries-nii-addb415ae6fa"
+    ],
+    "id": "den-32k-desc-fcgradient-stat-dscalar-nii-9d9ad5593fab",
+    "inputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/initialize/initialized.complete",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/den-32k_desc-dynamicConnectivity_bold.dtseries.nii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii"
+    ],
+    "kind": "python",
+    "name": "Compute Correlation Gradient",
+    "outputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-gradient/den-32k_desc-fcGradient_stat.dscalar.nii"
+    ],
+    "scientific_signature": "{\"backend\":\"workbench_correlation_gradient\",\"surface_mesh\":\"fsLR32k\",\"workbench\":{\"double_correlation\":false,\"fisher_z\":true,\"presmooth_fwhm_mm\":0.0,\"surface_exclude_mm\":0.0,\"volume_exclude_mm\":0.0}}"
+   },
+   "name": "Compute Correlation Gradient",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradientIndex_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-gradient/den-32k_desc-fcGradient_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-L_den-32k_desc-valid_mask.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-L_desc-targetValid_mask.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-R_den-32k_desc-valid_mask.shape.gii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/mesh-series/hemi-R_desc-targetValid_mask.shape.gii"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "hemi-l-den-32k-midthickness-surf-gii-d455270ee0fc",
+     "den-32k-desc-dynamicconnectivity-bold-dtseries-nii-addb415ae6fa",
+     "den-32k-desc-fcgradient-stat-dscalar-nii-9d9ad5593fab"
+    ],
+    "id": "sub-01-space-test-smoothing-0mm-desc-fcgradient-stat-dscalar-nii-27b9a71b0e4a",
+    "inputs": [
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-gradient/den-32k_desc-fcGradient_stat.dscalar.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-L_den-32k_midthickness.surf.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-midthickness/hemi-R_den-32k_midthickness.surf.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-L_desc-targetValid_mask.shape.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-R_desc-targetValid_mask.shape.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-L_den-32k_desc-valid_mask.shape.gii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/mesh-series/hemi-R_den-32k_desc-valid_mask.shape.gii"
+    ],
+    "kind": "python",
+    "name": "Resample Gradient to Target Mesh",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii"
+    ],
+    "scientific_signature": "{\"resampling\":\"ADAP_BARY_AREA\",\"surface_mesh\":\"fsLR32k\"}"
+   },
+   "name": "Resample Gradient to Target Mesh",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.label.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.mesh_sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml",
+    "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/s.dtseries.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradientIndex_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/fcgradients/main/sub-01/workbench-version/workbench-version.txt"
+   ],
+   "completion_boundary": true,
+   "contract": {
+    "dependencies": [
+     "workbench-version-txt-cad2465cd07d",
+     "sub-01-space-test-smoothing-0mm-desc-fcgradient-stat-dscalar-nii-27b9a71b0e4a"
+    ],
+    "id": "sub-01-space-test-smoothing-0mm-desc-fcgradient-manifest-yaml-d0f786865b06",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_stat.dscalar.nii",
+     "$NRO_WORK/nro/fcgradients/main/sub-01/workbench-version/workbench-version.txt",
+     "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/manifest.yaml"
+    ],
+    "kind": "python",
+    "name": "Write Gradient Manifest",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/fcgradients/main/sub-01/sub-01_space-test_smoothing-0mm_desc-fcGradient_manifest.yaml"
+    ]
+   },
+   "name": "Write Gradient Manifest",
+   "resource_class": null
+  }
+ ]
+}

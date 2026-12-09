@@ -47,6 +47,26 @@ from nro.site.managed_runtime import (
     managed_runtime_environment,
 )
 
+_STEP_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+@dataclass(frozen=True)
+class WorkDirectories:
+    """Expand step keys into step directories below one work root.
+
+    `Runner.declare_work_root` creates it. Keys are single path components of
+    letters, digits, ``.``, ``_``, and ``-``, and must stay stable: renaming a
+    key moves files, which needs a ``move`` rule for saved contracts.
+    """
+
+    root: Path
+
+    def __call__(self, key: str) -> Path:
+        """Return the directory for ``key``; raise ValueError for an invalid key."""
+        if not _STEP_KEY.fullmatch(key):
+            raise ValueError(f"Invalid step key: {key!r}")
+        return self.root / key
+
 
 @dataclass
 class _RunnerExecutionState:
@@ -129,6 +149,7 @@ class Runner:
         self._next_step = next_step or count(1).__next__
         self._graph = RunnerGraph(module_name, work_root=self._intermediate_root())
         self._retention_module: str | None = None
+        self._work_directories: WorkDirectories | None = None
         self._retention_level = HIGHEST_LEVEL
         self._step_log_separator = step_log_separator
         if self._container is None:
@@ -170,39 +191,37 @@ class Runner:
         self._container_mount_cache = None
         return added
 
-    def declare_work_layout(
+    def declare_work_root(
         self,
-        step_root: Path,
+        root: Path,
         *,
         move: Callable[[str], str] | None = None,
-        enforce: bool = True,
-        retention_module: str | None = None,
-    ) -> None:
-        """Keep each step's intermediates in its own directory below ``step_root``.
+    ) -> WorkDirectories:
+        """Keep each step's intermediates in its own directory below ``root``.
 
-        With ``enforce``, the frozen graph rejects intermediates outside
-        ``step_root/<step key>/`` and step keys shared by two steps. A module
-        that moves its steps in stages passes ``enforce=False`` until every
-        step has its own directory.
+        Modules name step directories with `work_directory`. The frozen graph
+        rejects intermediates outside ``root/<step key>/`` and step keys shared
+        by two steps. The runner clears a step's directory before the step
+        reruns, unless the step sets ``reset_directory=False``, and removes the
+        directories that the attempt's retention level does not keep. The
+        retention policy names the module by the prefix of the work item key.
 
-        ``retention_module`` names the module in the retention policy table.
-        With an enforced layout, it lets the runner remove the step directories
-        that the attempt's retention level does not keep. Without it, every
-        intermediate is kept.
-
-        ``move`` maps a path relative to ``step_root`` under an older layout to
-        its current relative path, so saved contracts keep matching after the
-        move. Paths outside ``step_root`` are not moved.
+        ``move`` maps a path relative to ``root`` under an older layout to its
+        current relative path, so saved contracts keep matching after files
+        move. Paths outside ``root`` are not moved. Return the expander that
+        `work_directory` uses, for builders that do not hold the runner.
         """
         from nro.orchestration.runner_graph import _contract_path
 
         graph = self._graph
-        graph.step_root = Path(step_root) if enforce else None
-        self._retention_module = retention_module if enforce else None
+        graph.step_root = Path(root)
+        self._work_directories = WorkDirectories(Path(root))
+        context = self._execution_context
+        self._retention_module = None if context is None else context.work_item_key.split(":", 1)[0]
         if move is None or graph.work_root is None:
             graph.layout_move = None
-            return
-        prefix = _contract_path(Path(step_root), graph.work_root).rstrip("/") + "/"
+            return self._work_directories
+        prefix = _contract_path(Path(root), graph.work_root).rstrip("/") + "/"
 
         def move_contract_path(path: str) -> str:
             if not path.startswith(prefix):
@@ -210,6 +229,30 @@ class Runner:
             return prefix + move(path[len(prefix) :])
 
         graph.layout_move = move_contract_path
+        return self._work_directories
+
+    def share_work_directory(self, key: str) -> Path:
+        """Let several steps own the directory for ``key`` together and return it.
+
+        This is for a tool that needs one working tree across several steps,
+        such as a staged pipeline whose stages read and extend each other's
+        files. The runner never clears a shared directory before a step runs;
+        each step cleans the parts it rewrites. Pruning removes the directory
+        only after every step that writes into it has run in the attempt and
+        all of their dependents have run or been skipped.
+        """
+        directory = self.work_directory(key)
+        self._graph.shared_step_keys.add(key)
+        return directory
+
+    def work_directory(self, key: str) -> Path:
+        """Return the directory for the step named ``key``; see `WorkDirectories`.
+
+        Raise RuntimeError before `declare_work_root`.
+        """
+        if self._work_directories is None:
+            raise RuntimeError("Declare the work root before naming step directories.")
+        return self._work_directories(key)
 
     def add_steps(self, steps: Sequence[Step]) -> tuple[Step, ...]:
         """Add an ordered collection of externally constructed steps."""
@@ -232,12 +275,18 @@ class Runner:
         Graph construction is deliberately outside this method. Freshness,
         semantic validation, dirty propagation, logging, and execution all
         begin only after :meth:`RunnerGraph.freeze` has validated the complete
-        topology. Call inside :meth:`run_context`; otherwise RuntimeError is
+        topology. Call inside :meth:`run_context`, and with an execution
+        context only after `declare_work_root`; otherwise RuntimeError is
         raised before any step runs. Return a mapping from step IDs to states.
         """
         state = _RUNNER_EXECUTION.get()
         if state is None:
             raise RuntimeError("Runner.execute() requires an active run_context().")
+        if self._execution_context is not None and self._work_directories is None:
+            # Intermediates of a module work item always lie in step directories.
+            raise RuntimeError(
+                f"{self._graph.module_name} declares no work root; call Runner.declare_work_root."
+            )
         graph = self._graph.freeze()
         for step in graph.ordered_steps():
             self._validate_step_destinations(step)
@@ -386,6 +435,32 @@ class Runner:
         if pruning is not None:
             pruning.finish_attempt()
         return states
+
+    def _reset_work_directory(self, step: Step) -> None:
+        """Prepare a running step's work directory.
+
+        The directory is cleared unless the step sets ``reset_directory=False``
+        or shares it with other steps, so only the step's new files remain, and
+        then created, except for a directory step that owns it, whose tool
+        creates it.
+        """
+        graph = self._graph
+        if graph.step_root is None:
+            return
+        key = graph.step_key(step)
+        if key is None:
+            return
+        directory = Path(graph.step_root) / key
+        shared = key in graph.shared_step_keys
+        if (
+            step.reset_directory
+            and not shared
+            and directory.is_dir()
+            and not directory.is_symlink()
+        ):
+            shutil.rmtree(directory)
+        if step.directory is None or Path(step.directory) != directory:
+            directory.mkdir(parents=True, exist_ok=True)
 
     def _intermediate_root(self) -> Path | None:
         """Return the private derivative root whose files are intermediates.
@@ -554,6 +629,7 @@ class Runner:
 
     def _execute_declared_step(self, step: Step, *, reason: str) -> None:
         self._validate_step_destinations(step)
+        self._reset_work_directory(step)
         for output in step.outputs:
             if output.is_symlink():
                 output.unlink()
@@ -1899,9 +1975,22 @@ class _Pruning:
         key = self.graph.step_key(step_id)
         if key is None or keeps_step(self.module, key, self.level):
             return
-        if any(dependent not in self.finished_steps for dependent in self.dependents[step_id]):
+        owners = (
+            tuple(step.id for step in self.graph.steps_with_key(key))
+            if key in self.graph.shared_step_keys
+            else (step_id,)
+        )
+        # A shared directory also holds the files of its other steps, so it
+        # goes only once all of them ran and released it.
+        if any(owner not in self.ran for owner in owners):
             return
-        self.removed.add(step_id)
+        if any(
+            dependent not in self.finished_steps
+            for owner in owners
+            for dependent in self.dependents[owner]
+        ):
+            return
+        self.removed.update(owners)
         directory = Path(self.graph.step_root) / key
         if directory.is_dir() and not directory.is_symlink():
             shutil.rmtree(directory)

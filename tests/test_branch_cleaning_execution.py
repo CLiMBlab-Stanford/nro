@@ -152,6 +152,9 @@ def test_clean_graph_keeps_selected_inputs_and_owned_outputs(cleaning_case, spac
                 job.execute()
         else:
             for step in graph.steps:
+                # Steps run outside the runner, which would create their directories.
+                for output in step.outputs:
+                    output.parent.mkdir(parents=True, exist_ok=True)
                 if step.name.startswith("Smooth Surface:"):
                     source = next(path for path in step.inputs if path.name.endswith(".func.gii"))
                     shutil.copy2(source, step.outputs[0])

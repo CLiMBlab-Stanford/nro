@@ -1,0 +1,292 @@
+{
+ "module": "Cleaning Module",
+ "steps": [
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/_qunex_home",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/initialize/initialized.complete"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "initialized-complete-9e0fc0663334",
+    "inputs": [],
+    "kind": "python",
+    "name": "Initialize Cleaning Outputs",
+    "outputs": [
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/initialize/initialized.complete"
+    ]
+   },
+   "name": "Initialize Cleaning Outputs",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/configuration/configuration.json"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-9e0fc0663334"
+    ],
+    "id": "configuration-json-c31ebce9cd30",
+    "inputs": [
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/initialize/initialized.complete"
+    ],
+    "kind": "python",
+    "name": "Write Cleaning Configuration",
+    "outputs": [
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/configuration/configuration.json"
+    ]
+   },
+   "name": "Write Cleaning Configuration",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_events.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.json",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-9e0fc0663334"
+    ],
+    "id": "selected-confounds-tsv-3d7216fac09a",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.tsv",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.json",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/initialize/initialized.complete",
+     "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_events.tsv"
+    ],
+    "kind": "python",
+    "name": "Prepare Confounds",
+    "outputs": [
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.json",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"anat_id\":\"main\",\"clean_id\":\"main\",\"configuration_fingerprint\":null,\"confounds_regex\":\"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$\",\"detrend\":true,\"func_id\":\"main\",\"gray_matter_mask_threshold\":0.2,\"high_pass_hz\":0.01,\"low_pass_hz\":0.1,\"min_trs\":50,\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"nuisance_variance_explained\":0.99,\"regress_out_task\":true,\"smoothing_fwhm_mm\":0,\"space\":\"fsnative\",\"standardize\":true,\"temporal_mask_regex\":\".*outlier.*\"}}"
+   },
+   "name": "Prepare Confounds",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "selected-confounds-tsv-3d7216fac09a"
+    ],
+    "id": "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-l-desc-clean-bold-func-gii-cc88f4def103",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-L_desc-preproc_bold.func.gii",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv"
+    ],
+    "kind": "python",
+    "name": "Clean Surface: fsnative",
+    "outputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/quality-hemi-L/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii.quality.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"anat_id\":\"main\",\"clean_id\":\"main\",\"configuration_fingerprint\":null,\"confounds_regex\":\"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$\",\"detrend\":true,\"func_id\":\"main\",\"gray_matter_mask_threshold\":0.2,\"high_pass_hz\":0.01,\"low_pass_hz\":0.1,\"min_trs\":50,\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"nuisance_variance_explained\":0.99,\"regress_out_task\":true,\"smoothing_fwhm_mm\":0,\"space\":\"fsnative\",\"standardize\":true,\"temporal_mask_regex\":\".*outlier.*\"}}"
+   },
+   "name": "Clean Surface: fsnative",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_events.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "selected-confounds-tsv-3d7216fac09a",
+     "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-l-desc-clean-bold-func-gii-cc88f4def103"
+    ],
+    "id": "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-l-desc-clean-bold-func-json-70581e49195e",
+    "inputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/quality-hemi-L/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii.quality.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-L_desc-preproc_bold.func.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+     "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_events.tsv"
+    ],
+    "kind": "python",
+    "name": "Write Cleaned Surface Metadata: sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii",
+    "outputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"anat_id\":\"main\",\"clean_id\":\"main\",\"configuration_fingerprint\":null,\"confounds_regex\":\"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$\",\"detrend\":true,\"func_id\":\"main\",\"gray_matter_mask_threshold\":0.2,\"high_pass_hz\":0.01,\"low_pass_hz\":0.1,\"min_trs\":50,\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"nuisance_variance_explained\":0.99,\"regress_out_task\":true,\"smoothing_fwhm_mm\":0,\"space\":\"fsnative\",\"standardize\":true,\"temporal_mask_regex\":\".*outlier.*\"}}"
+   },
+   "name": "Write Cleaned Surface Metadata: sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "selected-confounds-tsv-3d7216fac09a"
+    ],
+    "id": "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-r-desc-clean-bold-func-gii-b1a2a320c984",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-R_desc-preproc_bold.func.gii",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv"
+    ],
+    "kind": "python",
+    "name": "Clean Surface: fsnative",
+    "outputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/quality-hemi-R/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii.quality.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"anat_id\":\"main\",\"clean_id\":\"main\",\"configuration_fingerprint\":null,\"confounds_regex\":\"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$\",\"detrend\":true,\"func_id\":\"main\",\"gray_matter_mask_threshold\":0.2,\"high_pass_hz\":0.01,\"low_pass_hz\":0.1,\"min_trs\":50,\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"nuisance_variance_explained\":0.99,\"regress_out_task\":true,\"smoothing_fwhm_mm\":0,\"space\":\"fsnative\",\"standardize\":true,\"temporal_mask_regex\":\".*outlier.*\"}}"
+   },
+   "name": "Clean Surface: fsnative",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_events.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "selected-confounds-tsv-3d7216fac09a",
+     "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-r-desc-clean-bold-func-gii-b1a2a320c984"
+    ],
+    "id": "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-r-desc-clean-bold-func-json-d2ba51744b6c",
+    "inputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/quality-hemi-R/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii.quality.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-R_desc-preproc_bold.func.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+     "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_events.tsv"
+    ],
+    "kind": "python",
+    "name": "Write Cleaned Surface Metadata: sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii",
+    "outputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"anat_id\":\"main\",\"clean_id\":\"main\",\"configuration_fingerprint\":null,\"confounds_regex\":\"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$\",\"detrend\":true,\"func_id\":\"main\",\"gray_matter_mask_threshold\":0.2,\"high_pass_hz\":0.01,\"low_pass_hz\":0.1,\"min_trs\":50,\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"nuisance_variance_explained\":0.99,\"regress_out_task\":true,\"smoothing_fwhm_mm\":0,\"space\":\"fsnative\",\"standardize\":true,\"temporal_mask_regex\":\".*outlier.*\"}}"
+   },
+   "name": "Write Cleaned Surface Metadata: sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.json",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.json",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/WORK/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "selected-confounds-tsv-3d7216fac09a"
+    ],
+    "id": "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-desc-confounds-timeseries-tsv-2b4a9f91220a",
+    "inputs": [
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/task_regressors.tsv",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/selected_confounds.json",
+     "$NRO_WORK/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01/space-fsnative_smoothing-0mm/confounds/outlier_confounds.tsv"
+    ],
+    "kind": "python",
+    "name": "Finalize Confounds",
+    "outputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"anat_id\":\"main\",\"clean_id\":\"main\",\"configuration_fingerprint\":null,\"confounds_regex\":\"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$\",\"detrend\":true,\"func_id\":\"main\",\"gray_matter_mask_threshold\":0.2,\"high_pass_hz\":0.01,\"low_pass_hz\":0.1,\"min_trs\":50,\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"nuisance_variance_explained\":0.99,\"regress_out_task\":true,\"smoothing_fwhm_mm\":0,\"space\":\"fsnative\",\"standardize\":true,\"temporal_mask_regex\":\".*outlier.*\"}}"
+   },
+   "name": "Finalize Confounds",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-clean_manifest.json",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.json",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.json",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii",
+    "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.json"
+   ],
+   "completion_boundary": true,
+   "contract": {
+    "dependencies": [
+     "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-l-desc-clean-bold-func-gii-cc88f4def103",
+     "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-l-desc-clean-bold-func-json-70581e49195e",
+     "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-r-desc-clean-bold-func-gii-b1a2a320c984",
+     "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-hemi-r-desc-clean-bold-func-json-d2ba51744b6c",
+     "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-desc-confounds-timeseries-tsv-2b4a9f91220a"
+    ],
+    "id": "sub-1-ses-1-task-test-run-01-space-fsnative-smoothing-0mm-desc-clean-manifest-json-57aa862e7339",
+    "inputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.gii",
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-L_desc-clean_bold.func.json",
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.gii",
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_hemi-R_desc-clean_bold.func.json",
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.tsv",
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-confounds_timeseries.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-preprocessFunc_manifest.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.tsv",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_desc-confounds_timeseries.json",
+     "<ROOT>/BIDS/demo/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_events.tsv",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-L_desc-preproc_bold.func.gii",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-L_desc-preproc_bold.func.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-R_desc-preproc_bold.func.gii",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/func/main/sub-1/ses-1/func/sub-1_ses-1_task-test_run-01_space-fsnative_hemi-R_desc-preproc_bold.func.json"
+    ],
+    "kind": "python",
+    "name": "Write Cleaning Publication Manifest",
+    "outputs": [
+     "<ROOT>/NRO_DEV/feature%2Fclean/BIDS/demo/derivatives/nro/clean/main/sub-1/ses-1/sub-1_ses-1_task-test_run-01_space-fsnative_smoothing-0mm_desc-clean_manifest.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"anat_id\":\"main\",\"clean_id\":\"main\",\"configuration_fingerprint\":null,\"confounds_regex\":\"^(global_gm_signal|framewise_displacement|trans_[xyz]|rot_[xyz]|a_comp_cor_0[0-4]|cosine.*|.*_outlier.*)$\",\"detrend\":true,\"func_id\":\"main\",\"gray_matter_mask_threshold\":0.2,\"high_pass_hz\":0.01,\"low_pass_hz\":0.1,\"min_trs\":50,\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"nuisance_variance_explained\":0.99,\"regress_out_task\":true,\"smoothing_fwhm_mm\":0,\"space\":\"fsnative\",\"standardize\":true,\"temporal_mask_regex\":\".*outlier.*\"}}"
+   },
+   "name": "Write Cleaning Publication Manifest",
+   "resource_class": null
+  }
+ ]
+}

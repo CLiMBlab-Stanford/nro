@@ -26,11 +26,13 @@ from nro.engine.io import (
 )
 from nro.engine.paths import (
     anat_subject_dir,
-    anat_subject_work_dir,
     module_derivatives_root,
+    module_work_root,
     resolve_project_path,
     resolve_project_work_path,
+    work_item_work_dir,
 )
+from nro.modules.anat import work_layout
 from nro.modules.anat.construction import (
     plan_fsaverage_registration,
     plan_initialization,
@@ -129,7 +131,6 @@ def build_module(
     mni_brain_mask = policy.mni_brain_mask
     gradient_resolutions = policy.gradient_resolutions
     public_inputs = list(policy.public_inputs)
-    layout = AnatLayout.for_options(opts, inputs.sub_id)
     env = neuroimaging_environment(subjects_dir=opts.freesurfer_subjects_dir)
     require_nonempty_file(Path(env["FS_LICENSE"]), "FreeSurfer license")
     binds = collect_bind_directories(policy.bind_candidates(env))
@@ -139,6 +140,11 @@ def build_module(
         binds=binds,
         logger=LOG,
         execution_context=execution_context,
+    )
+    layout = AnatLayout.for_options(
+        opts,
+        inputs.sub_id,
+        runner.declare_work_root(opts.work_dir, move=work_layout.move),
     )
     derivative_root = module_derivatives_root(
         "anat",
@@ -163,10 +169,12 @@ def build_module(
         project=opts.project,
         anat_id=opts.anat_id,
         sub_id=inputs.sub_id,
+        work_directory=layout.work_directory,
         execution_context=execution_context,
     )
     session_staging = plan_session_staging(
         opts=opts,
+        layout=layout,
         session_plans=session_plans,
         gradient_resolutions=gradient_resolutions,
         env=env,
@@ -249,6 +257,7 @@ def build_module(
     lesion_reconstruction_inputs = plan_lesion_reconstruction_inputs(
         env=env,
         inputs=inputs,
+        layout=layout,
         lesion_masker_command=lesion_masker_command,
         lesion_masker_module=lesion_masker_module,
         lesion_raw_t1_selected=lesion_raw_t1_selected,
@@ -320,6 +329,8 @@ def build_module(
     msmall_outputs: dict[str, object] | None = None
     if opts.msmall is not None:
         assert subj_t1 is not None and subj_t2 is not None
+        # The HCP stages read and extend one study tree, so they share its directory.
+        runner.share_work_directory("msmall")
         msmall_outputs = add_msmall_plan(
             runner,
             calibration=opts.msmall,
@@ -510,7 +521,11 @@ def main(
     )
     work_dir = resolve_project_work_path(
         args.work_dir
-        or (anat_subject_work_dir(str(args.sub_id), project=project, anat_id=str(args.anat_id))),
+        or work_item_work_dir(
+            "anat",
+            module_work_root("anat", str(args.anat_id), project=project),
+            sub_id=str(args.sub_id),
+        ),
         project=project,
     )
     subjects_dir = resolve_project_path(

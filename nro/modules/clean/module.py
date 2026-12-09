@@ -34,12 +34,12 @@ from nro.engine.paths import (
     anatomical_manifest_path,
     clean_manifest_path,
     clean_session_dir,
-    clean_session_work_dir,
     clean_subject_dir,
-    clean_subject_work_dir,
+    clean_work_root,
     functional_manifest_path,
     is_bids_session_id,
     project_data_root,
+    work_item_work_dir,
 )
 from nro.engine.targets import add_smoothing_entity
 from nro.modules.clean.contract import (
@@ -52,6 +52,7 @@ from nro.orchestration.runner import Runner, write_completion_breadcrumb
 from nro.orchestration.runner_graph import Step
 from nro.orchestration.runtime import selected_configuration_fingerprint
 
+from . import work_layout
 from .cleaning import (
     _build_cleaning_projection,
     _clean_surface_data,
@@ -167,29 +168,20 @@ def build_module(
         clean_dir = clean_subject_dir(
             args.sub_id, project=args.project, clean_id=args.clean_id, bids_root=bids_root
         )
-        work_dir = (
-            clean_subject_work_dir(
-                args.sub_id, project=args.project, clean_id=args.clean_id, work_root=work_root
-            )
-            / args.run_stem
-            / f"space-{args.space}_smoothing-{smoothing_mm}mm"
-        )
     else:
         clean_dir = clean_session_dir(
             args.sub_id, ses_id, project=args.project, clean_id=args.clean_id, bids_root=bids_root
         )
-        work_dir = (
-            clean_session_work_dir(
-                args.sub_id,
-                ses_id,
-                project=args.project,
-                clean_id=args.clean_id,
-                work_root=work_root,
-            )
-            / args.run_stem
-            / f"space-{args.space}_smoothing-{smoothing_mm}mm"
-        )
 
+    work_dir = work_item_work_dir(
+        "clean",
+        clean_work_root(project=args.project, clean_id=args.clean_id, work_root=work_root),
+        sub_id=args.sub_id,
+        ses_id=ses_id,
+        run_stem=args.run_stem,
+        space=args.space,
+        smoothing_mm=smoothing_mm,
+    )
     functional_manifest = functional_manifest_path(
         args.sub_id,
         args.run_stem,
@@ -416,11 +408,11 @@ def build_module(
         logger=LOG,
         execution_context=execution_context,
     )
-    initialized = work_dir / "initialized.complete"
+    step_directory = runner.declare_work_root(work_dir, move=work_layout.move)
+    initialized = step_directory("initialize") / "initialized.complete"
 
     def initialize() -> None:
         clean_dir.mkdir(parents=True, exist_ok=True)
-        work_dir.mkdir(parents=True, exist_ok=True)
         if container_home is not None:
             container_home.mkdir(parents=True, exist_ok=True)
         write_completion_breadcrumb(initialized, "Cleaning output initialized\n")
@@ -433,7 +425,7 @@ def build_module(
         )
     )
 
-    configuration_snapshot = work_dir / "configuration.json"
+    configuration_snapshot = step_directory("configuration") / "configuration.json"
 
     runner.add_step(
         create_configuration_snapshot_step(
@@ -450,10 +442,10 @@ def build_module(
         """Bind a scientific step to the resolved cleaning parameters."""
         return step.with_parameters(configuration)
 
-    selected_confounds_path = work_dir / "selected_confounds.tsv"
-    task_regressors_path = work_dir / "task_regressors.tsv"
-    selected_confounds_json = work_dir / "selected_confounds.json"
-    outlier_confounds_path = work_dir / "outlier_confounds.tsv"
+    selected_confounds_path = step_directory("confounds") / "selected_confounds.tsv"
+    task_regressors_path = step_directory("confounds") / "task_regressors.tsv"
+    selected_confounds_json = step_directory("confounds") / "selected_confounds.json"
+    outlier_confounds_path = step_directory("confounds") / "outlier_confounds.tsv"
 
     def prepare_confounds() -> None:
         selected, task, sidecar = _filter_confounds(
@@ -628,7 +620,7 @@ def build_module(
             gm_mask, new_mask = _volume_gm_mask_path(
                 masks_by_space=masks_by_space,
                 target_img=volume,
-                work_dir=work_dir,
+                step_directory=step_directory,
                 input_desc=input_desc,
             )
             if new_mask:
@@ -653,13 +645,11 @@ def build_module(
 
             clean_input = volume
             if smoothing_mm > 0:
+                smoothed_name = replace_bids_entity_token(
+                    volume, input_desc, "desc-smoothedPreClean"
+                ).name
                 clean_input = (
-                    work_dir
-                    / replace_bids_entity_token(
-                        volume,
-                        input_desc,
-                        "desc-smoothedPreClean",
-                    ).name
+                    step_directory(work_layout.smoothing_key(smoothed_name)) / smoothed_name
                 )
                 runner.add_step(
                     configured(
@@ -685,7 +675,9 @@ def build_module(
                     )
                 )
 
-            quality_path = work_dir / f"{out_path.name}.quality.json"
+            quality_path = step_directory(work_layout.quality_key(out_path.name)) / (
+                f"{out_path.name}.quality.json"
+            )
             runner.add_step(
                 configured(
                     # The QC summary is written while the cleaned array is already
@@ -761,13 +753,11 @@ def build_module(
                         templateflow_root=templateflow_root,
                         fsaverage_cache=fsaverage_surface_cache,
                     )
+                    smoothed_name = replace_bids_entity_token(
+                        surface, input_desc, "desc-smoothedPreClean"
+                    ).name
                     clean_input = (
-                        work_dir
-                        / replace_bids_entity_token(
-                            surface,
-                            input_desc,
-                            "desc-smoothedPreClean",
-                        ).name
+                        step_directory(work_layout.smoothing_key(smoothed_name)) / smoothed_name
                     )
                     runner.add_step(
                         configured(
@@ -799,7 +789,9 @@ def build_module(
                         smoothing_mm,
                     ).name
                 )
-                quality_path = work_dir / f"{out_path.name}.quality.json"
+                quality_path = step_directory(work_layout.quality_key(out_path.name)) / (
+                    f"{out_path.name}.quality.json"
+                )
                 runner.add_step(
                     configured(
                         Step.python(

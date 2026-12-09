@@ -1,0 +1,149 @@
+{
+ "module": "contrasts",
+ "steps": [
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_desc-confounds_timeseries.tsv",
+    "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz",
+    "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_bold.nii.gz",
+    "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_events.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-01-manifest-json-9885f66f9f96",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_desc-confounds_timeseries.tsv",
+     "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_events.tsv",
+     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-01_space-T1w_desc-preproc_bold.json"
+    ],
+    "kind": "python",
+    "name": "Fit sub-01_ses-01_task-langlocSN_run-01",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"configuration\":{\"aggregation_weighting\":\"precision\",\"ar_grid\":[-0.4,-0.2,0.0,0.2,0.4,0.6,0.8],\"confounds_regex\":\"^(csf|white_matter|trans_[xyz]|rot_[xyz])(?:_derivative1)?(?:_power2)?$\",\"container\":{\"bind\":[],\"cleanenv\":true,\"home\":null,\"image\":\"qunex.sif\",\"inner_setup\":\"set +e; source /opt/qunex/env/qunex_environment.sh >/dev/null 2>&1; qx_setup_rc=$?; set -e; if [ \\\"$qx_setup_rc\\\" -ne 0 ]; then echo \\\"QuNex environment setup failed with status $qx_setup_rc\\\" >&2; exit \\\"$qx_setup_rc\\\"; fi\",\"no_container\":false},\"input_filter\":{},\"markup\":\"main\",\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"noise_model\":\"ols\",\"nuisance_variance_explained\":0.99,\"temporal_mask_regex\":\".*outlier.*\",\"wb_command\":\"wb_command\"},\"model\":{\"BIDSModelVersion\":\"1.0.0\",\"Edges\":[{\"Destination\":\"session\",\"Filter\":{\"contrast\":[\"nroEffect1\",\"nroEffect2\"]},\"Source\":\"run\"},{\"Destination\":\"subject\",\"Filter\":{\"contrast\":[\"nroEffect1\",\"nroEffect2\"]},\"Source\":\"run\"}],\"Input\":{\"task\":\"langlocSN\"},\"Name\":\"langlocSN-main\",\"Nodes\":[{\"Contrasts\":[{\"ConditionList\":[\"trial_type.N\"],\"Name\":\"N\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"trial_type.S\"],\"Name\":\"S\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"trial_type.N\",\"trial_type.S\"],\"Name\":\"SvN\",\"Test\":\"t\",\"Weights\":[-0.5,0.5]},{\"ConditionList\":[\"trial_type.N\"],\"Name\":\"nroEffect1\",\"Test\":\"pass\",\"Weights\":[1.0]},{\"ConditionList\":[\"trial_type.S\"],\"Name\":\"nroEffect2\",\"Test\":\"pass\",\"Weights\":[1.0]}],\"GroupBy\":[\"subject\",\"session\",\"task\",\"run\",\"direction\",\"acquisition\"],\"Level\":\"Run\",\"Model\":{\"Software\":{\"nro\":{\"aggregation_weighting\":\"precision\",\"default_hrf\":\"spm\",\"denoising\":{\"ar_grid\":[-0.4,-0.2,0.0,0.2,0.4,0.6,0.8],\"confounds_regex\":\"^(csf|white_matter|trans_[xyz]|rot_[xyz])(?:_derivative1)?(?:_power2)?$\",\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"noise_model\":\"ols\",\"nuisance_variance_explained\":0.99,\"temporal_mask_regex\":\".*outlier.*\"},\"event_predictors\":[\"trial_type.*\"],\"hrf_overrides\":{},\"internal_contrasts\":[\"nroEffect1\",\"nroEffect2\"]}},\"Type\":\"glm\",\"X\":[\"trial_type.*\",1]},\"Name\":\"run\",\"Transformations\":{\"Instructions\":[{\"Constraint\":\"none\",\"Input\":[\"trial_type\"],\"Name\":\"Factor\"}],\"Transformer\":\"pybids-transforms-v1\"}},{\"Contrasts\":[{\"ConditionList\":[\"nroEffect1\"],\"Name\":\"N\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect2\"],\"Name\":\"S\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect1\",\"nroEffect2\"],\"Name\":\"SvN\",\"Test\":\"t\",\"Weights\":[-0.5,0.5]}],\"GroupBy\":[\"subject\",\"session\"],\"Level\":\"Session\",\"Model\":{\"Software\":{\"nro\":{\"aggregation_weighting\":\"precision\"}},\"Type\":\"meta\",\"X\":[\"nroEffect1\",\"nroEffect2\"]},\"Name\":\"session\"},{\"Contrasts\":[{\"ConditionList\":[\"nroEffect1\"],\"Name\":\"N\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect2\"],\"Name\":\"S\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect1\",\"nroEffect2\"],\"Name\":\"SvN\",\"Test\":\"t\",\"Weights\":[-0.5,0.5]}],\"GroupBy\":[\"subject\"],\"Level\":\"Subject\",\"Model\":{\"Software\":{\"nro\":{\"aggregation_weighting\":\"precision\"}},\"Type\":\"meta\",\"X\":[\"nroEffect1\",\"nroEffect2\"]},\"Name\":\"subject\"}]}}}"
+   },
+   "name": "Fit sub-01_ses-01_task-langlocSN_run-01",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_desc-confounds_timeseries.tsv",
+    "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz",
+    "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_bold.nii.gz",
+    "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_events.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-02-manifest-json-f972671364ea",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_desc-confounds_timeseries.tsv",
+     "<ROOT>/BIDS/demo/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_events.tsv",
+     "<ROOT>/BIDS/demo/derivatives/nro/func/main/sub-01/ses-01/func/sub-01_ses-01_task-langlocSN_run-02_space-T1w_desc-preproc_bold.json"
+    ],
+    "kind": "python",
+    "name": "Fit sub-01_ses-01_task-langlocSN_run-02",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json"
+    ],
+    "scientific_signature": "{\"existing_signature\":null,\"parameters\":{\"configuration\":{\"aggregation_weighting\":\"precision\",\"ar_grid\":[-0.4,-0.2,0.0,0.2,0.4,0.6,0.8],\"confounds_regex\":\"^(csf|white_matter|trans_[xyz]|rot_[xyz])(?:_derivative1)?(?:_power2)?$\",\"container\":{\"bind\":[],\"cleanenv\":true,\"home\":null,\"image\":\"qunex.sif\",\"inner_setup\":\"set +e; source /opt/qunex/env/qunex_environment.sh >/dev/null 2>&1; qx_setup_rc=$?; set -e; if [ \\\"$qx_setup_rc\\\" -ne 0 ]; then echo \\\"QuNex environment setup failed with status $qx_setup_rc\\\" >&2; exit \\\"$qx_setup_rc\\\"; fi\",\"no_container\":false},\"input_filter\":{},\"markup\":\"main\",\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"noise_model\":\"ols\",\"nuisance_variance_explained\":0.99,\"temporal_mask_regex\":\".*outlier.*\",\"wb_command\":\"wb_command\"},\"model\":{\"BIDSModelVersion\":\"1.0.0\",\"Edges\":[{\"Destination\":\"session\",\"Filter\":{\"contrast\":[\"nroEffect1\",\"nroEffect2\"]},\"Source\":\"run\"},{\"Destination\":\"subject\",\"Filter\":{\"contrast\":[\"nroEffect1\",\"nroEffect2\"]},\"Source\":\"run\"}],\"Input\":{\"task\":\"langlocSN\"},\"Name\":\"langlocSN-main\",\"Nodes\":[{\"Contrasts\":[{\"ConditionList\":[\"trial_type.N\"],\"Name\":\"N\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"trial_type.S\"],\"Name\":\"S\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"trial_type.N\",\"trial_type.S\"],\"Name\":\"SvN\",\"Test\":\"t\",\"Weights\":[-0.5,0.5]},{\"ConditionList\":[\"trial_type.N\"],\"Name\":\"nroEffect1\",\"Test\":\"pass\",\"Weights\":[1.0]},{\"ConditionList\":[\"trial_type.S\"],\"Name\":\"nroEffect2\",\"Test\":\"pass\",\"Weights\":[1.0]}],\"GroupBy\":[\"subject\",\"session\",\"task\",\"run\",\"direction\",\"acquisition\"],\"Level\":\"Run\",\"Model\":{\"Software\":{\"nro\":{\"aggregation_weighting\":\"precision\",\"default_hrf\":\"spm\",\"denoising\":{\"ar_grid\":[-0.4,-0.2,0.0,0.2,0.4,0.6,0.8],\"confounds_regex\":\"^(csf|white_matter|trans_[xyz]|rot_[xyz])(?:_derivative1)?(?:_power2)?$\",\"minimum_temporal_rank\":30,\"minimum_temporal_rank_fraction\":0.5,\"noise_model\":\"ols\",\"nuisance_variance_explained\":0.99,\"temporal_mask_regex\":\".*outlier.*\"},\"event_predictors\":[\"trial_type.*\"],\"hrf_overrides\":{},\"internal_contrasts\":[\"nroEffect1\",\"nroEffect2\"]}},\"Type\":\"glm\",\"X\":[\"trial_type.*\",1]},\"Name\":\"run\",\"Transformations\":{\"Instructions\":[{\"Constraint\":\"none\",\"Input\":[\"trial_type\"],\"Name\":\"Factor\"}],\"Transformer\":\"pybids-transforms-v1\"}},{\"Contrasts\":[{\"ConditionList\":[\"nroEffect1\"],\"Name\":\"N\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect2\"],\"Name\":\"S\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect1\",\"nroEffect2\"],\"Name\":\"SvN\",\"Test\":\"t\",\"Weights\":[-0.5,0.5]}],\"GroupBy\":[\"subject\",\"session\"],\"Level\":\"Session\",\"Model\":{\"Software\":{\"nro\":{\"aggregation_weighting\":\"precision\"}},\"Type\":\"meta\",\"X\":[\"nroEffect1\",\"nroEffect2\"]},\"Name\":\"session\"},{\"Contrasts\":[{\"ConditionList\":[\"nroEffect1\"],\"Name\":\"N\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect2\"],\"Name\":\"S\",\"Test\":\"t\",\"Weights\":[1.0]},{\"ConditionList\":[\"nroEffect1\",\"nroEffect2\"],\"Name\":\"SvN\",\"Test\":\"t\",\"Weights\":[-0.5,0.5]}],\"GroupBy\":[\"subject\"],\"Level\":\"Subject\",\"Model\":{\"Software\":{\"nro\":{\"aggregation_weighting\":\"precision\"}},\"Type\":\"meta\",\"X\":[\"nroEffect1\",\"nroEffect2\"]},\"Name\":\"subject\"}]}}}"
+   },
+   "name": "Fit sub-01_ses-01_task-langlocSN_run-02",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-session/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-session",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-session/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-session_manifest.json"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-01-manifest-json-9885f66f9f96",
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-02-manifest-json-f972671364ea"
+    ],
+    "id": "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-session-manifest-json-3e644b22bd31",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json"
+    ],
+    "kind": "python",
+    "name": "Aggregate session",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-session/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-session_manifest.json"
+    ]
+   },
+   "name": "Aggregate session",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-subject/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-subject",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-subject/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-subject_manifest.json"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-01-manifest-json-9885f66f9f96",
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-02-manifest-json-f972671364ea"
+    ],
+    "id": "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-subject-manifest-json-0fbcd406e229",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json"
+    ],
+    "kind": "python",
+    "name": "Aggregate subject",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-subject/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-subject_manifest.json"
+    ]
+   },
+   "name": "Aggregate subject",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_desc-contrasts_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-session/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-session_manifest.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-subject/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-subject_manifest.json"
+   ],
+   "completion_boundary": true,
+   "contract": {
+    "dependencies": [
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-01-manifest-json-9885f66f9f96",
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-run-ses-01-run-02-manifest-json-f972671364ea",
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-session-manifest-json-3e644b22bd31",
+     "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-node-subject-manifest-json-0fbcd406e229"
+    ],
+    "id": "sub-01-model-main-task-langlocsn-space-t1w-smoothing-0mm-desc-contrasts-manifest-json-bf39de754f6c",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-01_manifest.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/ses-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-run_ses-01_run-02_manifest.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-session/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-session_manifest.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-subject/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_node-subject_manifest.json"
+    ],
+    "kind": "python",
+    "name": "Publish contrasts",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/contrasts/main/sub-01/task-langlocSN/node-run/sub-01_model-main_task-langlocSN_space-T1w_smoothing-0mm_desc-contrasts_manifest.json"
+    ]
+   },
+   "name": "Publish contrasts",
+   "resource_class": null
+  }
+ ]
+}

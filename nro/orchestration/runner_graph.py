@@ -583,6 +583,8 @@ class RunnerGraph:
         self.work_root = None if work_root is None else Path(work_root).resolve(strict=False)
         self.layout_move: Callable[[str], str] | None = None
         self.step_root: Path | None = None
+        # Step keys that a group of steps owns together; see Runner.share_work_directory.
+        self.shared_step_keys: set[str] = set()
         self._work_root_spellings: tuple[str, ...] = (
             ()
             if work_root is None
@@ -722,6 +724,10 @@ class RunnerGraph:
         self._frozen = True
         return self
 
+    def steps_with_key(self, key: str) -> tuple[Step, ...]:
+        """Return the steps whose intermediates lie in the directory ``key``."""
+        return tuple(step for step in self._steps if self.step_key(step) == key)
+
     def step_key(self, step: Step | str) -> str | None:
         """Return the work directory name that owns a step's intermediates.
 
@@ -733,16 +739,19 @@ class RunnerGraph:
         return next(iter(keys)) if len(keys) == 1 else None
 
     def _step_keys(self, step: Step) -> set[str]:
-        if self.step_root is None or self.work_root is None:
+        if self.step_root is None:
             return set()
         root = _declared_path(self.step_root)
+        # Without an execution context there is no intermediate root; files
+        # below the declared step root are then the step's intermediates.
+        boundary = root if self.work_root is None else self.work_root
         keys = set()
         directory = None if step.directory is None else _declared_path(step.directory)
         for path in (*step.outputs, step.directory, step.breadcrumb):
             if path is None:
                 continue
             declared = _declared_path(path)
-            if declared.is_relative_to(self.work_root):
+            if declared.is_relative_to(boundary):
                 relative = declared.relative_to(root) if declared.is_relative_to(root) else None
                 # Only a directory step's own directory may sit directly below
                 # the step root; every file needs a step directory above it.
@@ -760,7 +769,8 @@ class RunnerGraph:
         A graph that sets ``step_root`` keeps each step's intermediates in
         ``step_root/<step key>/``. No intermediate may lie elsewhere, and no two
         steps may share a step key, so a step's directory can be removed or
-        reset without touching another step's files.
+        reset without touching another step's files. A key in
+        ``shared_step_keys`` is the exception: its steps own it together.
         """
         if self.step_root is None or self.work_root is None:
             return
@@ -776,7 +786,7 @@ class RunnerGraph:
                 )
             elif keys:
                 key = next(iter(keys))
-                if key in owners:
+                if key in owners and key not in self.shared_step_keys:
                     problems.append(
                         f"{step.name!r} and {owners[key]!r} share step directory {key!r}"
                     )

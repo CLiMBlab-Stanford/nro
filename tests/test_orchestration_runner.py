@@ -1027,7 +1027,8 @@ def test_dirty_step_replaces_output_symlink_without_writing_target(tmp_path: Pat
     target = tmp_path / "raw" / "source.txt"
     target.parent.mkdir(parents=True)
     target.write_text("raw")
-    output = paths.private_project("demo") / "derivatives/nro/func/alias.txt"
+    work = paths.private_project("demo") / "derivatives/nro/func"
+    output = work / "replace-alias" / "alias.txt"
     output.parent.mkdir(parents=True)
     output.symlink_to(target)
     observed = []
@@ -1044,6 +1045,7 @@ def test_dirty_step_replaces_output_symlink_without_writing_target(tmp_path: Pat
         next_step=count(1).__next__,
         execution_context=ExecutionContext(paths, "demo", "func:test", ()),
     )
+    runner.declare_work_root(work)
     runner.add_step(
         Step.python(
             name="Replace Alias",
@@ -1792,8 +1794,8 @@ def _intermediate_runner(tmp_path: Path, actions: list[str]):
     work = tmp_path / "WORK" / "proj" / "derivatives" / "nro"
     public = tmp_path / "BIDS" / "proj" / "derivatives" / "nro"
     files = {
-        "a": work / "a.txt",
-        "b": work / "b.txt",
+        "a": work / "step-a" / "a.txt",
+        "b": work / "step-b" / "b.txt",
         "out": public / "out.txt",
         "side": public / "side.txt",
     }
@@ -1805,6 +1807,7 @@ def _intermediate_runner(tmp_path: Path, actions: list[str]):
         next_step=count(1).__next__,
         execution_context=context,
     )
+    runner.declare_work_root(work)
 
     def writer(name: str, source: str | None = None):
         def action() -> None:
@@ -1891,22 +1894,25 @@ def test_missing_public_output_still_reruns_its_step(tmp_path: Path) -> None:
     assert actions == ["side"]
 
 
-def _layout_runner(tmp_path: Path, actions: list[str], *, fail: str | None = None):
-    """Build A -> (B, Side), B -> Publish with one work directory per step."""
+def _layout_runner(
+    tmp_path: Path,
+    actions: list[str],
+    *,
+    fail: str | None = None,
+    shared: bool | None = None,
+):
+    """Build A -> (B, Side), B -> Publish with one work directory per step.
+
+    With ``shared``, A and B write into one directory, which the runner is
+    told they share only when ``shared`` is true.
+    """
     from nro.orchestration.branches import BranchPaths
     from nro.orchestration.execution_context import ExecutionContext
 
     tmp_path = tmp_path.resolve()
     paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
-    context = ExecutionContext(paths, "proj", "item", ())
-    work = tmp_path / "WORK" / "proj" / "derivatives" / "nro" / "run"
+    context = ExecutionContext(paths, "proj", "layout:item", ())
     public = tmp_path / "BIDS" / "proj" / "derivatives" / "nro"
-    files = {
-        "a": work / "step-a" / "a.txt",
-        "b": work / "step-b" / "b.txt",
-        "out": public / "out.txt",
-        "side": public / "side.txt",
-    }
     runner = Runner(
         module_name="Layout Module",
         container=None,
@@ -1915,7 +1921,17 @@ def _layout_runner(tmp_path: Path, actions: list[str], *, fail: str | None = Non
         next_step=count(1).__next__,
         execution_context=context,
     )
-    runner.declare_work_layout(work, retention_module="layout")
+    step_directory = runner.declare_work_root(
+        tmp_path / "WORK" / "proj" / "derivatives" / "nro" / "run"
+    )
+    if shared:
+        runner.share_work_directory("tree")
+    files = {
+        "a": step_directory("tree" if shared is not None else "step-a") / "a.txt",
+        "b": runner.work_directory("tree" if shared is not None else "step-b") / "b.txt",
+        "out": public / "out.txt",
+        "side": public / "side.txt",
+    }
 
     def writer(name: str, source: str | None = None):
         def action() -> None:
@@ -2001,3 +2017,93 @@ def test_failed_attempt_keeps_unreleased_intermediates(tmp_path: Path, monkeypat
         _run_layout(tmp_path, monkeypatch, "0", fail="side")
     files = _layout_runner(tmp_path, [])[1]
     assert files["a"].is_file() and files["b"].is_file()
+
+
+def test_steps_share_a_work_directory_only_when_declared(tmp_path: Path) -> None:
+    runner, _ = _layout_runner(tmp_path, [], shared=False)
+    with pytest.raises(ValueError, match="share step directory 'tree'"):
+        runner._graph.freeze()
+    runner, _ = _layout_runner(tmp_path / "declared", [], shared=True)
+    runner._graph.freeze()
+
+
+def test_shared_work_directory_is_kept_while_any_owner_is_skipped(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("NRO_RETENTION_LEVEL", "all")
+    runner, files = _layout_runner(tmp_path, [], shared=True)
+    with runner.run_context():
+        runner.execute()
+    for name in ("out", "b"):
+        files[name].unlink()
+
+    monkeypatch.setenv("NRO_RETENTION_LEVEL", "0")
+    actions: list[str] = []
+    runner, files = _layout_runner(tmp_path, actions, shared=True)
+    with runner.run_context():
+        runner.execute()
+    # B reran without clearing A's file, and A was skipped, so the tree stays.
+    assert actions == ["b", "out"]
+    assert files["a"].is_file() and files["b"].is_file()
+
+    files["side"].unlink()
+    files["out"].unlink()
+    files["b"].unlink()
+    files["a"].unlink()
+    actions = []
+    runner, files = _layout_runner(tmp_path, actions, shared=True)
+    with runner.run_context():
+        runner.execute()
+    assert actions == ["a", "b", "side", "out"]
+    assert not files["a"].parent.exists()
+    assert files["out"].read_text() == "about"
+
+
+def test_work_item_runner_requires_a_work_root(tmp_path: Path) -> None:
+    from nro.orchestration.branches import BranchPaths
+    from nro.orchestration.execution_context import ExecutionContext
+
+    paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
+    output = paths.output_project("demo") / "derivatives/nro/out.txt"
+    runner = Runner(
+        module_name="No Root",
+        container=None,
+        binds=(),
+        logger=logging.getLogger("test.runner.no-root"),
+        execution_context=ExecutionContext(paths, "demo", "func:test", ()),
+    )
+    runner.add_step(Step.python(name="Write", outputs=(output,), action=output.touch))
+    with pytest.raises(RuntimeError, match="declares no work root"), runner.run_context():
+        runner.execute()
+    assert not output.exists()
+
+
+def test_work_directory_rejects_keys_that_are_not_one_path_component(tmp_path: Path) -> None:
+    runner = Runner(
+        module_name="Keys",
+        container=None,
+        binds=(),
+        logger=logging.getLogger("test.runner.keys"),
+    )
+    with pytest.raises(RuntimeError):
+        runner.work_directory("step")
+    runner.declare_work_root(tmp_path)
+    assert runner.work_directory("step-a.1_x") == tmp_path / "step-a.1_x"
+    for key in ("", "a/b", "..", "-a", "a b"):
+        with pytest.raises(ValueError):
+            runner.work_directory(key)
+
+
+def test_rerun_clears_files_a_previous_producer_left_in_the_step_directory(
+    tmp_path: Path, monkeypatch
+) -> None:
+    _, files = _run_layout(tmp_path, monkeypatch, None)
+    stale = files["a"].parent / "left-by-old-producer.txt"
+    stale.write_text("old")
+    files["side"].unlink()
+    files["out"].unlink()
+    files["b"].unlink()
+    files["a"].unlink()
+    actions, _ = _run_layout(tmp_path, monkeypatch, None)
+    assert actions == ["a", "b", "side", "out"]
+    assert files["a"].is_file() and not stale.exists()

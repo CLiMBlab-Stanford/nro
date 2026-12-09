@@ -32,7 +32,7 @@ def context(tmp_path):
 
 
 def runner(context):
-    return Runner(
+    job = Runner(
         module_name="Test",
         container=None,
         binds=(),
@@ -40,6 +40,8 @@ def runner(context):
         next_step=iter(range(100)).__next__,
         execution_context=context,
     )
+    job.declare_work_root(context.paths.private_project("demo") / "derivatives/test")
+    return job
 
 
 def test_runner_executes_owned_outputs(context):
@@ -187,6 +189,10 @@ def test_anatomical_graph_routes_all_outputs(context, tmp_path, monkeypatch, mod
     assert not base.exists()
     assert not context.paths.development.exists()
     # Execute the real initialization action without invoking imaging software.
+    # Outside the runner, the test creates the step directories itself.
+    for step in graph.steps:
+        for output in step.outputs:
+            output.parent.mkdir(parents=True, exist_ok=True)
     graph.steps[0].action()
     configuration = next(
         step for step in graph.steps if step.name == "Write Anatomical Configuration"

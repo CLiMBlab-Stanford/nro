@@ -18,6 +18,7 @@ from nro.engine.io import flatten_paths, read_public_json, write_public_json
 from nro.engine.paths import (
     anatomical_manifest_path,
     module_output_roots,
+    work_item_work_dir,
 )
 from nro.engine.surface_geometry import surface_geometry
 from nro.engine.targets import (
@@ -112,7 +113,13 @@ def make_target_config(
         ),
         output=OutputConfig(
             directory=output_base / sub_id,
-            work_directory=work_base / target_name / sub_id,
+            work_directory=work_item_work_dir(
+                "microparcellation",
+                work_base,
+                sub_id=sub_id,
+                space=target.space,
+                smoothing_mm=target.smoothing_mm,
+            ),
             prefix=target_prefix,
             overwrite=config["overwrite"] if overwrite is None else overwrite,
         ),

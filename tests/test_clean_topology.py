@@ -55,7 +55,7 @@ def test_volume_gray_matter_mask_is_reused_for_a_space(tmp_path: Path) -> None:
     masks_by_space: dict[str, Path] = {}
     common = {
         "masks_by_space": masks_by_space,
-        "work_dir": tmp_path / "work",
+        "step_directory": lambda key: tmp_path / "work" / key,
     }
     preproc = tmp_path / "sub-01_space-T1w_desc-preproc_bold.nii.gz"
     first, first_is_new = _volume_gm_mask_path(
@@ -71,6 +71,7 @@ def test_volume_gray_matter_mask_is_reused_for_a_space(tmp_path: Path) -> None:
 
     assert first == second
     assert first.name == "sub-01_space-T1w_desc-grayMatterMask_bold.nii.gz"
+    assert first.parent.name == "gray-matter-mask-T1w"
     assert first_is_new
     assert not second_is_new
 

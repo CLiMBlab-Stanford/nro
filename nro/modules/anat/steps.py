@@ -28,7 +28,6 @@ from nro.engine.io import invalid_gzip_files, write_json
 from nro.engine.manifests import create_json_step
 from nro.engine.paths import (
     anat_session_dir,
-    anat_session_work_dir,
     module_artifact_root,
 )
 from nro.engine.pose import create_pose_normalized_grid, invert_itk_affine, pose_quality
@@ -38,6 +37,7 @@ from nro.orchestration.execution_context import ExecutionContext
 from nro.orchestration.runner import Runner
 from nro.orchestration.runner_graph import Step
 
+from . import work_layout
 from .constants import (
     _FREESURFER_ASEG_LABELS,
     _FS_GIFTI_VOLGEOM_META_PREFIXES,
@@ -266,6 +266,7 @@ def _plan_session_anatomicals(
     project: str,
     anat_id: str,
     sub_id: str,
+    work_directory: Callable[[str], Path],
     execution_context: ExecutionContext | None = None,
 ) -> tuple[_SessionAnatomicalPlan, ...]:
     by_session: dict[str, list[AnatImage]] = {}
@@ -276,26 +277,19 @@ def _plan_session_anatomicals(
     for session_id, session_images in by_session.items():
         if execution_context is None:
             output_dir = anat_session_dir(sub_id, session_id, project=project, anat_id=anat_id)
-            work_dir = (
-                anat_session_work_dir(sub_id, session_id, project=project, anat_id=anat_id)
-                / "session_level"
-            )
         else:
             output_root = module_artifact_root(
                 execution_context.paths.output_project(project), "anat", anat_id
             )
-            work_root = module_artifact_root(
-                execution_context.paths.private_project(project), "anat", anat_id
-            )
             output_dir = output_root / sub_id / session_id / "anat"
-            work_dir = work_root / sub_id / session_id / "anat" / "session_level"
             execution_context.require_output(output_dir)
-            execution_context.require_output(work_dir)
-        staged = {
-            image.image: work_dir
-            / f"{image.image.name.removesuffix('.nii.gz').removesuffix('.nii')}_desc-preproc_{image.modality}.nii.gz"
-            for image in session_images
-        }
+        staged = {}
+        for image in session_images:
+            name = (
+                f"{image.image.name.removesuffix('.nii.gz').removesuffix('.nii')}"
+                f"_desc-preproc_{image.modality}.nii.gz"
+            )
+            staged[image.image] = work_directory(work_layout.session_key(name)) / name
         for image in session_images:
             payload: dict[str, object] = inherited_sidecar_metadata(image.metadata)
             payload["Sources"] = [str(image.image)]
@@ -312,7 +306,8 @@ def _plan_session_anatomicals(
             plans.append(
                 _SessionAnatomicalPlan(
                     source=image,
-                    staged_raw=work_dir / image.image.name,
+                    staged_raw=work_directory(work_layout.session_key(image.image.name))
+                    / image.image.name,
                     staged_preprocessed=staged_preprocessed,
                     output=output,
                     mask=mask,
@@ -487,7 +482,6 @@ def _create_copy_or_average_step(
     modality: str,
     strategy: str,
     out_img: Path,
-    work_dir: Path,
     force: bool,
 ) -> tuple[Step, dict[str, object]]:
     if not images:
@@ -520,7 +514,8 @@ def _create_copy_or_average_step(
             parameters={"selection_strategy": strategy},
         )
     else:
-        tmp_dir = work_dir / f"robust_template_{modality}"
+        # Scratch for the template lies in the step's own directory.
+        tmp_dir = out_img.parent / f"robust_template_{modality}"
         cmd = _robust_template_command(
             [item.image for item in ordered], out_img, tmp_dir / f"{modality}_"
         )

@@ -1,0 +1,302 @@
+{
+ "module": "Microparcellation",
+ "steps": [
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/initialize/initialized.complete"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "initialized-complete-92760db27f4c",
+    "inputs": [],
+    "kind": "python",
+    "name": "Initialize Microparcellation Outputs",
+    "outputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/initialize/initialized.complete"
+    ]
+   },
+   "name": "Initialize Microparcellation Outputs",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/configuration/module-config.json"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "initialized-complete-92760db27f4c"
+    ],
+    "id": "module-config-json-87813e1ae4e2",
+    "inputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/initialize/initialized.complete"
+    ],
+    "kind": "python",
+    "name": "Resolve Microparcellation Configuration",
+    "outputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/configuration/module-config.json"
+    ]
+   },
+   "name": "Resolve Microparcellation Configuration",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/volume-cifti-format/volume_cifti_format.txt"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "volume-cifti-format-txt-2b162fce15c2",
+    "inputs": [],
+    "kind": "python",
+    "name": "Resolve Volumetric CIFTI Format",
+    "outputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/volume-cifti-format/volume_cifti_format.txt"
+    ]
+   },
+   "name": "Resolve Volumetric CIFTI Format",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-01-correlations/pass-01_edge_correlations.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-02-correlations/pass-02_edge_correlations.npz"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [],
+    "id": "pass-01-edge-correlations-npz-3360c9ef8229",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.json",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz"
+    ],
+    "kind": "python",
+    "name": "Microparcellation Pass 1: Stream Edge Correlations",
+    "outputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-01-correlations/pass-01_edge_correlations.npz"
+    ],
+    "scientific_signature": "{\"global_signal_regression\":false,\"maximum_dominant_temporal_variance_fraction\":1.0,\"minimum_aggregate_retained_frames\":4,\"minimum_participation_effective_rank\":0.0,\"minimum_residual_design_dof\":0,\"minimum_retained_fraction\":0.0,\"minimum_retained_frames\":4,\"minimum_usable_runs\":1,\"weighting\":\"equal\"}"
+   },
+   "name": "Microparcellation Pass 1: Stream Edge Correlations",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "pass-01-edge-correlations-npz-3360c9ef8229"
+    ],
+    "id": "pass-01-labels-npy-c2390415bf4b",
+    "inputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-01-correlations/pass-01_edge_correlations.npz"
+    ],
+    "kind": "python",
+    "name": "Microparcellation Pass 1: Loukas Coarsening",
+    "outputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-01-labels/pass-01_labels.npy"
+    ],
+    "scientific_signature": "{\"eigensolver_tolerance\":1e-05,\"eigenvectors\":2,\"exponential_temperature\":0.1,\"iterations\":3,\"max_levels\":10,\"target_vertices\":3}"
+   },
+   "name": "Microparcellation Pass 1: Loukas Coarsening",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-01-correlations/pass-01_edge_correlations.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-02-correlations/pass-02_edge_correlations.npz"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "pass-01-labels-npy-c2390415bf4b"
+    ],
+    "id": "pass-02-edge-correlations-npz-bebd3acebe42",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.json",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-01-labels/pass-01_labels.npy"
+    ],
+    "kind": "python",
+    "name": "Microparcellation Pass 2: Stream Edge Correlations",
+    "outputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-02-correlations/pass-02_edge_correlations.npz"
+    ],
+    "scientific_signature": "{\"global_signal_regression\":false,\"maximum_dominant_temporal_variance_fraction\":1.0,\"minimum_aggregate_retained_frames\":4,\"minimum_participation_effective_rank\":0.0,\"minimum_residual_design_dof\":0,\"minimum_retained_fraction\":0.0,\"minimum_retained_frames\":4,\"minimum_usable_runs\":1,\"weighting\":\"equal\"}"
+   },
+   "name": "Microparcellation Pass 2: Stream Edge Correlations",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "pass-01-labels-npy-c2390415bf4b",
+     "pass-02-edge-correlations-npz-bebd3acebe42"
+    ],
+    "id": "pass-02-labels-npy-b6896d60d4b8",
+    "inputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-02-correlations/pass-02_edge_correlations.npz",
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-01-labels/pass-01_labels.npy"
+    ],
+    "kind": "python",
+    "name": "Microparcellation Pass 2: Loukas Coarsening",
+    "outputs": [
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-02-labels/pass-02_labels.npy"
+    ],
+    "scientific_signature": "{\"eigensolver_tolerance\":1e-05,\"eigenvectors\":2,\"exponential_temperature\":0.1,\"iterations\":3,\"max_levels\":10,\"target_vertices\":3}"
+   },
+   "name": "Microparcellation Pass 2: Loukas Coarsening",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.dlabel.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-02-labels/pass-02_labels.npy"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "volume-cifti-format-txt-2b162fce15c2",
+     "pass-02-labels-npy-b6896d60d4b8"
+    ],
+    "id": "sub-01-desc-microparcellation-dseg-nii-gz-b7a90e463ea8",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.json",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+     "$NRO_WORK/nro/microparcellation/main/sub-01/volume-cifti-format/volume_cifti_format.txt",
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-02-labels/pass-02_labels.npy"
+    ],
+    "kind": "python",
+    "name": "Write Microparcel Labels",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.nii.gz",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.dlabel.nii"
+    ]
+   },
+   "name": "Write Microparcel Labels",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_connectivity.pconn.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellationQuality_metrics.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.dlabel.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.nii.gz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-01-correlations/pass-01_edge_correlations.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-02-correlations/pass-02_edge_correlations.npz"
+   ],
+   "completion_boundary": false,
+   "contract": {
+    "dependencies": [
+     "pass-01-edge-correlations-npz-3360c9ef8229",
+     "pass-02-edge-correlations-npz-bebd3acebe42",
+     "sub-01-desc-microparcellation-dseg-nii-gz-b7a90e463ea8"
+    ],
+    "id": "sub-01-connectivity-pconn-nii-0cac260211e4",
+    "inputs": [
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.nii.gz",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.dlabel.nii",
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-01-correlations/pass-01_edge_correlations.npz",
+     "$NRO_WORK/nro/microparcellation/main/sub-01/pass-02-correlations/pass-02_edge_correlations.npz"
+    ],
+    "kind": "python",
+    "name": "Stream Final Microparcel Connectivity",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_connectivity.pconn.nii",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellationQuality_metrics.json"
+    ],
+    "scientific_signature": "{\"connectivity\":{\"global_signal_regression\":false,\"maximum_dominant_temporal_variance_fraction\":1.0,\"minimum_aggregate_retained_frames\":4,\"minimum_participation_effective_rank\":0.0,\"minimum_residual_design_dof\":0,\"minimum_retained_fraction\":0.0,\"minimum_retained_frames\":4,\"minimum_usable_runs\":1,\"weighting\":\"equal\"},\"quality\":{\"connectome_power_iterations\":20,\"null_parcellations\":5,\"random_seed\":1,\"region_growing_attempts\":4,\"split_half_block_frames\":128}}"
+   },
+   "name": "Stream Final Microparcel Connectivity",
+   "resource_class": null
+  },
+  {
+   "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+    "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_connectivity.pconn.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellationQuality_metrics.json",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.dlabel.nii",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.nii.gz",
+    "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_manifest.yaml",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-01-correlations/pass-01_edge_correlations.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-01-labels/pass-01_labels.npy",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-02-correlations/pass-02_edge_correlations.npz",
+    "<ROOT>/NRO_DEV/dev/WORK/demo/derivatives/nro/microparcellation/main/sub-01/pass-02-labels/pass-02_labels.npy"
+   ],
+   "completion_boundary": true,
+   "contract": {
+    "dependencies": [
+     "sub-01-desc-microparcellation-dseg-nii-gz-b7a90e463ea8",
+     "sub-01-connectivity-pconn-nii-0cac260211e4"
+    ],
+    "id": "sub-01-desc-microparcellation-manifest-yaml-a98b1dd6d69c",
+    "inputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.dlabel.nii",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_connectivity.pconn.nii",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellationQuality_metrics.json",
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_dseg.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.nii.gz",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run.json",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/run_confounds.tsv",
+     "<ROOT>/BIDS/demo/derivatives/nro/clean/sub-01/gray-matter.nii.gz"
+    ],
+    "kind": "python",
+    "name": "Write Microparcellation Manifest",
+    "outputs": [
+     "<ROOT>/NRO_DEV/dev/BIDS/demo/derivatives/nro/microparcellation/main/sub-01/sub-01_desc-microparcellation_manifest.yaml"
+    ]
+   },
+   "name": "Write Microparcellation Manifest",
+   "resource_class": null
+  }
+ ]
+}

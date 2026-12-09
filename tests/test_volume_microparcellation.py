@@ -342,7 +342,9 @@ def test_module_resumes_at_missing_connectivity_without_recoarsening(
     cfg, _run = _small_resumable_volume_config(tmp_path)
     outputs = run(cfg)
     label_mtime = outputs["microparcels"].stat().st_mtime_ns
-    checkpoint = cfg.output.work_directory / "pass-01_edge_correlations.npz"
+    checkpoint = (
+        cfg.output.work_directory / "pass-01-correlations" / "pass-01_edge_correlations.npz"
+    )
     checkpoint_mtime = checkpoint.stat().st_mtime_ns
     outputs["connectivity"].unlink()
 
@@ -365,8 +367,10 @@ def test_module_recomputes_stale_stages_when_functional_input_is_newer(
     cfg, run_path = _small_resumable_volume_config(tmp_path)
     outputs = run(cfg)
     watched = {
-        "correlations": cfg.output.work_directory / "pass-01_edge_correlations.npz",
-        "labels_checkpoint": cfg.output.work_directory / "pass-01_labels.npy",
+        "correlations": cfg.output.work_directory
+        / "pass-01-correlations"
+        / "pass-01_edge_correlations.npz",
+        "labels_checkpoint": cfg.output.work_directory / "pass-01-labels" / "pass-01_labels.npy",
         "labels": outputs["microparcels"],
         "connectivity": outputs["connectivity"],
         "manifest": outputs["manifest"],
