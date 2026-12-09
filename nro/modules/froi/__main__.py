@@ -9,7 +9,12 @@ from pathlib import Path
 
 from nro.definitions.runtime import load_runtime_configuration
 from nro.engine.paths import module_derivatives_root
-from nro.engine.targets import DEFAULT_SMOOTHING_MM, DEFAULT_SPACE, is_surface_space
+from nro.engine.targets import (
+    DEFAULT_SMOOTHING_MM,
+    DEFAULT_SPACE,
+    is_fsaverage_space,
+    is_surface_space,
+)
 from nro.modules.contrasts.contract import completion_manifest_path
 from nro.modules.networks.contract import network_output_paths
 from nro.orchestration.execution_context import ExecutionContext
@@ -157,6 +162,10 @@ def main(
                     args.smoothing,
                 )["membership"]
             )
+    if is_fsaverage_space(args.space):
+        from nro.engine.templates import fsaverage_cortex_mask
+
+        inputs.cortex = fsaverage_cortex_mask(args.space)
     inputs.gray_matter = _gray_matter(
         args.project,
         participant,

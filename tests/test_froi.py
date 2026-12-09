@@ -566,3 +566,60 @@ def test_subject_and_dataset_steps_publish_tables(tmp_path) -> None:
     assert statistics["S"]["mean"] > statistics["N"]["mean"]
     assert len(read_table(paths["values"])) == 6
     assert manifest.is_file()
+
+
+def test_fsaverage_region_uses_the_template_cortex_mask() -> None:
+    from nro.modules.froi.compute import default_region
+    from nro.modules.froi.layout import Layout
+
+    layout = Layout("surface", counts=(3, 3))
+    cortex = np.array([True, False, True, True, True, False])
+
+    assert default_region(layout, None, cortex).tolist() == cortex.tolist()
+    assert default_region(layout, None).all()
+    with pytest.raises(ValueError, match="does not match"):
+        default_region(Layout("surface", counts=(2, 2)), None, cortex)
+
+
+def test_fsaverage_cortex_mask_reads_desikan_unknown_as_medial_wall(tmp_path) -> None:
+    import nibabel as nib
+
+    from nro.engine.templates import FSAVERAGE_DENSITIES, fsaverage_cortex_mask
+
+    density, count = FSAVERAGE_DENSITIES["fsaverage6"]
+    keys = np.zeros(count, dtype=np.int32)
+    keys[: count // 2] = 1
+    for hemi in ("L", "R"):
+        table = nib.gifti.GiftiLabelTable()
+        for key, name in ((0, "unknown"), (1, "precentral")):
+            label = nib.gifti.GiftiLabel(key)
+            label.label = name
+            table.labels.append(label)
+        image = nib.gifti.GiftiImage(labeltable=table)
+        image.add_gifti_data_array(nib.gifti.GiftiDataArray(keys, intent="NIFTI_INTENT_LABEL"))
+        path = (
+            tmp_path
+            / "tpl-fsaverage"
+            / f"tpl-fsaverage_hemi-{hemi}_den-{density}_atlas-Desikan2006_seg-aparc_dseg.label.gii"
+        )
+        path.parent.mkdir(exist_ok=True)
+        nib.save(image, path)
+
+    mask = fsaverage_cortex_mask("fsaverage6", roots=(tmp_path,))
+
+    assert mask.size == 2 * count
+    assert mask.sum() == 2 * (count // 2)
+
+
+def test_definitions_with_colliding_output_labels_are_rejected(tmp_path) -> None:
+    text = (
+        "select: {source: 'contrast:language/main:S-N', criterion: {top_count: 5}}\n"
+        "evaluate: ['contrast:language/main:S']\n"
+    )
+    for identifier in ("a-b/c", "a/b-c"):
+        path = tmp_path / f"{identifier}.yml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    with pytest.raises(ValueError, match="froi-aBC"):
+        select_definitions(root=tmp_path, froi_sets=())

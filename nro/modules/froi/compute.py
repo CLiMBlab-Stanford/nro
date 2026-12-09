@@ -66,6 +66,8 @@ class Inputs:
     """Network membership CIFTI."""
     gray_matter: Path | Callable[[Layout], Path] | None = None
     """Gray-matter mask for volume spaces on any grid, or a function of the target layout."""
+    cortex: np.ndarray | None = None
+    """Template cortex mask for fsaverage surfaces, left then right."""
     resolve: Callable[[Path], Path] = Path
     """Map a path recorded in an upstream manifest to a readable path."""
 
@@ -135,16 +137,20 @@ def network_values(path: Path, label: str, layout: Layout | None) -> tuple[np.nd
     return load_aligned(path, values, layout), layout
 
 
-def default_region(layout: Layout, gray_matter) -> np.ndarray:
+def default_region(layout: Layout, gray_matter, cortex: np.ndarray | None = None) -> np.ndarray:
     """Return the default search region over ``layout``.
 
     Volumes use the gray-matter mask resampled to the target grid with linear
-    interpolation and a 0.5 threshold. Surfaces use every vertex; vertices
-    without valid data, such as the medial wall, drop out because their
-    selection scores are not finite.
+    interpolation and a 0.5 threshold. fsaverage surfaces use the template
+    cortex mask. Native surfaces use every vertex; the medial wall drops out
+    because its contrast maps have no valid data.
     """
     if layout.domain == "surface":
-        return np.ones(layout.size, dtype=bool)
+        if cortex is None:
+            return np.ones(layout.size, dtype=bool)
+        if cortex.size != layout.size:
+            raise ValueError("The template cortex mask does not match the surface mesh")
+        return np.asarray(cortex, dtype=bool)
     if gray_matter is None:
         raise ValueError("A volume fROI needs a gray-matter mask")
     if callable(gray_matter) and not isinstance(gray_matter, Path):
@@ -211,7 +217,7 @@ def participant_values(
     assert layout is not None
     if definition["parcels"] is not None:
         raise NotImplementedError("Parcel sets are not available yet; omit parcels")
-    regions = {"region": default_region(layout, inputs.gray_matter)}
+    regions = {"region": default_region(layout, inputs.gray_matter, inputs.cortex)}
 
     select = definition["select"]
     selection_text = select["source"]

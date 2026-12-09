@@ -336,19 +336,33 @@ def select_definitions(
     ``froi_sets=None`` selects set ``main`` unless variants are named. Values
     within one selector are alternatives, and different selectors intersect.
     Earlier stores in the definitions chain shadow later ones.
+
+    Raises:
+        ValueError: Two definitions in the chain share an output label, such
+            as ``a-b/c`` and ``a/b-c``, which would share output directories.
     """
+    from .contract import froi_label
+
     directories = (
         (Path(root),) if root is not None else tuple(s / "froi" for s in definitions_roots())
     )
     sets = ("main",) if froi_sets is None and not variants else tuple(froi_sets or ())
     selected: dict[str, dict] = {}
     seen: set[str] = set()
+    labels: dict[str, str] = {}
     for directory in directories:
         for path in sorted(directory.glob("*/*.yml")):
             identifier = f"{path.parent.name}/{path.stem}"
             if identifier in seen or not _NAME.fullmatch(path.parent.name):
                 continue
             seen.add(identifier)
+            label = froi_label(identifier)
+            if label in labels:
+                raise ValueError(
+                    f"fROI definitions {labels[label]} and {identifier} share the output "
+                    f"label froi-{label}; rename one of them"
+                )
+            labels[label] = identifier
             if analyses and path.parent.name not in analyses:
                 continue
             if variants and path.stem not in variants and identifier not in variants:
