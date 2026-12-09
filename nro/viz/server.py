@@ -83,6 +83,15 @@ class VizServer(ThreadingHTTPServer):
             self._viewers = {viewer.name: viewer for viewer in viewers()}
         return self._viewers
 
+    def analysis_outputs(self, name: str):
+        """Return any analysis on a study's ``main`` whose outputs a viewer may read."""
+        from nro.viz.analyses import published
+
+        try:
+            return published(name)
+        except KeyError as error:
+            raise RequestError(HTTPStatus.NOT_FOUND, str(error).strip("'\"")) from None
+
     def analysis_viewer(self, name: str):
         """Return one analysis viewer, rescanning once if it is not cached."""
         found = self.analysis_viewers().get(name) or self.analysis_viewers(refresh=True).get(name)
@@ -174,9 +183,9 @@ class VizHandler(BaseHTTPRequestHandler):
             viewers = self.server.analysis_viewers(refresh=True).values()
             self._json([viewer.public() for viewer in viewers])
         elif path == "/api/analysis/outputs":
-            self._json(self.server.analysis_viewer(query["analysis"]).outputs())
+            self._json(self.server.analysis_outputs(query["analysis"]).outputs())
         elif path == "/api/analysis/file":
-            viewer = self.server.analysis_viewer(query["analysis"])
+            viewer = self.server.analysis_outputs(query["analysis"])
             try:
                 found = viewer.output_file(
                     query["project"], query["file"], query.get("participant") or None

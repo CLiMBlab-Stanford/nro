@@ -2,9 +2,11 @@
 
 An analysis declares a viewer with ``viz: DIR/PAGE.html`` in its manifest.
 ``nro viz`` lists every such analysis on its study's ``main`` branch that has
-published outputs. The viewer's directory is served from the extracted commit,
-and the analysis's published output slots are served by name. Clients never
-supply filesystem paths, so nothing outside those two places can be read.
+published outputs. The viewer's directory is served from the extracted commit.
+Published output slots are served by name for every analysis on a study's
+``main``, so a viewer can read the results of analyses that have no page of
+their own. Clients never supply filesystem paths, so nothing outside those
+places can be read.
 """
 
 from __future__ import annotations
@@ -155,6 +157,24 @@ def viewers() -> list[AnalysisViewer]:
             if viewer.outputs():
                 found.append(viewer)
     return found
+
+
+def published(name: str) -> AnalysisViewer:
+    """Return ``STUDY/ANALYSIS`` on its study's ``main`` for reading its outputs.
+
+    The analysis need not declare a viewer page. Raise KeyError when the study
+    or analysis cannot be read.
+    """
+    study, _, analysis = name.partition("/")
+    if study not in studies() or not analysis or "/" in analysis:
+        raise KeyError(f"No study analysis named {name}")
+    try:
+        source = StudySource.at(study)
+        if analysis not in source.analyses():
+            raise KeyError(f"No study analysis named {name}")
+        return AnalysisViewer(load_analysis(source, analysis))
+    except ValueError:
+        raise KeyError(f"No study analysis named {name}") from None
 
 
 def viewer(name: str) -> AnalysisViewer:
