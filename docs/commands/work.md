@@ -89,7 +89,7 @@ See [shared selectors](index.md#shared-selectors).
 | `--no-inherit` | In a development branch, compute matching work locally instead of reusing ancestor artifacts. |
 | `--resume` | Restore demand for matching resumable work already in the registry. |
 | `--repair` | Rebuild registry records without creating demand. See below. |
-| `--retention-level LEVEL` | Which `WORK` intermediates the request's attempts keep. See below. Default `all`. |
+| `--retention-level LEVEL` | Which `WORK` intermediates the request's attempts keep. See below. Default `1`. |
 | `--json` | Print the planning result as JSON. |
 
 The Slurm defaults come from the site's `slurm.` settings, and the execution
@@ -170,15 +170,16 @@ attempts keep. `LEVEL` is a non-negative integer or `all`:
 | Level | Keeps |
 | --- | --- |
 | `0` | No intermediates. |
-| `1` | Every intermediate except those that a publication step copies into the public derivatives, at most recompressing it: resampled BOLD series, ICA-denoised BOLD series, registration QC images, and published distortion-correction warps and fieldmaps. |
-| `2` or `all` | Every intermediate. |
+| `1` (default) | Only intermediates that take tens of minutes or a GPU to recompute: the multiband artifact correction (MARSS), the SyN and SynBOLD-DisCo distortion-correction registrations, the anatomical SyN registration to MNI, the FastSurfer segmentation, and the lesion reconstruction scaffold. |
+| `2` | Every intermediate except those that a publication step copies into the public derivatives, at most recompressing it (resampled BOLD series, ICA-denoised BOLD series, registration QC images, and published distortion-correction warps and fieldmaps), and the smoothed inputs of cleaning. |
+| `3` or `all` | Every intermediate. |
 
 Integers above the highest level mean `all`. The level never enters a
 scientific contract, so changing it never makes an artifact stale. Level
 numbers can change meaning as levels are added.
 
 When several active requests demand the same work item, its attempt uses the
-highest level among them. A request without the option counts as `all`.
+highest level among them. A request without a level, such as one admitted by an older version, counts as `all`.
 
 An attempt removes only intermediates of steps it runs. Once every step that
 consumes a step's intermediates has finished, the attempt deletes that step's

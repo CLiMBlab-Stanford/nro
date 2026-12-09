@@ -376,7 +376,7 @@ def build_parser(*, prog: str = "nro.bin.run") -> argparse.ArgumentParser:
         metavar="LEVEL",
         help=(
             "Keep only the WORK intermediates that this retention level keeps, as a "
-            "non-negative integer or 'all' (default: all)"
+            "non-negative integer or 'all' (default: 1)"
         ),
     )
     parser.add_argument("--json", action="store_true")
@@ -384,10 +384,11 @@ def build_parser(*, prog: str = "nro.bin.run") -> argparse.ArgumentParser:
 
 
 def _retention_level(args) -> int | None:
-    """Return the requested retention level, or None when the flag is absent."""
+    """Return the requested retention level, or the default level when the flag is absent."""
+    from nro.orchestration.retention import DEFAULT_LEVEL, parse_retention_level
+
     if args.retention_level is None:
-        return None
-    from nro.orchestration.retention import parse_retention_level
+        return DEFAULT_LEVEL
 
     try:
         return parse_retention_level(args.retention_level)
