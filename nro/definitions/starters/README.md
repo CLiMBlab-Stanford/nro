@@ -12,8 +12,10 @@ logs, and generated derivatives out of it.
   settings. Only the shared site store may contain this file.
 * `workflows/ID_workflow.yml`: the configuration selected for each
   configuration class.
-* `models/ANALYSIS/VARIANT.yml`: source tasks, predictors, contrasts, and
-  model-set membership.
+* `contrasts/ANALYSIS/VARIANT.yml`: contrast definitions, with source tasks,
+  predictors, contrasts, and model-set membership.
+* `froi/ANALYSIS/VARIANT.yml`: fROI definitions, with the selection map,
+  criterion, evaluation maps, and set membership.
 * `markup/ID_markup.yml`: optional anatomical selections and source
   exclusions, grouped by BIDS project and then by participant.
 * `hardware/gradient_unwarping.yml`: acquisition matching, gradient-unwarping
@@ -42,8 +44,8 @@ Change definitions through nro commands. Managed YAML and Python files carry a
 warning against direct editing, and the store manifest detects changes made
 outside those commands.
 
-* `nro def edit`, `nro def rm`, and `nro def ls` manage configs, workflows,
-  models, and source markup.
+* `nro def edit`, `nro def rm`, and `nro def ls` manage contrast and fROI
+  definitions, module configurations, workflows, and source markup.
 * `nro def apply --file RELATIVE_PATH=LOCAL_FILE` installs event catalogs,
   ingestion profiles, hardware policy, and scan-plan parsers.
 * `nro def validate PATH` checks the store.

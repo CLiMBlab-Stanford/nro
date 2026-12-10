@@ -19,7 +19,7 @@ nro models compile langlocSN/main --config main
 | `list` | Print each `ANALYSIS/VARIANT` ID with its set memberships. `-` means the model belongs to no set. |
 | `show ID` | Print the validated YAML of one model. |
 | `validate ANALYSIS FILE` | Check that the file uses supported model syntax. Nothing is written and no dataset is inspected. |
-| `register ANALYSIS/VARIANT FILE` | Validate the file and publish it as `models/ANALYSIS/VARIANT.yml`. Registering an existing ID is an error. |
+| `register ANALYSIS/VARIANT FILE` | Validate the file and publish it as `contrasts/ANALYSIS/VARIANT.yml`. Registering an existing ID is an error. |
 | `compile ID [--config CONFIG]` | Print the Stats Models template combined with a contrasts configuration, `main` by default. |
 
 Each part of a model ID may contain letters, digits, and hyphens. A

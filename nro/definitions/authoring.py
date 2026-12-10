@@ -1,4 +1,4 @@
-"""Shared authoring interface for models, configs, workflows, and source markup."""
+"""Shared authoring interface for analysis definitions, configs, workflows, and markup."""
 
 import argparse
 import subprocess
@@ -31,13 +31,35 @@ class DefinitionTarget:
     configuration_class: str | None = None
 
 
+ANALYSIS_MODULES = ("contrasts", "froi")
+"""Modules whose analyses are definitions addressed as ANALYSIS/VARIANT."""
+
+FROI_DRAFT = """\
+# Select locations from a network map (or contrast:ANALYSIS/VARIANT:CONTRAST),
+# then measure each evaluation map in the selected locations.
+select:
+  source: network:lang
+  # Network sources default to r > 0.5, relaxed to keep at least 1% of each region:
+  # criterion: {threshold: {value: 0.5, minimum_percent: 1}}
+evaluate:
+  - contrast:ANALYSIS/VARIANT:CONTRAST
+# parcels: language        # optional: language | md | tom
+froi_set: [main]
+"""
+
+
 def definition_target(store: ConfigStore, kind: str, identifier: str) -> DefinitionTarget:
     """Resolve an authoring ID without requiring an existing file."""
-    if kind == "model":
+    if kind == "contrasts":
         from nro.modules.contrasts.task_models import model_path
 
         identifier = identifier if "/" in identifier else f"{identifier}/main"
-        return DefinitionTarget(kind, identifier, model_path(identifier, store.root / "models"))
+        return DefinitionTarget(kind, identifier, model_path(identifier, store.root / "contrasts"))
+    if kind == "froi":
+        from nro.modules.froi.definitions import definition_path
+
+        identifier = identifier if "/" in identifier else f"{identifier}/main"
+        return DefinitionTarget(kind, identifier, definition_path(identifier, store.root / "froi"))
     if kind == "workflow":
         identifier = validate_config_id(identifier, kind="workflow")
         return DefinitionTarget(
@@ -71,10 +93,14 @@ def validate_definition(store: ConfigStore, target: DefinitionTarget, text: str)
     """
     try:
         value = parse_mapping(text, source=str(target.path))
-        if target.kind == "model":
+        if target.kind == "contrasts":
             from nro.modules.contrasts.task_models import validate_task_model
 
             validate_task_model(value)
+        elif target.kind == "froi":
+            from nro.modules.froi.definitions import validate_definition as validate_froi
+
+            validate_froi(value)
         elif target.kind == "workflow":
             store.resolve(target.identifier, document=value)
         elif target.kind == "markup":
@@ -98,9 +124,13 @@ def _draft(store: ConfigStore, target: DefinitionTarget, args: argparse.Namespac
             raise ValueError("--from must use the same configuration class")
         text = source.path.read_text(encoding="utf-8")
         validate_definition(store, source, text)
-        if target.kind == "model":
+        if target.kind == "contrasts":
             value = parse_mapping(text, source=str(source.path))
             value["model_set"] = []
+            return yaml.safe_dump(value, sort_keys=False)
+        if target.kind == "froi":
+            value = parse_mapping(text, source=str(source.path))
+            value["froi_set"] = []
             return yaml.safe_dump(value, sort_keys=False)
         if target.kind == "workflow":
             return yaml.safe_dump(store.resolve(source.identifier).selections, sort_keys=False)
@@ -117,6 +147,8 @@ def _draft(store: ConfigStore, target: DefinitionTarget, args: argparse.Namespac
         return yaml.safe_dump({name: "main" for name in CONFIGURATION_CLASSES}, sort_keys=False)
     if target.kind == "markup":
         return "{}\n"
+    if target.kind == "froi":
+        return FROI_DRAFT
     from nro.engine.cli import resolve_identifier_patterns
     from nro.modules.contrasts.authoring import discover_event_files, model_draft
     from nro.site.configuration import bids_root
@@ -156,9 +188,9 @@ def _draft(store: ConfigStore, target: DefinitionTarget, args: argparse.Namespac
 
 def _parsed_identifier(args: argparse.Namespace) -> str:
     """Return the canonical internal identifier for typed CLI arguments."""
-    if args.kind in CONFIGURATION_CLASSES:
-        return f"{args.kind}/{args.config_id}"
-    if args.kind == "model":
+    if args.kind == "module":
+        return f"{args.module}/{args.config_id}"
+    if args.kind in ANALYSIS_MODULES:
         return f"{args.analysis}/{args.variant}"
     return args.identifier
 
@@ -169,9 +201,9 @@ def _source_identifier(target: DefinitionTarget, parts: list[str]) -> str:
         if len(parts) != 1:
             raise ValueError("Config --from requires one ID from the same configuration class")
         return f"{target.configuration_class}/{parts[0]}"
-    if target.kind == "model":
+    if target.kind in ANALYSIS_MODULES:
         if len(parts) not in {1, 2}:
-            raise ValueError("Model --from requires ANALYSIS and optional VARIANT")
+            raise ValueError("--from requires ANALYSIS and optional VARIANT")
         return f"{parts[0]}/{parts[1] if len(parts) == 2 else 'main'}"
     if len(parts) != 1:
         raise ValueError(f"{target.kind.capitalize()} --from requires one ID")
@@ -183,17 +215,18 @@ def build_parser(action: str, *, prog: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=prog,
         description=(
-            "Edit or create a module configuration, model, workflow, or markup definition."
+            "Edit or create an analysis, module configuration, workflow, or markup definition."
             if action == "edit"
-            else "Remove a module configuration, model, workflow, or markup definition."
+            else "Remove an analysis, module configuration, workflow, or markup definition."
         ),
     )
     commands = parser.add_subparsers(dest="kind", required=True)
-    for kind in ("model", *CONFIGURATION_CLASSES, "workflow", "markup"):
+    for kind in (*ANALYSIS_MODULES, "module", "workflow", "markup"):
         command = commands.add_parser(kind)
-        if kind in CONFIGURATION_CLASSES:
+        if kind == "module":
+            command.add_argument("module", choices=CONFIGURATION_CLASSES, metavar="MODULE")
             command.add_argument("config_id", metavar="ID")
-        elif kind == "model":
+        elif kind in ANALYSIS_MODULES:
             command.add_argument("analysis", metavar="ANALYSIS")
             command.add_argument("variant", nargs="?", default="main", metavar="VARIANT")
         elif kind == "markup" and action == "edit":
@@ -214,7 +247,7 @@ def build_parser(action: str, *, prog: str) -> argparse.ArgumentParser:
             command.add_argument(
                 "--output", type=Path, help="Write a local draft without registration or an editor"
             )
-            if kind == "model":
+            if kind == "contrasts":
                 command.add_argument(
                     "--task",
                     nargs="+",
@@ -263,11 +296,18 @@ def _store_validator(
     def validate(candidate: Path) -> None:
         active = ConfigStore(roots=(candidate, *inherited))
         staged = definition_target(active, target.kind, target.identifier)
-        if target.kind == "model":
+        if target.kind == "contrasts":
             if not deleting or staged.path.is_file():
                 from nro.modules.contrasts.task_models import load_task_model, scientific_model
 
-                scientific_model(load_task_model(target.identifier, candidate / "models"))
+                scientific_model(load_task_model(target.identifier, candidate / "contrasts"))
+            return
+        if target.kind == "froi":
+            from nro.modules.froi.definitions import select_definitions
+
+            # Selecting every definition validates each one and rejects colliding labels.
+            if (candidate / "froi").is_dir():
+                select_definitions(froi_sets=(), root=candidate / "froi")
             return
         if target.kind == "workflow":
             if not deleting or target.identifier in active.workflow_ids():
@@ -361,7 +401,7 @@ def main(action: str, argv: list[str] | None = None, *, prog: str) -> None:
         # Publication validates the complete store under its write lock. Avoid
         # hashing every definition merely to prepare a private editor draft.
         store = ConfigStore(verify_integrity=False)
-        definition_kind = "config" if args.kind in CONFIGURATION_CLASSES else args.kind
+        definition_kind = "config" if args.kind == "module" else args.kind
         target = definition_target(store, definition_kind, _parsed_identifier(args))
         if not target.path.resolve().is_relative_to(store.root):
             raise ValueError("Definition path escapes the selected store through a symbolic link")

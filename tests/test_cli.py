@@ -145,7 +145,7 @@ def test_help_shows_task_guidance(capsys) -> None:
     help_command.main(["definitions"])
 
     output = capsys.readouterr().out
-    assert "nro def edit MODULE ID" in output
+    assert "nro def edit module MODULE ID" in output
     assert "nro def init [PATH]" in output
 
 

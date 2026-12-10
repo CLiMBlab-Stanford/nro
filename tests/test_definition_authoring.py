@@ -178,14 +178,14 @@ def test_malformed_events_do_not_create_partial_drafts(tmp_path, text):
 def test_create_model_draft_and_register_local_file(store, tmp_path):
     events = _events(tmp_path / "events.tsv", ["A", "B"])
     output = tmp_path / "draft.yml"
-    edit(["model", "newtask", "--events", str(events), "--output", str(output)])
-    target = store.root / "models/newtask/main.yml"
+    edit(["contrasts", "newtask", "--events", str(events), "--output", str(output)])
+    target = store.root / "contrasts/newtask/main.yml"
     assert not target.exists()
-    edit(["model", "newtask", "--file", str(output)])
+    edit(["contrasts", "newtask", "--file", str(output)])
     assert target.read_text().endswith(output.read_text())
     with pytest.raises(SystemExit):
-        edit(["model", "newtask", "--from", "other"])
-    edit(["model", "newtask", "--file", str(output)])
+        edit(["contrasts", "newtask", "--from", "other"])
+    edit(["contrasts", "newtask", "--file", str(output)])
     assert yaml.safe_load(target.read_text())["model_set"] == []
 
 
@@ -194,7 +194,7 @@ def test_create_multitask_model_draft_uses_analysis_namespace(store, tmp_path):
     output = tmp_path / "draft.yml"
     edit(
         [
-            "model",
+            "contrasts",
             "language",
             "--task",
             "sentences",
@@ -210,11 +210,11 @@ def test_create_multitask_model_draft_uses_analysis_namespace(store, tmp_path):
 
 def test_config_and_workflow_initialization(store, tmp_path):
     config = tmp_path / "config.yml"
-    edit(["clean", "alternative", "--output", str(config)])
+    edit(["module", "clean", "alternative", "--output", str(config)])
     assert yaml.safe_load(config.read_text()) is None
     assert "# Current main defaults" in config.read_text()
     config.write_text("minimum_temporal_rank: 25\n")
-    edit(["clean", "alternative", "--file", str(config)])
+    edit(["module", "clean", "alternative", "--file", str(config)])
     assert store.load_configuration("clean", "alternative").values["minimum_temporal_rank"] == 25
     workflow = _write(tmp_path / "workflow.yml", "clean: alternative\n")
     edit(["workflow", "experiment", "--file", str(workflow)])
@@ -258,7 +258,7 @@ def test_markup_edit_does_not_revalidate_unrelated_event_catalog(store, tmp_path
 
 def test_copy_model_removes_execution_membership(store, tmp_path):
     output = tmp_path / "draft.yml"
-    edit(["model", "langlocSN", "dev", "--from", "langlocSN", "main", "--output", str(output)])
+    edit(["contrasts", "langlocSN", "dev", "--from", "langlocSN", "main", "--output", str(output)])
     assert yaml.safe_load(output.read_text())["model_set"] == []
 
 
@@ -294,7 +294,7 @@ def test_edit_existing_preserves_comments_without_save_confirmation(store, monke
         return subprocess.CompletedProcess(command, 0)
 
     _interactive(monkeypatch, editor, [])
-    edit(["clean", "main"])
+    edit(["module", "clean", "main"])
     assert target.read_text().endswith("# Reviewed settings.\n")
 
 
@@ -569,14 +569,14 @@ def test_local_output_cannot_overwrite_or_bypass_store_publication(store, tmp_pa
 
 
 def test_delete_model_then_recreate_from_event_defaults(store, tmp_path, capsys):
-    target = store.root / "models/newtask/main.yml"
+    target = store.root / "contrasts/newtask/main.yml"
     _write(target, "model_set: main\nconditions: trial_type\ncontrasts:\n  AvB: {A: 1, B: -1}\n")
     original = target.read_bytes()
     unrelated = _write(
         target.parent / "alternative.yml",
         "model_set: []\nconditions: trial_type\ncontrasts:\n  A: {A: 1}\n",
     )
-    remove(["model", "newtask", "--yes"])
+    remove(["contrasts", "newtask", "--yes"])
     report = capsys.readouterr().out
     backup = Path(report.split("Recovery copy: ", 1)[1].split(" (temporary", 1)[0])
     assert backup.read_bytes() == original
@@ -584,8 +584,8 @@ def test_delete_model_then_recreate_from_event_defaults(store, tmp_path, capsys)
     assert yaml.safe_load(unrelated.read_text())["contrasts"] == {"A": {"A": 1}}
     events = _events(tmp_path / "events.tsv", ["A", "B"])
     draft = tmp_path / "reset.yml"
-    edit(["model", "newtask", "--events", str(events), "--output", str(draft)])
-    edit(["model", "newtask", "--file", str(draft)])
+    edit(["contrasts", "newtask", "--events", str(events), "--output", str(draft)])
+    edit(["contrasts", "newtask", "--file", str(draft)])
     model = yaml.safe_load(target.read_text())
     assert model["model_set"] == []
     assert model["contrasts"] == {"A": {"A": 1}, "B": {"B": 1}}
@@ -623,14 +623,14 @@ def test_delete_rejects_changed_targets_after_confirmation(store, monkeypatch):
 def test_delete_main_config_restores_packaged_default_and_warns_about_references(store, capsys):
     main = _write(store.configs / "clean/main_clean.yml", "minimum_temporal_rank: 25\n")
     assert store.load_configuration("clean", "main").values["minimum_temporal_rank"] == 25
-    remove(["clean", "main", "--yes"])
+    remove(["module", "clean", "main", "--yes"])
     assert not main.exists()
     assert store.load_configuration("clean", "main").values["minimum_temporal_rank"] == 30
     assert "packaged main configuration" in capsys.readouterr().out
     alternative = _write(store.configs / "clean/alternative_clean.yml", "{}\n")
     workflow = _write(store.root / "workflows/experiment_workflow.yml", "clean: alternative\n")
     with pytest.raises(SystemExit):
-        remove(["clean", "alternative", "--yes"])
+        remove(["module", "clean", "alternative", "--yes"])
     assert alternative.exists()
     assert workflow.read_text() == "clean: alternative\n"
     assert "experiment" in capsys.readouterr().out
@@ -651,7 +651,7 @@ def test_delete_checks_identity_and_uses_authoring_lock(store):
 
 def test_definition_listing_reports_active_layers(store, capsys):
     _write(store.configs / "anat/fast_anat.yml", "surface_reconstruction_engine: fastsurfer\n")
-    definition_cli.main(["ls", "anat", "--json"])
+    definition_cli.main(["ls", "module", "anat", "--json"])
     rows = yaml.safe_load(capsys.readouterr().out)
 
     assert {(row["id"], row["source"]) for row in rows} == {
@@ -663,3 +663,32 @@ def test_definition_listing_reports_active_layers(store, capsys):
     output = capsys.readouterr().out
     assert output.startswith("ID")
     assert "main" in output
+
+
+def test_new_froi_analysis_starts_from_draft_and_is_validated(store, monkeypatch):
+    target = store.root / "froi/lang/main.yml"
+    calls = []
+
+    def editor(command, **kwargs):
+        draft = Path(command[-1])
+        calls.append(draft.read_text())
+        draft.write_text(
+            "select: {source: network:lang}\n"
+            + (
+                "evaluate: [contrast:langloc/main:S-N]\nfroi_set: [main]\n"
+                if len(calls) > 1
+                else ""
+            )
+        )
+
+    _interactive(monkeypatch, editor, ["y"])
+    edit(["froi", "lang"])
+    assert "source: network:lang" in calls[0]
+    assert len(calls) == 2
+    assert "contrast:langloc/main:S-N" in target.read_text()
+
+
+def test_modules_without_analyses_point_to_module_edit(store, capsys):
+    with pytest.raises(SystemExit):
+        edit(["clean", "main"])
+    assert "nro def edit module clean" in capsys.readouterr().err

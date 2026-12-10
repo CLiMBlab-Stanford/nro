@@ -622,7 +622,7 @@ def test_multitask_contrasts_depends_on_each_declared_task(
     from nro.modules.contrasts import task_models
 
     definitions = tmp_path / "definitions"
-    model = definitions / "models/combined/main.yml"
+    model = definitions / "contrasts/combined/main.yml"
     _write(
         model,
         yaml.safe_dump(

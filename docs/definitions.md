@@ -22,7 +22,8 @@ DEFINITIONS/
 ├── site/site.yml
 ├── configs/CLASS/ID_CLASS.yml
 ├── workflows/ID_workflow.yml
-├── models/ANALYSIS/VARIANT.yml
+├── contrasts/ANALYSIS/VARIANT.yml
+├── froi/ANALYSIS/VARIANT.yml
 ├── markup/ID_markup.yml
 ├── hardware/gradient_unwarping.yml
 ├── events/TASK/index.yml
@@ -37,7 +38,8 @@ DEFINITIONS/
 | --- | --- |
 | `site/site.yml` | The protected site document: shared storage, execution resources, and ingestion sources. See [protected site settings](#protected-site-settings). |
 | `configs/`, `workflows/` | [Configurations and workflows](configuration.md) that control processing. |
-| `models/` | [First-level models](task-models.md) that define predictors and contrasts. |
+| `contrasts/` | [Contrast definitions](task-models.md): the first-level models that define predictors and contrasts. Schema 9 and earlier stored them in `models/`. |
+| `froi/` | [fROI definitions](modules/froi.md#definitions) that select and measure functional regions of interest. |
 | `markup/` | [Source markup](#source-markup) that selects manual anatomical inputs and excludes known-bad BIDS paths. |
 | `hardware/` | [Gradient-unwarping hardware](#gradient-unwarping-hardware) policy. |
 | `events/` | [Event tables](event-files.md) that supply stimulus timing during bidsification. |

@@ -24,7 +24,8 @@ CATEGORIES = (
     "site",
     "configs",
     "workflows",
-    "models",
+    "contrasts",
+    "froi",
     "events",
     "markup",
     "hardware",
@@ -68,7 +69,8 @@ def validate_store(
         site=0,
         configs=0,
         workflows=0,
-        models=0,
+        contrasts=0,
+        froi=0,
         event_ids=0,
         event_tsvs=0,
         markup=0,
@@ -178,13 +180,23 @@ def validate_store(
         check(path, lambda: store.resolve(path.name.removesuffix("_workflow.yml")))
         counts["workflows"] += 1
 
-    for path in files["models"]:
-        if len(path.relative_to(root / "models").parts) != 2 or path.suffix != ".yml":
-            errors.append(f"Expected models/ANALYSIS/VARIANT.yml: {path}")
+    for path in files["contrasts"]:
+        if len(path.relative_to(root / "contrasts").parts) != 2 or path.suffix != ".yml":
+            errors.append(f"Expected contrasts/ANALYSIS/VARIANT.yml: {path}")
             continue
         identifier = f"{path.parent.name}/{path.stem}"
-        check(path, lambda: scientific_model(load_task_model(identifier, root / "models")))
-        counts["models"] += 1
+        check(path, lambda: scientific_model(load_task_model(identifier, root / "contrasts")))
+        counts["contrasts"] += 1
+
+    from nro.modules.froi.definitions import load_definition
+
+    for path in files["froi"]:
+        if len(path.relative_to(root / "froi").parts) != 2 or path.suffix != ".yml":
+            errors.append(f"Expected froi/ANALYSIS/VARIANT.yml: {path}")
+            continue
+        identifier = f"{path.parent.name}/{path.stem}"
+        check(path, lambda identifier=identifier: load_definition(identifier, root / "froi"))
+        counts["froi"] += 1
 
     from nro.definitions.markup import MarkupStore
 
@@ -394,7 +406,7 @@ def create_store(
                 (directory / ".gitkeep").touch()
         for category in CATEGORIES:
             (staged / category).mkdir(exist_ok=True)
-        for category in ("models", "events"):
+        for category in ("contrasts", "froi", "events"):
             (staged / category / ".gitkeep").touch()
         if not include_site:
             for category in ("workflows", "markup", "hardware", "bidsify", "scanplans"):

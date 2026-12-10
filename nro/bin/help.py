@@ -57,10 +57,12 @@ TASK_GUIDES = {
 
         Edit or create a typed definition, list definitions, or remove one:
 
-          nro def edit MODULE ID
+          nro def edit contrasts ANALYSIS [VARIANT]
+          nro def edit froi ANALYSIS [VARIANT]
+          nro def edit module MODULE ID
           nro def edit workflow ID
           nro def edit markup
-          nro def ls MODULE
+          nro def ls froi
           nro def rm markup ID
 
         Initialize or check a complete definitions store:

@@ -13,7 +13,7 @@ is allowed. It reads the canonical `desc-preproc` series from the
 selected functional workflow, whether or not that workflow applied ICA-AROMA.
 To compare denoising choices, use separate workflows.
 
-Models live in `DEFINITIONS/models/ANALYSIS/VARIANT.yml` in the selected
+Models live in `DEFINITIONS/contrasts/ANALYSIS/VARIANT.yml` in the selected
 external store. A model defines source tasks, event predictors, and contrasts.
 The `contrasts` configuration defines denoising, estimation, and run
 aggregation. A single-task model takes its source task from `ANALYSIS`, and a

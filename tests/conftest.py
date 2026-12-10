@@ -34,7 +34,9 @@ def _definitions_fixture(tmp_path_factory):
     from nro.site.configuration import read_site_definition, write_site_definition
 
     root = create_store(tmp_path_factory.mktemp("definitions") / "store")
-    shutil.copytree(Path(__file__).parent / "fixtures/models", root / "models", dirs_exist_ok=True)
+    shutil.copytree(
+        Path(__file__).parent / "fixtures/models", root / "contrasts", dirs_exist_ok=True
+    )
     task = root / "events/example"
     task.mkdir()
     (task / "main.tsv").write_text("onset\tduration\ttrial_type\n0\t1\tA\n")

@@ -6,7 +6,7 @@ write one, starting from a minimal model and adding options as they are needed.
 
 ## A minimal model
 
-Store each model as `DEFINITIONS/models/ANALYSIS/VARIANT.yml` in the selected
+Store each model as `DEFINITIONS/contrasts/ANALYSIS/VARIANT.yml` in the selected
 [definitions store](definitions.md). Its identifier is `ANALYSIS/VARIANT`. For
 an ordinary single-task model, the analysis label is also the source BIDS task,
 so the YAML does not repeat it.
@@ -22,8 +22,8 @@ Contrast weights are finite numbers or fraction strings such as `"1/2"`.
 Output contrast names may contain only letters, digits, dots, underscores, and
 hyphens.
 
-`nro def edit model ANALYSIS [VARIANT]` opens an existing model, or drafts a
-missing one from matching BIDS events. See
+`nro def edit contrasts ANALYSIS [VARIANT]` opens an existing contrast
+definition, or drafts a missing one from matching BIDS events. See
 [definition authoring](commands/authoring.md) for discovery selectors, local
 drafts, and save behavior.
 
