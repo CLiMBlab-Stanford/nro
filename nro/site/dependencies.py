@@ -512,7 +512,12 @@ def download(
     context.load_verify_locations(cafile=certifi.where())
     with atomic_output_path(target) as staged:
         with (
-            urllib.request.urlopen(url, timeout=60, context=context) as response,
+            urllib.request.urlopen(
+                # Some hosts close connections that send Python's default User-Agent.
+                urllib.request.Request(url, headers={"User-Agent": "nro-installer"}),
+                timeout=60,
+                context=context,
+            ) as response,
             staged.open("wb") as stream,
         ):
             if not response.url.startswith("https://") and not (
