@@ -1810,8 +1810,9 @@ def test_download_combines_system_and_managed_certificate_authorities(tmp_path, 
     monkeypatch.setattr(dependencies.ssl, "create_default_context", lambda: context)
     monkeypatch.setattr(dependencies.certifi, "where", lambda: "/managed/cacert.pem")
 
-    def download(url, **kwargs):
-        assert url == "https://example.org/file"
+    def download(request, **kwargs):
+        assert request.full_url == "https://example.org/file"
+        assert request.get_header("User-agent") == "nro-installer"
         assert kwargs["context"] is context
         return Response(b"data")
 
