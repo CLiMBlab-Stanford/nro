@@ -8,8 +8,9 @@ import numpy as np
 from nro.engine.cifti import write_indexed_cifti_sidecar
 from nro.engine.images import load_gifti_timeseries
 from nro.engine.io import atomic_output_path
+from nro.engine.linear_estimates import RunFit, load_fit
 
-from .statistics import RunFit
+__all__ = ["load_fit", "read_timeseries", "save_fit", "write_statmaps"]
 
 
 def read_timeseries(paths: tuple[Path, ...]) -> tuple[np.ndarray, dict]:
@@ -112,19 +113,3 @@ def save_fit(prefix: Path, fit: RunFit) -> tuple[dict, list[Path]]:
                 np.save(stream, getattr(fit, name), allow_pickle=False)
         paths[name] = str(path)
     return {"arrays": paths, "dof": fit.dof}, [Path(path) for path in paths.values()]
-
-
-def load_fit(record: dict, spatial_slice: slice = slice(None)) -> RunFit:
-    """Read only a spatial block of a saved fit using memory-mapped arrays."""
-    arrays = {
-        name: np.load(path, mmap_mode="r", allow_pickle=False)
-        for name, path in record["arrays"].items()
-    }
-    return RunFit(
-        arrays["beta"][:, spatial_slice],
-        arrays["residual_variance"][spatial_slice],
-        arrays["groups"][spatial_slice],
-        arrays["covariance"],
-        record["dof"],
-        arrays["ar_coefficients"],
-    )

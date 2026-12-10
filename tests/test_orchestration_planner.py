@@ -1397,3 +1397,50 @@ def test_template_microparcellation_does_not_add_an_unused_anatomy_edge(
     assert micro.dependencies == (clean.key,)
     assert anatomy.key not in micro.dependencies
     assert not any("preprocessAnat_manifest" in path.name for path in micro.input_paths)
+
+
+def test_shared_upstream_plans_the_union_of_its_consumers_runs() -> None:
+    from types import SimpleNamespace
+
+    from nro.orchestration.planner import _module_runs
+
+    runs = tuple(
+        SimpleNamespace(path=Path(f"sub-01_task-{task}_run-1_bold.nii.gz"), entities={"task": task})
+        for task in ("rest", "language", "other")
+    )
+    workflow = ConfigStore().resolve("main")
+    workflow = replace(
+        workflow,
+        configurations={
+            **workflow.configurations,
+            "dynconn": replace(
+                workflow.configurations["dynconn"],
+                values={
+                    **workflow.configurations["dynconn"].values,
+                    "input_filter": {"task": "rest"},
+                },
+            ),
+        },
+    )
+    descriptors = tuple(
+        module_descriptor(name) for name in ("anat", "func", "clean", "dynconn", "contrasts")
+    )
+    models = {"language/main": {"tasks": ["language"]}}
+
+    selected = _module_runs(
+        descriptors,
+        target="contrasts",
+        runs=runs,
+        workflow=workflow,
+        selectors=None,
+        analysis_models=models,
+        participant="01",
+    )
+
+    def tasks(name: str) -> list[str]:
+        return [run.entities["task"] for run in selected[name]]
+
+    assert tasks("anat") == []
+    assert tasks("dynconn") == tasks("clean") == ["rest"]
+    assert tasks("contrasts") == ["language"]
+    assert tasks("func") == ["rest", "language"]

@@ -21,6 +21,7 @@ from nro.engine.image_paths import image_source_paths
 from nro.engine.targets import DEFAULT_SMOOTHING_MM, DEFAULT_SPACE, supported_output_spaces
 from nro.orchestration.catalog import module_descriptor, modules_through, normalize_module
 from nro.orchestration.contracts import WorkItemSpec
+from nro.orchestration.dependencies import primary_dependency
 from nro.orchestration.planning_cache import (
     participant_source_manifest,
     plan_cache_key,
@@ -101,7 +102,8 @@ def _minimal_request_group(requests: Sequence[RequestPlan]) -> tuple[RequestPlan
         if not terminal_keys:
             continue
         required = closure(terminal_keys)
-        participants = {work_items[key].participant for key in terminal_keys}
+        # A project-scope terminal covers the participants of its dependencies.
+        participants = {work_items[key].participant for key in required}
         result.append(
             replace(
                 request,
@@ -213,6 +215,8 @@ class Planner:
         model_sets: Sequence[str] | None = None,
         analyses: Sequence[str] = (),
         lineage_ids: Sequence[str] = (),
+        froi: Sequence[str] = (),
+        froi_sets: Sequence[str] | None = None,
     ) -> PlanningResult:
         from nro.site.configuration import definitions_root, settings
 
@@ -255,6 +259,8 @@ class Planner:
                                 models=models,
                                 model_sets=model_sets,
                                 analyses=analyses,
+                                froi=froi,
+                                froi_sets=froi_sets,
                             )
                         except ParticipantUnavailableError as error:
                             unavailable.append(
@@ -273,6 +279,24 @@ class Planner:
                                 terminal_keys.append(work_item.key)
                     if not terminal_keys:
                         continue
+                    plan_project = module_descriptor(module).plan_project
+                    if plan_project is not None:
+                        project_items = plan_project(
+                            project=project,
+                            subject_items=tuple(
+                                group_work_items[key] for key in dict.fromkeys(terminal_keys)
+                            ),
+                            descriptor=module_descriptor(module),
+                            workflow=workflow,
+                            registered=registered,
+                            registry=self.registry,
+                            bids_root=self.bids_root,
+                            memory_gb=memory_gb,
+                            max_memory_gb=max_memory_gb,
+                        )
+                        for work_item in project_items:
+                            group_work_items[work_item.key] = work_item
+                        terminal_keys = [work_item.key for work_item in project_items]
                     unique_participants = tuple(dict.fromkeys(group_participants))
                     workflow_requests.append(
                         RequestPlan(
@@ -362,6 +386,7 @@ class Planner:
                 "microparcellation",
                 "networks",
                 "fcgradients",
+                "froi",
             }:
                 selectors = None
             elif target.module == "contrasts":
@@ -374,6 +399,7 @@ class Planner:
             models = (
                 (f"{entities['task']}/{entities['model']}",) if target.module == "contrasts" else ()
             )
+            froi = (entities["froi"],) if target.module == "froi" else ()
             selected_memory = target.memory_gb if target.memory_gb is not None else memory_gb
             selected_max_memory = (
                 target.max_memory_gb if target.max_memory_gb is not None else max_memory_gb
@@ -392,6 +418,7 @@ class Planner:
                 spaces,
                 smoothing,
                 models,
+                froi,
                 selected_memory,
                 selected_max_memory,
             )
@@ -409,6 +436,8 @@ class Planner:
                         smoothing_levels=smoothing,
                         models=models,
                         model_sets=(),
+                        froi=froi,
+                        froi_sets=(),
                         memory_gb=selected_memory,
                         max_memory_gb=selected_max_memory,
                     )
@@ -533,11 +562,14 @@ class Planner:
         models: Sequence[str] = (),
         model_sets: Sequence[str] | None = None,
         analyses: Sequence[str] = (),
+        froi: Sequence[str] = (),
+        froi_sets: Sequence[str] | None = None,
     ) -> tuple[WorkItemSpec, ...]:
         """Build the requested logical work-item graph for one participant."""
         target = normalize_module(module)
         if (
-            target in {"dynconn", "microparcellation", "networks", "fcgradients"} and selectors
+            target in {"dynconn", "microparcellation", "networks", "fcgradients", "froi"}
+            and selectors
         ) or (target == "contrasts" and set(selectors or {}) - {"task"}):
             raise ValueError(
                 "Run selectors cannot define a subject-level multirun derivative. "
@@ -550,9 +582,10 @@ class Planner:
         subject_dir = project_root / sub_id
         markup_id = workflow.configuration(target).values.get("markup")
         source_markup = MarkupStore().subject(markup_id, project, subject_dir)
-        runs = () if target == "anat" else discover_raw_runs(subject_dir, markup=source_markup)
+        all_runs = () if target == "anat" else discover_raw_runs(subject_dir, markup=source_markup)
         target_descriptor = module_descriptor(target)
         analysis_models = None
+        froi_definitions = None
         if target_descriptor.select_models is not None:
             analysis_models = target_descriptor.select_models(
                 analyses=analyses,
@@ -560,30 +593,30 @@ class Planner:
                 models=models,
                 model_sets=model_sets,
             )
-            tasks = {
-                task
-                for identifier, document in analysis_models.items()
-                for task in target_descriptor.model_source_tasks(document, identifier)
-            }
-            runs = tuple(run for run in runs if run.entities.get("task") in tasks)
-        elif target_descriptor.select_runs is not None:
-            runs = target_descriptor.select_runs(
-                runs,
-                workflow.configuration(target_descriptor.configuration_class).values,
-                participant,
+        elif target_descriptor.select_definitions is not None:
+            froi_definitions = target_descriptor.select_definitions(
+                froi=tuple(froi), froi_sets=froi_sets
             )
-        if selectors and target_descriptor.select_models is None:
-            runs = tuple(run for run in runs if matches_selectors(run.entities, selectors))
-        if target in {"dynconn", "microparcellation", "networks", "fcgradients"}:
-            filter_class = (
-                workflow.configuration("networks").values["connectivity_source"]
-                if target == "networks"
-                else "dynconn"
-                if target == "fcgradients"
-                else target
+            model_ids = target_descriptor.definition_models(froi_definitions)
+            analysis_models = (
+                module_descriptor("contrasts").select_models(models=model_ids, model_sets=())
+                if model_ids
+                else {}
             )
-            aggregate_filter = workflow.configuration(filter_class).values.get("input_filter", {})
-            runs = tuple(run for run in runs if matches_filter(run.entities, aggregate_filter))
+        descriptors = modules_through(target, workflow)
+        module_runs = _module_runs(
+            descriptors,
+            target=target,
+            runs=all_runs,
+            workflow=workflow,
+            selectors=selectors,
+            analysis_models=analysis_models,
+            participant=participant,
+        )
+        runs = module_runs[target]
+        if target_descriptor.run_selection == "none" and target != "anat":
+            used = {run.path for values in module_runs.values() for run in values}
+            runs = tuple(run for run in all_runs if run.path in used)
         if target != "anat" and not runs:
             raise ParticipantUnavailableError(f"No raw BOLD runs matched under {subject_dir}")
 
@@ -617,9 +650,13 @@ class Planner:
             participant=participant,
             target=target,
             workflow_id=registered.workflow_id,
-            selected_runs=tuple(str(run.path) for run in runs),
+            selected_runs=tuple(
+                (name, tuple(str(run.path) for run in values))
+                for name, values in module_runs.items()
+            ),
             target_pairs=target_pairs,
             analysis_models=tuple(sorted(analysis_models or ())),
+            froi_definitions=tuple(sorted(froi_definitions or ())),
             memory_gb=memory_gb,
             max_memory_gb=max_memory_gb,
         )
@@ -631,8 +668,11 @@ class Planner:
                 "workflow": registered.fingerprint,
                 "lineages": dict(sorted(registered.lineage_fingerprints.items())),
                 "bids": participant_source_manifest(self.registry, project_root, subject_dir),
-                "runs": [str(run.path) for run in runs],
+                "runs": {
+                    name: [str(run.path) for run in values] for name, values in module_runs.items()
+                },
                 "analysis_models": analysis_models,
+                "froi_definitions": froi_definitions,
                 "markup": source_markup.as_dict() if source_markup else None,
             },
         )
@@ -654,24 +694,35 @@ class Planner:
             registered=registered,
             registry=self.registry,
             runs=runs,
-            aggregate_source_inputs=tuple(
-                dict.fromkeys(
-                    path
-                    for run in runs
-                    for path in image_source_paths(run.path, markup=source_markup)
-                )
-            ),
+            aggregate_source_inputs=_source_inputs(runs, source_markup),
             target_pairs=target_pairs,
             memory_gb=memory_gb,
             max_memory_gb=max_memory_gb,
             definitions_roots=self._definitions_roots,
             gradient_coefficients_root=Path(self._site_values["gradient_coefficients"]),
             analysis_models=analysis_models,
+            froi_definitions=froi_definitions,
             source_markup=source_markup,
         )
-        descriptors = modules_through(target, workflow)
         planned: dict[str, tuple[WorkItemSpec, ...]] = {}
         for descriptor in descriptors:
+            own_runs = module_runs[descriptor.name]
+            if descriptor.run_selection != "none" and not own_runs:
+                # A module that reads runs but has none for this participant
+                # plans nothing. Only a module downstream of several branches
+                # can reach this, because the requested module's own runs
+                # were checked above.
+                planned[descriptor.name] = ()
+                continue
+            module_context = (
+                context
+                if own_runs == runs
+                else replace(
+                    context,
+                    runs=own_runs,
+                    aggregate_source_inputs=_source_inputs(own_runs, source_markup),
+                )
+            )
             upstream_keys = tuple(
                 (name, tuple(item.key for item in items)) for name, items in planned.items()
             )
@@ -680,9 +731,10 @@ class Planner:
                 project,
                 participant,
                 context.registered.lineage_fingerprints[descriptor.name],
-                tuple(str(run.path) for run in context.runs),
+                tuple(str(run.path) for run in module_context.runs),
                 context.target_pairs,
                 fingerprint(context.analysis_models or {}),
+                fingerprint(context.froi_definitions or {}),
                 fingerprint(context.source_markup.as_dict() if context.source_markup else {}),
                 context.memory_gb,
                 context.max_memory_gb,
@@ -690,7 +742,7 @@ class Planner:
             )
             cached = self._module_plan_cache.get(cache_key)
             if cached is None:
-                cached = descriptor.plan(context, planned, descriptor)
+                cached = descriptor.plan(module_context, planned, descriptor)
                 self._module_plan_cache[cache_key] = cached
             planned[descriptor.name] = cached
         result = tuple(
@@ -700,6 +752,82 @@ class Planner:
         if write_cached is not None:
             write_cached(cache_scope, persistent_plan_key, result)
         return result
+
+
+def _source_inputs(runs, source_markup) -> tuple[Path, ...]:
+    """Return the raw source images of ``runs`` in run order, without duplicates."""
+    return tuple(
+        dict.fromkeys(
+            path for run in runs for path in image_source_paths(run.path, markup=source_markup)
+        )
+    )
+
+
+def _module_runs(
+    descriptors,
+    *,
+    target: str,
+    runs,
+    workflow: ResolvedWorkflow,
+    selectors,
+    analysis_models,
+    participant: str,
+) -> dict[str, tuple]:
+    """Resolve each module's own run set from its ``run_selection`` rule.
+
+    Modules with their own rule are resolved in dependency order. A
+    ``consumers`` module then plans the union of the runs selected by the
+    modules that depend on it directly, or, as the requested module, every run
+    that matches the CLI selectors. The result keeps the discovery order.
+    """
+    values = {
+        descriptor.name: workflow.configuration(descriptor.configuration_class).values
+        for descriptor in descriptors
+    }
+    selected: dict[str, tuple] = {}
+    for descriptor in descriptors:
+        rule = descriptor.run_selection
+        if rule == "none":
+            selected[descriptor.name] = ()
+        elif rule == "input_filter":
+            run_filter = values[descriptor.name].get("input_filter", {})
+            selected[descriptor.name] = tuple(
+                run for run in runs if matches_filter(run.entities, run_filter)
+            )
+        elif rule == "models":
+            tasks = {
+                task
+                for identifier, document in (analysis_models or {}).items()
+                for task in descriptor.model_source_tasks(document, identifier)
+            }
+            selected[descriptor.name] = tuple(
+                run for run in runs if run.entities.get("task") in tasks
+            )
+        elif rule == "upstream":
+            source = primary_dependency(descriptor.name, values[descriptor.name])
+            selected[descriptor.name] = selected[source]
+        elif rule != "consumers":
+            raise ValueError(f"Unknown run selection rule for {descriptor.name}: {rule}")
+    for descriptor in reversed(descriptors):
+        if descriptor.run_selection != "consumers":
+            continue
+        if descriptor.name == target:
+            chosen = runs
+            if descriptor.select_runs is not None:
+                chosen = descriptor.select_runs(chosen, values[descriptor.name], participant)
+            if selectors:
+                chosen = tuple(run for run in chosen if matches_selectors(run.entities, selectors))
+            selected[descriptor.name] = tuple(chosen)
+            continue
+        demanded = {
+            run.path
+            for consumer in descriptors
+            if consumer.name in selected
+            and descriptor.name in consumer.dependencies_for(values[consumer.name])
+            for run in selected[consumer.name]
+        }
+        selected[descriptor.name] = tuple(run for run in runs if run.path in demanded)
+    return {descriptor.name: selected[descriptor.name] for descriptor in descriptors}
 
 
 def build_subject_work_items(
@@ -719,6 +847,8 @@ def build_subject_work_items(
     models: Sequence[str] = (),
     model_sets: Sequence[str] | None = None,
     analyses: Sequence[str] = (),
+    froi: Sequence[str] = (),
+    froi_sets: Sequence[str] | None = None,
 ) -> tuple[WorkItemSpec, ...]:
     """Convenience entry point for planning one participant."""
     return Planner(registry, bids_root=bids_root).plan_subject(
@@ -735,4 +865,6 @@ def build_subject_work_items(
         models=models,
         model_sets=model_sets,
         analyses=analyses,
+        froi=froi,
+        froi_sets=froi_sets,
     )

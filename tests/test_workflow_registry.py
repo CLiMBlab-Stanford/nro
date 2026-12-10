@@ -544,3 +544,22 @@ def test_requests_without_a_workflow_are_listed(tmp_path):
         )
     (row,) = registry.request_rows()
     assert row["id"] == "r1" and row["workflow_id"] is None
+
+
+def test_lineage_identity_keeps_the_single_parent_form() -> None:
+    from nro.orchestration.dependencies import lineage_identity
+
+    assert lineage_identity("clean", "main", {}) == {
+        "module": "clean",
+        "config_id": "main",
+        "upstream": None,
+    }
+    assert lineage_identity("clean", "main", {"func": "abc"}) == {
+        "module": "clean",
+        "config_id": "main",
+        "upstream": "abc",
+    }
+    assert lineage_identity("froi", "main", {"networks": "n", "contrasts": "c"})["upstream"] == {
+        "contrasts": "c",
+        "networks": "n",
+    }

@@ -9,4 +9,5 @@ MODULE_NAMES: tuple[str, ...] = (
     "networks",
     "fcgradients",
     "contrasts",
+    "froi",
 )

@@ -6,9 +6,11 @@ from collections import defaultdict
 
 import numpy as np
 
-from .io import load_fit
+from nro.engine.linear_estimates import evaluate_maps, evaluate_recipe
+
 from .models import contrast_weights
-from .statistics import Estimate, aggregate, linear_combination
+
+__all__ = ["declared_contrasts", "evaluate_maps", "evaluate_recipe", "meta_records", "run_records"]
 
 
 def declared_contrasts(node: dict, names: list[str]) -> list[dict]:
@@ -137,29 +139,3 @@ def meta_records(
                 }
             )
     return outputs, omitted
-
-
-def evaluate_recipe(recipe: dict, fits: dict) -> Estimate:
-    """Resolve a summary recipe on one spatial block of compact source fits."""
-    if recipe["kind"] == "run":
-        return Estimate({recipe["run"]: np.asarray(recipe["weights"])})
-    estimates = [evaluate_recipe(child, fits) for child in recipe["inputs"]]
-    if recipe["kind"] == "linear":
-        return linear_combination(estimates, recipe["weights"])
-    return aggregate(estimates, fits, weighting=recipe["kind"])
-
-
-def evaluate_maps(recipe: dict, sources: dict, *, block_size: int) -> dict[str, np.ndarray]:
-    """Stream original-run covariance into a constant number of scalar-map buffers."""
-    first = load_fit(next(iter(sources.values())))
-    n_locations = first.beta.shape[1]
-    result = {
-        name: np.empty(n_locations, dtype=np.float32) for name in ("effect", "variance", "t", "dof")
-    }
-    for start in range(0, n_locations, block_size):
-        block = slice(start, min(start + block_size, n_locations))
-        fits = {key: load_fit(record, block) for key, record in sources.items()}
-        values = evaluate_recipe(recipe, fits).evaluate(fits)
-        for name, array in values.items():
-            result[name][block] = array
-    return result

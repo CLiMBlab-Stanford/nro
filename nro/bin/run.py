@@ -462,6 +462,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
             "--task": args.task,
             "--model": args.model,
             "--model-set": args.model_set,
+            "--froi": args.froi,
+            "--froi-set": args.froi_set,
         }
         supplied = [name for name, value in explicit_selections.items() if value is not None]
         if supplied:
@@ -591,6 +593,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
         and "contrasts" not in modules
     ):
         raise SystemExit("--analysis, --model, and --model-set require -m contrasts")
+    if (selection.froi or selection.froi_sets) and "froi" not in modules:
+        raise SystemExit("--froi and --froi-set require -m froi")
     if (
         modules
         and set(modules).issubset({"anat", "func"})
@@ -787,6 +791,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 model_sets=selection.model_sets,
                 analyses=selection.analyses,
                 lineage_ids=selection.lineages,
+                froi=selection.froi,
+                froi_sets=selection.froi_sets,
             )
     except StimulusAnnotationError as error:
         # Planning runs in a child process whose stderr becomes the user's
@@ -837,6 +843,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 "models": list(selection.models),
                 "analyses": list(selection.analyses),
                 "model_sets": list(selection.model_sets or (() if selection.models else ("main",))),
+                "froi": list(selection.froi),
+                "froi_sets": list(selection.froi_sets or (() if selection.froi else ("main",))),
             },
             concurrency=args.concurrency,
             partition=args.partition,
@@ -888,6 +896,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                     "model_sets": list(
                         selection.model_sets or (() if selection.models else ("main",))
                     ),
+                    "froi": list(selection.froi),
+                    "froi_sets": list(selection.froi_sets or (() if selection.froi else ("main",))),
                 },
                 concurrency=args.concurrency,
                 partition=args.partition,
@@ -949,6 +959,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 "models": list(selection.models),
                 "analyses": list(selection.analyses),
                 "model_sets": list(selection.model_sets or (() if selection.models else ("main",))),
+                "froi": list(selection.froi),
+                "froi_sets": list(selection.froi_sets or (() if selection.froi else ("main",))),
             },
             concurrency=args.concurrency,
             partition=args.partition,

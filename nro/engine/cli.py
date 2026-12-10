@@ -48,6 +48,8 @@ class CoreSelection:
     models: tuple[str, ...] = ()
     model_sets: tuple[str, ...] | None = None
     lineages: tuple[str, ...] = ()
+    froi: tuple[str, ...] = ()
+    froi_sets: tuple[str, ...] | None = None
 
     @property
     def work_item_entities(self) -> dict[str, tuple[str, ...] | None]:
@@ -67,6 +69,12 @@ class CoreSelection:
             from nro.modules.contrasts.task_models import model_ids_in_sets
 
             entities["model_id"] = model_ids_in_sets(self.model_sets)
+        if self.froi or self.froi_sets:
+            from nro.modules.froi.planning import select_froi_definitions
+
+            entities["froi"] = tuple(
+                select_froi_definitions(froi=self.froi, froi_sets=self.froi_sets)
+            )
         return entities
 
 
@@ -223,6 +231,19 @@ def add_core_selection_arguments(
         action="extend",
         help="Select contrasts model sets; requests default to main unless --model is given",
     )
+    parser.add_argument(
+        "--froi",
+        nargs="+",
+        action="extend",
+        metavar="ANALYSIS/VARIANT",
+        help="Select fROI definitions by ID",
+    )
+    parser.add_argument(
+        "--froi-set",
+        nargs="+",
+        action="extend",
+        help="Select fROI definition sets; requests default to main unless --froi is given",
+    )
     if planner_defaults:
         parser.set_defaults(
             _planner_defaults=True,
@@ -311,6 +332,8 @@ def core_selection(
     reject_patterns(getattr(args, "analysis", None) or (), "--analysis")
     reject_patterns(getattr(args, "model", None) or (), "--model")
     reject_patterns(getattr(args, "model_set", None) or (), "--model-set")
+    reject_patterns(getattr(args, "froi", None) or (), "--froi")
+    reject_patterns(getattr(args, "froi_set", None) or (), "--froi-set")
     reject_patterns(args.workflow or (), "--workflow")
     reject_patterns(args.lineage or (), "--lineage")
     projects, participants = resolve_identifier_patterns(
@@ -337,6 +360,8 @@ def core_selection(
         if getattr(args, "model_set", None)
         else None,
         lineages=tuple(dict.fromkeys(args.lineage or ())),
+        froi=tuple(dict.fromkeys(getattr(args, "froi", None) or ())),
+        froi_sets=tuple(dict.fromkeys(args.froi_set)) if getattr(args, "froi_set", None) else None,
     )
 
 

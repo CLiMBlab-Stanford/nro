@@ -164,3 +164,45 @@ def find_mni_gray_matter_mask(*, space: str, functional: Path) -> Path:
         f"{functional} under {locations}. Set TEMPLATEFLOW_HOME to a populated "
         "TemplateFlow resource directory or specify the microparcellation 'mask' option."
     )
+
+
+FSAVERAGE_DENSITIES = {"fsaverage": ("164k", 163842), "fsaverage6": ("41k", 40962)}
+_CORTEX_PARCELLATIONS = {
+    "164k": "atlas-Desikan2006_seg-aparc_desc-curated_dseg.label.gii",
+    "41k": "atlas-Desikan2006_seg-aparc_dseg.label.gii",
+}
+
+
+def fsaverage_cortex_mask(space: str, *, roots: tuple[Path, ...] | None = None) -> np.ndarray:
+    """Return a left-then-right boolean mask of fsaverage cortex outside the medial wall.
+
+    TemplateFlow has no medial-wall label for fsaverage meshes, so the mask uses
+    the Desikan ``aparc`` parcellation: vertices without a label or labeled
+    ``unknown`` form the medial wall.
+
+    Raises:
+        ValueError: ``space`` is not fsaverage or fsaverage6.
+        FileNotFoundError: The parcellation is not installed for both hemispheres.
+    """
+    if space not in FSAVERAGE_DENSITIES:
+        raise ValueError(f"No template cortex mask for space-{space}")
+    density, count = FSAVERAGE_DENSITIES[space]
+    masks = []
+    for hemi in ("L", "R"):
+        name = f"tpl-fsaverage_hemi-{hemi}_den-{density}_{_CORTEX_PARCELLATIONS[density]}"
+        searched = [root / "tpl-fsaverage" / name for root in (roots or templateflow_roots())]
+        path = next((p for p in searched if p.is_file() and p.stat().st_size > 0), None)
+        if path is None:
+            raise FileNotFoundError(
+                f"Could not find {name} under "
+                + (", ".join(str(p.parent) for p in searched) or "no local TemplateFlow root")
+                + ". Rerun nro setup to install the pinned TemplateFlow resources."
+            )
+        image = nib.load(str(path))
+        keys = np.asarray(image.darrays[0].data).reshape(-1)
+        if keys.size != count:
+            raise ValueError(f"{path} has {keys.size} vertices; expected {count}")
+        names = image.labeltable.get_labels_as_dict()
+        cortex = {key for key, label in names.items() if label and label.lower() != "unknown"}
+        masks.append(np.isin(keys, sorted(cortex)))
+    return np.concatenate(masks)

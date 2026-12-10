@@ -177,3 +177,16 @@ def validate_public_definition(manifest: dict, processing: dict) -> tuple[bool, 
     if not matches:
         return False, "Public contrasts model differs from the current definition"
     return True, "First-level model matches"
+
+
+def completion_manifest_path(
+    project_root: Path, config_id: str, participant: str, model: str, space: str, smoothing: int
+) -> Path:
+    """Return the fixed completion manifest of one contrasts work item.
+
+    Downstream modules read node manifests through the ``public_outputs`` it lists.
+    """
+    from .paths import artifact_root, completion_path, work_item_prefix
+
+    root = artifact_root(project_root, config_id, participant)
+    return completion_path(root, work_item_prefix(participant, model, space, smoothing))

@@ -404,6 +404,11 @@ SCHEMAS = {
             "references": Field("list", item=enum(*REFERENCE_IDENTIFIERS), nonempty=True),
         },
     },
+    "froi": {
+        "markup": OPTIONAL_TEXT,
+        "spatial_block_size": EXEC_COUNT,
+        "overwrite": EXEC_BOOL,
+    },
     "fcgradients": {
         "markup": OPTIONAL_TEXT,
         "overwrite": EXEC_BOOL,
@@ -436,6 +441,7 @@ RUNTIME_FIELDS = {
     "dynconn": {"anat_directory": TEXT, "clean_directory": TEXT},
     "networks": {"anat_directory": TEXT, "source_directory": TEXT},
     "fcgradients": {"anat_directory": TEXT, "dynconn_directory": TEXT},
+    "froi": {"anat_directory": TEXT, "contrasts_directory": TEXT, "networks_directory": TEXT},
 }
 
 

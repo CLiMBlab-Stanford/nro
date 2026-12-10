@@ -12,7 +12,7 @@ from nro.definitions.store import (
     ResolvedWorkflow,
     fingerprint,
 )
-from nro.orchestration.dependencies import primary_dependency
+from nro.orchestration.dependencies import lineage_identity, lineage_parents
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,7 @@ CONFIGURATION_FILE_SUFFIX = {
     "networks": "networks",
     "fcgradients": "fcgradients",
     "contrasts": "contrasts",
+    "froi": "froi",
 }
 
 
@@ -142,6 +143,10 @@ class WorkflowRegistry:
             elif configuration_class == "fcgradients":
                 values["anat_directory"] = directories["anat"]
                 values["dynconn_directory"] = directories["dynconn"]
+            elif configuration_class == "froi":
+                values["anat_directory"] = directories["anat"]
+                values["contrasts_directory"] = directories["contrasts"]
+                values["networks_directory"] = directories["networks"]
             suffix = CONFIGURATION_FILE_SUFFIX[configuration_class]
             directory = directories[configuration_class]
             runtime_path = runtime_directory / f"{directory}_{suffix}.yml"
@@ -330,23 +335,19 @@ class WorkflowRegistry:
 
                 for configuration_class in CONFIGURATION_CLASSES:
                     resolved = workflow.configurations[configuration_class]
-                    upstream_class = primary_dependency(configuration_class, resolved.values)
-                    upstream_id = lineages.get(upstream_class) if upstream_class else None
-                    upstream_lineage = (
-                        lineage_fingerprints[upstream_class] if upstream_class else None
-                    )
+                    parent_classes = lineage_parents(configuration_class, resolved.values)
                     # A module-level configuration ID is a stable, mutable
                     # namespace.  Its contents are deliberately excluded from
                     # this identity: changing ``main_clean.yml`` must rebuild
                     # clean outputs in place, rather than create a second
-                    # namespace.  An upstream lineage remains part of the
-                    # identity because it can change this module's outputs.
+                    # namespace.  Upstream lineages remain part of the
+                    # identity because they can change this module's outputs.
                     lineage = fingerprint(
-                        {
-                            "module": configuration_class,
-                            "config_id": resolved.config_id,
-                            "upstream": upstream_lineage,
-                        }
+                        lineage_identity(
+                            configuration_class,
+                            resolved.config_id,
+                            {name: lineage_fingerprints[name] for name in parent_classes},
+                        )
                     )
                     existing_lineage = db.execute(
                         "SELECT id, directory_label FROM module_lineages WHERE configuration_class=? AND lineage_fingerprint=?",
@@ -394,12 +395,12 @@ class WorkflowRegistry:
                             ),
                         )
                         lineage_id = int(cursor.lastrowid)
-                        if upstream_id is not None:
+                        for parent_class in parent_classes:
                             db.execute(
                                 "INSERT INTO module_lineage_dependencies("
                                 "module_lineage_id, upstream_module_lineage_id, role"
                                 ") VALUES (?, ?, ?)",
-                                (lineage_id, upstream_id, upstream_class),
+                                (lineage_id, lineages[parent_class], parent_class),
                             )
                     lineages[configuration_class] = lineage_id
                     directories[configuration_class] = directory

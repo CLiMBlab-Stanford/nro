@@ -69,6 +69,7 @@ class SubjectPlanningContext:
     definitions_roots: tuple[Path, ...]
     gradient_coefficients_root: Path
     analysis_models: Mapping[str, dict] | None = None
+    froi_definitions: Mapping[str, dict] | None = None
     source_markup: SubjectMarkup | None = None
 
     def runtime_config(self, configuration_class: str) -> Path:
