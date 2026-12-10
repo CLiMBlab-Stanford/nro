@@ -45,7 +45,10 @@ def select_locations(
     Only locations with a finite score are candidates. ``top_percent`` keeps
     ``ceil(percent × candidates / 100)`` locations and ``top_count`` keeps at
     most that many; ties at the cutoff are broken by location order.
-    ``threshold`` keeps scores strictly above the value. ``p`` computes p
+    ``threshold`` keeps scores strictly above its value. ``minimum_percent``
+    (of this region's candidates) and ``minimum_count`` set a floor: the
+    region's top locations up to the larger floor are kept too, so the
+    threshold relaxes when too few locations pass it. ``p`` computes p
     from the contrast's t and DOF maps (passed as ``maps``) and corrects it
     over the candidates in this region.
     """
@@ -65,7 +68,16 @@ def select_locations(
         order = np.argsort(-score[indices], kind="stable")
         selected[indices[order[:count]]] = True
     elif kind == "threshold":
-        selected[indices] = score[indices] > setting
+        selected[indices] = score[indices] > setting["value"]
+        percent = setting.get("minimum_percent")
+        count = max(
+            math.ceil(indices.size * percent / 100) if percent is not None else 0,
+            min(int(setting.get("minimum_count", 0)), indices.size),
+        )
+        if count:
+            # Relax the threshold to keep the region's top locations when too few pass.
+            order = np.argsort(-score[indices], kind="stable")
+            selected[indices[order[:count]]] = True
     elif kind == "p":
         if maps is None:
             raise ValueError("A p criterion needs the source's t and DOF maps")

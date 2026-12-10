@@ -80,6 +80,7 @@ include = ["nro*"]
     "starters/README.md",
     "starters/gitignore",
     "template_resources.json",
+    "parcel_resources.json",
 ]
 "nro.modules.func.resources.ica_aroma" = ["*.nii.gz"]
 "nro.modules.func.resources.synbold_disco" = ["epi_reg"]

@@ -82,6 +82,64 @@ def _gray_matter(project: str, participant: str, anat_id: str, space: str, bids_
     )
 
 
+def _parcel_projector(project: str, participant: str, anat_id: str, space: str, bids_root, context):
+    """Return a function that projects a packaged parcel set onto a layout of ``space``."""
+
+    def project_parcels(name: str, layout):
+        from nro.engine.io import read_public_json
+        from nro.engine.parcels import parcel_images, project_parcels
+        from nro.engine.paths import anatomical_manifest_path
+        from nro.engine.surface_geometry import anatomical_surface_paths
+        from nro.engine.templates import find_fsaverage_surface
+        from nro.site.configuration import settings
+
+        images = parcel_images(name, Path(settings()[0]["templates"]))
+        native = space in {"T1w", "fsnative"}
+        reference = transform = None
+        if native:
+            manifest_path = anatomical_manifest_path(
+                f"sub-{participant}", project=project, anat_id=anat_id, bids_root=bids_root
+            )
+            if context is not None:
+                manifest_path = context.input_path(manifest_path)
+            outputs = read_public_json(manifest_path).get("outputs") or {}
+            reference = outputs.get("brain_image")
+            transform = (outputs.get("xfms") or {}).get("mni_to_t1w")
+            if not reference or not transform:
+                raise ValueError(
+                    "Native parcels need outputs.brain_image and outputs.xfms.mni_to_t1w: "
+                    f"{manifest_path}"
+                )
+            reference, transform = Path(reference), Path(transform)
+            if context is not None:
+                reference, transform = context.input_path(reference), context.input_path(transform)
+        if layout.domain == "volume":
+            return project_parcels(
+                images,
+                shape=layout.shape,
+                affine=layout.affine,
+                anatomical_reference=reference,
+                mni_to_t1w_transform=transform,
+            )
+        if space == "fsnative":
+            surfaces = anatomical_surface_paths(
+                manifest_path.parent, participant, "midthickness", space
+            )
+        else:
+            surfaces = tuple(
+                find_fsaverage_surface(hemi=hemi, surface="midthickness", n_vertices=count)
+                for hemi, count in zip(("L", "R"), layout.counts, strict=True)
+            )
+        return project_parcels(
+            images,
+            surfaces=tuple(surfaces),
+            anatomical_reference=reference,
+            mni_to_t1w_transform=transform,
+        )
+
+    return project_parcels
+
+
 def main(
     argv: list[str] | None = None, *, execution_context: ExecutionContext | None = None
 ) -> None:
@@ -174,6 +232,15 @@ def main(
         bids_root,
         execution_context,
     )
+    if definition["parcels"]:
+        inputs.parcels = _parcel_projector(
+            args.project,
+            participant,
+            str(config["anat_directory"]),
+            args.space,
+            bids_root,
+            execution_context,
+        )
     step, _ = subject_step(
         identifier=args.froi,
         definition=definition,

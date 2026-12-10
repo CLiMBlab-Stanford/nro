@@ -744,6 +744,13 @@ def check_installation(
                     Path(values["templates"]) / relative, md5
                 ),
             )
+        from nro.engine.parcels import parcel_images, parcel_set_names
+
+        for name in parcel_set_names():
+            check(
+                f"parcel set {name}",
+                lambda name=name: parcel_images(name, Path(values["templates"])),
+            )
         for key in images:
             path = Path(values[key])
             receipt = path.with_name(path.name + ".receipt.json")
@@ -1106,6 +1113,9 @@ def install_templates(*, offline=False) -> None:
                 },
             )
         ensure_fsaverage6_midthickness(root)
+        from nro.engine.parcels import install_parcels
+
+        install_parcels(root, download)
 
 
 def install_oslom(*, offline=False) -> None:

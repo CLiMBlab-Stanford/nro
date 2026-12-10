@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Mapping
 
+from nro.engine.parcels import parcel_identity
 from nro.engine.paths import anatomical_manifest_path, module_derivatives_root
 from nro.orchestration.contracts import WorkItemSpec
 
@@ -162,7 +163,14 @@ def plan_work_items(
                             "--definition",
                             json.dumps(scientific, sort_keys=True),
                         ),
-                        processing_values={"froi_definition": scientific},
+                        processing_values={
+                            "froi_definition": scientific,
+                            **(
+                                {"parcel_set": parcel_identity(scientific["parcels"])}
+                                if scientific["parcels"]
+                                else {}
+                            ),
+                        },
                     )
                 )
     return tuple(result)

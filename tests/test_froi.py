@@ -145,7 +145,9 @@ def test_top_percent_selection_stays_inside_the_region() -> None:
 
     assert np.flatnonzero(selected).tolist() == [0, 9]
     assert np.flatnonzero(select_locations(score, region, {"top_count": 1})).tolist() == [9]
-    assert np.flatnonzero(select_locations(score, region, {"threshold": 3.5})).tolist() == [0, 1, 9]
+    assert np.flatnonzero(
+        select_locations(score, region, {"threshold": {"value": 3.5}})
+    ).tolist() == [0, 1, 9]
 
 
 def test_p_criterion_corrects_within_the_region() -> None:
@@ -623,3 +625,278 @@ def test_definitions_with_colliding_output_labels_are_rejected(tmp_path) -> None
 
     with pytest.raises(ValueError, match="froi-aBC"):
         select_definitions(root=tmp_path, froi_sets=())
+
+
+def _parcel_catalog(tmp_path, monkeypatch):
+    """Install a two-set synthetic catalog: one label image and one zip of binary masks."""
+    import gzip
+    import hashlib
+    import zipfile
+
+    import nibabel as nib
+
+    from nro.engine import parcels
+
+    root = tmp_path / "templates"
+    directory = root / parcels.PARCEL_DIRECTORY
+    directory.mkdir(parents=True)
+    labels = np.zeros((4, 4, 4), dtype=np.int16)
+    labels[:2] = 1
+    labels[2:, :2] = 3
+    nib.save(nib.Nifti1Image(labels, np.eye(4)), directory / "labels.nii")
+    masks = {}
+    with zipfile.ZipFile(directory / "masks.zip", "w") as archive:
+        for name, block in (("A", np.s_[:3]), ("B", np.s_[2:])):
+            data = np.zeros((4, 4, 4), dtype=np.uint8)
+            data[block] = 1
+            content = gzip.compress(nib.Nifti1Image(data, np.eye(4)).to_bytes())
+            archive.writestr(f"{name}_binary.nii.gz", content)
+            masks[f"{name}_binary.nii.gz"] = [name, hashlib.md5(content).hexdigest()]
+    catalog = {
+        "labels": {
+            "source": "https://example.org/labels.nii",
+            "file": "labels.nii",
+            "md5": parcels.md5(directory / "labels.nii"),
+            "regions": {"1": "front", "3": "back"},
+        },
+        "masks": {
+            "source": "https://example.org/masks.zip",
+            "file": "masks.zip",
+            "md5": parcels.md5(directory / "masks.zip"),
+            "members": masks,
+        },
+    }
+    monkeypatch.setattr(parcels, "parcel_catalog", lambda: catalog)
+    return root, catalog
+
+
+def test_parcel_sets_load_labels_and_overlapping_masks(tmp_path, monkeypatch) -> None:
+    from nro.engine.parcels import parcel_images, project_parcels
+
+    root, _ = _parcel_catalog(tmp_path, monkeypatch)
+    labels = parcel_images("labels", root)
+    assert list(labels) == ["front", "back"]
+    assert int(np.asarray(labels["front"].dataobj).sum()) == 32
+    masks = project_parcels(parcel_images("masks", root), shape=(4, 4, 4), affine=np.eye(4))
+    assert masks["A"].sum() == 48 and masks["B"].sum() == 32
+    assert (masks["A"] & masks["B"]).sum() == 16
+    with pytest.raises(ValueError, match="either a volume grid or surface meshes"):
+        project_parcels(labels)
+
+
+def test_parcel_install_verifies_existing_downloads(tmp_path, monkeypatch) -> None:
+    import shutil
+
+    from nro.engine import parcels
+
+    root, catalog = _parcel_catalog(tmp_path, monkeypatch)
+    source = tmp_path / "source"
+    shutil.copytree(root / parcels.PARCEL_DIRECTORY, source)
+    (root / parcels.PARCEL_DIRECTORY / "labels.nii").unlink()
+    fetched = []
+
+    def download(url, target, *, md5):
+        fetched.append(url)
+        shutil.copy(source / target.name, target)
+        assert parcels.md5(target) == md5
+
+    parcels.install_parcels(root, download)
+    assert fetched == [catalog["labels"]["source"]]
+    (root / parcels.PARCEL_DIRECTORY / "masks.zip").write_bytes(b"changed")
+    with pytest.raises(RuntimeError, match="differs from its pinned download"):
+        parcels.install_parcels(root, download)
+    with pytest.raises(RuntimeError, match="differs from its pinned download"):
+        parcels.parcel_images("masks", root)
+
+
+def test_participant_values_report_each_parcel_inside_the_region(tmp_path, monkeypatch) -> None:
+    from nro.engine import parcels
+    from nro.modules.froi.compute import AVERAGE_FOLD, Inputs, participant_values
+
+    monkeypatch.setattr(parcels, "parcel_set_names", lambda: ("demo",))
+    completion, _, _ = _publish_contrasts(tmp_path, "01", seed=3)
+    definition = validate_definition(
+        {
+            "parcels": "demo",
+            "select": {"source": "contrast:language/main:SvN", "criterion": {"top_count": 2}},
+            "evaluate": ["contrast:language/main:S"],
+        }
+    )
+    left = np.arange(10) < 5
+    cortex = np.ones(10, dtype=bool)
+    cortex[[0, 9]] = False
+
+    def project(name, layout):
+        assert name == "demo" and layout.size == 10
+        return {"left": left, "right": ~left}
+
+    rows, weights, _ = participant_values(
+        definition,
+        "01",
+        Inputs(contrasts={"language/main": completion}, cortex=cortex, parcels=project),
+        block_size=4,
+    )
+    averages = {r["parcel"]: r for r in rows if r["fold"] == AVERAGE_FOLD}
+    assert set(averages) == {"left", "right"}
+    for name, mask in (("left", left & cortex), ("right", ~left & cortex)):
+        chosen = [w for key, w in weights.items() if key.startswith(f"{name}_fold-")]
+        assert chosen and all(not np.any(w[~mask]) for w in chosen)
+    with pytest.raises(ValueError, match="parcels must name a parcel set"):
+        validate_definition({**definition, "parcels": "unknown"})
+
+
+def _publish_statmaps(completion, fits, records) -> None:
+    """Add node statmaps, as `contrasts` publishes them, to a fixture's node manifest."""
+    import json
+    from pathlib import Path
+
+    from nro.engine.cifti import write_indexed_cifti_sidecar
+    from nro.modules.froi.layout import Layout, write_maps
+
+    node = Path(json.loads(completion.read_text())["public_outputs"][0])
+    manifest = json.loads(node.read_text())
+    maps = [evaluate_subset(r["recipe"], fits, frozenset(fits), block_size=4) for r in records]
+    outputs = []
+    for statistic in ("effect", "variance", "t", "dof"):
+        path = node.with_name(f"node-subject_stat-{statistic}_statmap.dscalar.nii")
+        names = [r["name"] for r in records]
+        write_maps(path, names, [m[statistic] for m in maps], Layout("surface", counts=(5, 5)))
+        write_indexed_cifti_sidecar(
+            path, [{"Name": n, "Contrast": n} for n in names], lookup_fields=("Contrast",)
+        )
+        outputs.append(str(path))
+    node.write_text(json.dumps({**manifest, "public_outputs": outputs}))
+
+
+def test_whole_summaries_are_read_from_published_statmaps(tmp_path, monkeypatch) -> None:
+    from nro.modules.froi import compute
+    from nro.modules.froi.compute import AVERAGE_FOLD, Inputs, participant_values
+
+    completion, fits, records = _publish_contrasts(tmp_path, "01", seed=4)
+    definition = validate_definition(
+        {
+            "select": {
+                "source": "contrast:language/main:SvN",
+                "criterion": {"top_count": 3},
+                "crossvalidate": "none",
+            },
+            "evaluate": ["contrast:language/main:S"],
+        }
+    )
+    inputs = Inputs(contrasts={"language/main": completion})
+    rebuilt, _, _ = participant_values(definition, "01", inputs, block_size=4)
+    _publish_statmaps(completion, fits, records)
+    rebuilds = []
+    original = compute.evaluate_subset
+    monkeypatch.setattr(
+        compute, "evaluate_subset", lambda *a, **k: rebuilds.append(a[2]) or original(*a, **k)
+    )
+    published, _, _ = participant_values(definition, "01", inputs, block_size=4)
+    assert rebuilds == []
+    for left, right in zip(rebuilt, published, strict=True):
+        assert left["value"] == pytest.approx(right["value"], rel=1e-5)
+    held_out = validate_definition(
+        {**definition, "select": {**definition["select"], "crossvalidate": "leave-one-run-out"}}
+    )
+    rows, _, _ = participant_values(held_out, "01", inputs, block_size=4)
+    assert rebuilds and all(len(runs) < len(fits) for runs in rebuilds)
+    assert {r["fold"] for r in rows} == {*fits, AVERAGE_FOLD}
+
+
+def test_parcels_warp_together_without_losing_overlaps(tmp_path, monkeypatch) -> None:
+    from nibabel.processing import resample_from_to
+
+    from nro.engine.parcels import _warp_together, parcel_images
+
+    root, _ = _parcel_catalog(tmp_path, monkeypatch)
+    images = parcel_images("masks", root)
+    target = (np.zeros((6, 6, 6)).shape, np.diag([0.5, 0.5, 0.5, 1.0]))
+    calls = []
+
+    def warp(image):
+        calls.append(image)
+        return resample_from_to(image, target, order=0)
+
+    together = _warp_together(images, warp)
+    assert len(calls) == 1
+    for region, image in images.items():
+        alone = np.asarray(resample_from_to(image, target, order=0).dataobj) > 0
+        assert np.array_equal(np.asarray(together[region].dataobj) > 0, alone)
+
+
+def test_native_surface_parcels_warp_onto_a_coarse_t1w_grid() -> None:
+    import nibabel as nib
+
+    from nro.engine.parcels import SURFACE_WARP_SPACING_MM, _coarse_grid
+
+    affine = np.diag([0.5, 0.5, 0.8, 1.0])
+    affine[:3, 3] = [-10.0, 20.0, 5.0]
+    fine = nib.Nifti1Image(np.zeros((40, 41, 10), dtype=np.uint8), affine)
+    coarse = _coarse_grid(fine)
+    assert np.allclose(coarse.header.get_zooms(), SURFACE_WARP_SPACING_MM)
+    assert coarse.shape == (10, 11, 4)
+
+    def corner(image):
+        return image.affine @ np.array([-0.5, -0.5, -0.5, 1.0])
+
+    assert np.allclose(corner(coarse), corner(fine))
+
+
+def test_threshold_relaxes_to_keep_a_minimum_share_of_the_region() -> None:
+    score = np.array([0.9, 0.6, 0.45, 0.4, 0.3, 0.2, 0.1, 0.05, 0.0, np.nan])
+    region = np.ones(10, dtype=bool)
+    strict = {"threshold": {"value": 0.5, "minimum_percent": 10}}
+    assert np.flatnonzero(select_locations(score, region, strict)).tolist() == [0, 1]
+    relaxed = {"threshold": {"value": 0.5, "minimum_percent": 40}}
+    # Nine finite candidates: 40% keeps ceil(3.6) = 4 locations.
+    assert np.flatnonzero(select_locations(score, region, relaxed)).tolist() == [0, 1, 2, 3]
+    plain = {"threshold": {"value": 0.5}}
+    assert np.flatnonzero(select_locations(score, region, plain)).tolist() == [0, 1]
+
+
+def test_network_selection_defaults_to_a_relaxing_r_threshold() -> None:
+    definition = validate_definition(
+        {"select": {"source": "network:lang"}, "evaluate": ["contrast:language/main:S"]}
+    )
+    assert definition["select"]["criterion"] == {"threshold": {"value": 0.5, "minimum_percent": 1}}
+    assert validate_definition(
+        {
+            "select": {"source": "network:lang", "criterion": {"threshold": 0.3}},
+            "evaluate": ["contrast:language/main:S"],
+        }
+    )["select"]["criterion"] == {"threshold": {"value": 0.3}}
+    with pytest.raises(ValueError, match="exactly one of"):
+        validate_definition(
+            {"select": {"source": "contrast:language/main:SvN"}, "evaluate": ["network:lang"]}
+        )
+    with pytest.raises(ValueError, match="minimum_percent must be in"):
+        validate_definition(
+            {
+                "select": {
+                    "source": "network:lang",
+                    "criterion": {"threshold": {"value": 0.5, "minimum_percent": 0}},
+                },
+                "evaluate": ["contrast:language/main:S"],
+            }
+        )
+
+
+def test_threshold_floor_can_be_an_absolute_count() -> None:
+    score = np.array([0.9, 0.6, 0.45, 0.4, 0.3, 0.2, 0.1, 0.05, 0.0, np.nan])
+    region = np.ones(10, dtype=bool)
+    counted = {"threshold": {"value": 0.5, "minimum_count": 3}}
+    assert np.flatnonzero(select_locations(score, region, counted)).tolist() == [0, 1, 2]
+    both = {"threshold": {"value": 0.5, "minimum_percent": 40, "minimum_count": 3}}
+    assert np.flatnonzero(select_locations(score, region, both)).tolist() == [0, 1, 2, 3]
+    capped = {"threshold": {"value": 0.5, "minimum_count": 50}}
+    assert select_locations(score, region, capped).sum() == 9
+    with pytest.raises(ValueError, match="minimum_count must be a positive integer"):
+        validate_definition(
+            {
+                "select": {
+                    "source": "network:lang",
+                    "criterion": {"threshold": {"value": 0.5, "minimum_count": 0}},
+                },
+                "evaluate": ["contrast:language/main:S"],
+            }
+        )

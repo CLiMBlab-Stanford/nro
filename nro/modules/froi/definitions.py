@@ -116,6 +116,10 @@ def _number(value: object, field: str) -> float:
     return float(value)
 
 
+NETWORK_CRITERION = {"threshold": {"value": 0.5, "minimum_percent": 1}}
+"""Default selection from a network map: r above 0.5, relaxed to keep at least 1% of the region."""
+
+
 def _criterion(value: object, source: Source) -> dict:
     if not isinstance(value, dict) or len(value) != 1:
         raise ValueError(
@@ -132,7 +136,26 @@ def _criterion(value: object, source: Source) -> dict:
             raise ValueError("select.criterion.top_count must be a positive integer")
         return {"top_count": setting}
     if kind == "threshold":
-        return {"threshold": _number(setting, "select.criterion.threshold")}
+        setting = {"value": setting} if not isinstance(setting, dict) else dict(setting)
+        unknown = set(setting) - {"value", "minimum_percent", "minimum_count"}
+        if unknown:
+            raise ValueError(f"Unsupported select.criterion.threshold fields: {sorted(unknown)}")
+        result = {"value": _number(setting.get("value"), "select.criterion.threshold.value")}
+        if setting.get("minimum_percent") is not None:
+            minimum = _number(
+                setting["minimum_percent"], "select.criterion.threshold.minimum_percent"
+            )
+            if not 0 < minimum <= 100:
+                raise ValueError("select.criterion.threshold.minimum_percent must be in (0, 100]")
+            result["minimum_percent"] = minimum
+        count = setting.get("minimum_count")
+        if count is not None:
+            if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                raise ValueError(
+                    "select.criterion.threshold.minimum_count must be a positive integer"
+                )
+            result["minimum_count"] = count
+        return {"threshold": result}
     if kind == "p":
         if source.module != "contrasts":
             raise ValueError("select.criterion.p requires a contrast source")
@@ -258,12 +281,18 @@ def validate_definition(value: object) -> dict:
     allowed = CONTRAST_STATISTICS if source.module == "contrasts" else NETWORK_STATISTICS
     default = "t" if source.module == "contrasts" else "membership"
     statistic = _choice(select.get("statistic", default), allowed, "select.statistic")
-    criterion = _criterion(select.get("criterion"), source)
+    criterion = select.get("criterion")
+    if criterion is None and source.module == "networks":
+        criterion = deepcopy(NETWORK_CRITERION)
+    criterion = _criterion(criterion, source)
     if "p" in criterion and statistic == "effect":
         raise ValueError("select.criterion.p requires statistic t or z")
     parcels = value.get("parcels")
-    if parcels is not None and (not isinstance(parcels, str) or not _NAME.fullmatch(parcels)):
-        raise ValueError("parcels must name a parcel set")
+    if parcels is not None:
+        from nro.engine.parcels import parcel_set_names
+
+        if parcels not in parcel_set_names():
+            raise ValueError(f"parcels must name a parcel set: {', '.join(parcel_set_names())}")
     evaluations = _evaluations(value.get("evaluate"))
     if source.module == "networks" and any(e["source"] == source.text for e in evaluations):
         raise ValueError(

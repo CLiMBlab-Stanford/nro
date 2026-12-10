@@ -1,0 +1,38 @@
+{
+  "language": {
+    "source": "https://www.evlab.mit.edu/s/allParcels-language-SN220-hgwm.nii",
+    "file": "allParcels-language-SN220-hgwm.nii",
+    "md5": "6d30a134309ca558e5d8354c0e4b86c1",
+    "regions": {
+      "1": "LH_IFGorb", "2": "LH_IFG", "3": "LH_MFG", "4": "LH_AntTemp", "5": "LH_PostTemp",
+      "7": "RH_IFGorb", "8": "RH_IFG", "9": "RH_MFG", "10": "RH_AntTemp", "11": "RH_PostTemp"
+    }
+  },
+  "md": {
+    "source": "https://evlab.squarespace.com/s/allParcels-MD-HE197.nii",
+    "file": "allParcels-MD-HE197.nii",
+    "md5": "f22f85abe6e2a70c6abc3631fdc3ad1e",
+    "regions": {
+      "1": "LH_postParietal", "2": "LH_midParietal", "3": "LH_antParietal", "4": "LH_supFrontal",
+      "5": "LH_Precentral_A_precG", "6": "LH_Precentral_B_IFGop", "7": "LH_midFrontal",
+      "8": "LH_midFrontalOrb", "9": "LH_insula", "10": "LH_medialFrontal",
+      "11": "RH_postParietal", "12": "RH_midParietal", "13": "RH_antParietal", "14": "RH_supFrontal",
+      "15": "RH_Precentral_A_precG", "16": "RH_Precentral_B_IFGop", "17": "RH_midFrontal",
+      "18": "RH_midFrontalOrb", "19": "RH_insula", "20": "RH_medialFrontal"
+    }
+  },
+  "tom": {
+    "source": "https://saxelab.mit.edu/files/2026/01/ToM_thresholded_91_109_91.zip",
+    "file": "ToM_thresholded_91_109_91.zip",
+    "md5": "088afe36b05012e635459859b67b823e",
+    "members": {
+      "RTPJ_binary.nii.gz": ["RTPJ", "e329aaad2bbb347c3df4669024d5834b"],
+      "LTPJ_binary.nii.gz": ["LTPJ", "1a375a73221a11b603dbb1f1238270ae"],
+      "PC_binary.nii.gz": ["PC", "8ecf3c4d482ffd95b679b8d71cc55ef2"],
+      "DMPFC_binary.nii.gz": ["DMPFC", "d61f663a8696adf4c080bd67d1061159"],
+      "MMPFC_binary.nii.gz": ["MMPFC", "29efcb51b03bdb9a750c69c0bd3a8a0e"],
+      "VMPFC_binary.nii.gz": ["VMPFC", "29cb92cf8d196b7f84b5a22b032fa48b"],
+      "RSTS_binary.nii.gz": ["RSTS", "bf7176b22fe1377fe4790137bb3479e0"]
+    }
+  }
+}

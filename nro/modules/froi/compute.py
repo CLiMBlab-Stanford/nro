@@ -33,7 +33,10 @@ VALUE_COLUMNS = (
     "value",
     "locations",
     "selected",
+    "cutoff",
 )
+PUBLISHED_STATISTICS = ("effect", "variance", "t", "dof")
+"""The statistics of a `contrasts` node, one statmap each."""
 AVERAGE_FOLD = "average"
 """The ``fold`` value of the row that averages a participant's folds."""
 
@@ -49,6 +52,8 @@ class ContrastSource:
     recipe: dict
     fits: dict
     geometry: dict
+    statmaps: dict[str, Path] = field(default_factory=dict)
+    """Published node statmap of each statistic (effect, variance, t, dof)."""
 
     @property
     def runs(self) -> frozenset[str]:
@@ -70,6 +75,8 @@ class Inputs:
     """Template cortex mask for fsaverage surfaces, left then right."""
     resolve: Callable[[Path], Path] = Path
     """Map a path recorded in an upstream manifest to a readable path."""
+    parcels: Callable[[str, Layout], dict[str, np.ndarray]] | None = None
+    """Project a named parcel set onto a layout, as one boolean mask per parcel."""
 
 
 def network_map_label(label: str) -> str:
@@ -117,7 +124,32 @@ def contrast_source(
         }
         for key, fit in manifest["source_fits"].items()
     }
-    return ContrastSource(record["recipe"], fits, manifest["geometry"])
+    statmaps = {}
+    for text in manifest.get("public_outputs", []):
+        match = re.search(r"_stat-([a-z]+)_statmap\.dscalar\.nii$", str(text))
+        if match:
+            statmaps[match.group(1)] = resolve(Path(text))
+    return ContrastSource(record["recipe"], fits, manifest["geometry"], statmaps)
+
+
+def published_maps(contrast: ContrastSource, name: str) -> dict[str, np.ndarray] | None:
+    """Read one contrast's published node maps, or return None when any is missing."""
+    import nibabel as nib
+
+    from nro.engine.cifti import indexed_cifti_indices
+
+    if not set(PUBLISHED_STATISTICS) <= set(contrast.statmaps):
+        return None
+    layout = Layout.from_geometry(contrast.geometry)
+    maps = {}
+    for statistic in PUBLISHED_STATISTICS:
+        path = contrast.statmaps[statistic]
+        indices = indexed_cifti_indices(path, "Contrast", name)
+        if len(indices) != 1:
+            return None
+        values = np.asarray(nib.load(str(path)).dataobj[indices[0]], dtype=np.float64)
+        maps[statistic] = load_aligned(path, values, layout)
+    return maps
 
 
 def network_values(path: Path, label: str, layout: Layout | None) -> tuple[np.ndarray, Layout]:
@@ -173,9 +205,12 @@ def _maps(source_text: str, runs: frozenset[str] | None, state: dict) -> dict[st
         else:
             contrast = state["contrasts"][source_text]
             selected = contrast.runs if runs is None else runs
-            maps = evaluate_subset(
-                contrast.recipe, contrast.fits, selected, block_size=state["block_size"]
-            )
+            # The published summary already covers every run; rebuild only for subsets.
+            maps = published_maps(contrast, source.contrast) if selected == contrast.runs else None
+            if maps is None:
+                maps = evaluate_subset(
+                    contrast.recipe, contrast.fits, selected, block_size=state["block_size"]
+                )
             if maps is None:
                 raise Omission(
                     f"{source.contrast} cannot be estimated from runs {sorted(selected)}"
@@ -215,9 +250,16 @@ def participant_values(
                 inputs.networks, source.network, layout
             )
     assert layout is not None
-    if definition["parcels"] is not None:
-        raise NotImplementedError("Parcel sets are not available yet; omit parcels")
-    regions = {"region": default_region(layout, inputs.gray_matter, inputs.cortex)}
+    region = default_region(layout, inputs.gray_matter, inputs.cortex)
+    if definition["parcels"] is None:
+        regions = {"region": region}
+    else:
+        if inputs.parcels is None:
+            raise ValueError("A parcel set needs a parcel projector")
+        regions = {
+            name: np.asarray(mask, dtype=bool) & region
+            for name, mask in inputs.parcels(definition["parcels"], layout).items()
+        }
 
     select = definition["select"]
     selection_text = select["source"]
@@ -262,6 +304,7 @@ def participant_values(
                         "value": mean,
                         "locations": count,
                         "selected": int(selected.sum()),
+                        "cutoff": float(score[selected].min()) if selected.any() else math.nan,
                     }
                 )
     return _with_averages(rows, participant), weights_by_name, layout
@@ -288,9 +331,15 @@ def _with_averages(rows: list[dict], participant: str) -> list[dict]:
                 "value": float(np.mean(finite)) if finite else math.nan,
                 "locations": int(np.mean([row["locations"] for row in members])),
                 "selected": int(np.mean([row["selected"] for row in members])),
+                "cutoff": _finite_mean([row["cutoff"] for row in members]),
             }
         )
     return rows + averages
+
+
+def _finite_mean(values: list[float]) -> float:
+    finite = [value for value in values if math.isfinite(value)]
+    return float(np.mean(finite)) if finite else math.nan
 
 
 def write_table(path: Path, rows: list[dict], columns: tuple[str, ...]) -> None:
@@ -316,7 +365,7 @@ def read_table(path: Path) -> list[dict]:
     with Path(path).open(newline="") as stream:
         rows = list(csv.DictReader(stream, delimiter="\t"))
     for row in rows:
-        for key in ("value", "mean", "sd", "sem", "t", "dof", "p", "p_corrected"):
+        for key in ("value", "cutoff", "mean", "sd", "sem", "t", "dof", "p", "p_corrected"):
             if key in row:
                 row[key] = math.nan if row[key] == "n/a" else float(row[key])
     return rows
