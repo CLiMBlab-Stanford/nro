@@ -70,6 +70,7 @@ TASK_GUIDES = {
           nro def init [PATH]
           nro def migrate [PATH]
           nro def validate [PATH]
+          nro def clean [PATH]
 
         Use `nro def edit file RELATIVE` for definition types without a typed
         editor. Interactive edits publish when the editor writes the draft.

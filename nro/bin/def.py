@@ -254,6 +254,46 @@ def _list(args: argparse.Namespace) -> None:
         print("  ".join(row[column].ljust(widths[column]) for column in columns))
 
 
+def _clean(args: argparse.Namespace) -> None:
+    from nro.definitions.cleanup import find_clutter, remove_clutter
+    from nro.engine.cli import page_text
+
+    if args.json and not args.force and not args.dry_run:
+        raise ValueError("--json requires --force when clean is not a dry run")
+    root = _root(args.path)
+    with site.definition_write(root):
+        clutter = find_clutter(root, all_users=args.all_users)
+        if not args.json:
+            lines = [f"Planned definitions clean of {root}", ""]
+            lines += [f"  {item.kind:<20} {item.path}" for item in clutter] or ["  (nothing)"]
+            page_text("\n".join(lines) + "\n")
+        removed, kept = [], []
+        if clutter and not args.dry_run:
+            if not args.force and not confirm("Proceed with clean?"):
+                print("Clean cancelled.")
+                return
+            removed, kept = remove_clutter(root, clutter)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "store": str(root),
+                    "dry_run": args.dry_run,
+                    "planned": [{"path": str(i.path), "kind": i.kind} for i in clutter],
+                    "removed": [str(i.path) for i in removed],
+                    "kept": [str(i.path) for i in kept],
+                },
+                indent=2,
+            )
+        )
+    elif args.dry_run:
+        print(f"Would remove {len(clutter)} item(s).")
+    elif clutter:
+        print(f"Removed {len(removed)} item(s).")
+        for item in kept:
+            print(f"Kept {item.path}: in use or not removable with your permissions")
+
+
 def _parser(prog: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -284,6 +324,24 @@ def _parser(prog: str) -> argparse.ArgumentParser:
         command = commands.add_parser(action)
         command.add_argument("path", nargs="?", type=Path, help="Default: selected store")
         command.add_argument("--json", action="store_true")
+    clean = commands.add_parser(
+        "clean",
+        help="Remove edit locks, drafts, and other clutter left by editing tools",
+        description=(
+            "Remove idle edit locks, your editor drafts, notebook checkpoints, Python caches, "
+            "editor backups, and empty retired category folders. Managed definitions, "
+            "secrets, and Git metadata are never removed."
+        ),
+    )
+    clean.add_argument("path", nargs="?", type=Path, help="Default: selected store")
+    clean.add_argument(
+        "--all-users", action="store_true", help="Also remove other users' editor drafts"
+    )
+    clean.add_argument(
+        "-f", "--force", action="store_true", help="Proceed without interactive confirmation"
+    )
+    clean.add_argument("--dry-run", action="store_true")
+    clean.add_argument("--json", action="store_true")
     apply = commands.add_parser("apply", help="Publish one validated batch of local files")
     apply.add_argument(
         "--file", action="append", default=[], metavar="RELATIVE=FILE", help="Set one file"
@@ -334,6 +392,9 @@ def main(argv=None, *, prog="nro def"):
             return
         if args.action == "ls":
             _list(args)
+            return
+        if args.action == "clean":
+            _clean(args)
             return
         if args.action == "init":
             root, verb = _init(args)
