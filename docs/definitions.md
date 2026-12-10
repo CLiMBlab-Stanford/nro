@@ -426,6 +426,10 @@ place. A rollback journal lets a later run recover if publication is
 interrupted. The store stays human-readable, and its Git history shows the
 resulting changes. Commit them after review.
 
+A migration moves only managed files. When a category is retired, as `models/`
+was in schema 10, its edit locks and drafts stay behind. Run `nro def clean`
+to remove them.
+
 A development installation never migrates the shared store or a parent's
 private store. It may migrate only the private store selected for its own
 branch. Inherited stores must already match the installed schema. If one does

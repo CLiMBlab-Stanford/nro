@@ -219,3 +219,30 @@ nro def validate
 `nro def apply` publishes several local files in one validated transaction.
 See [definitions stores](../definitions.md) for store selection, schema
 migrations, and version control.
+
+## Remove editing clutter
+
+Editing leaves files beside the definitions. `nro def edit` keeps an edit lock
+next to each file it has edited, a failed or cancelled edit keeps its draft, and
+other tools may add notebook checkpoints or backups. Validation and migrations
+ignore these files, but they accumulate. `nro def clean` removes them:
+
+```bash
+nro def clean --dry-run
+nro def clean
+nro def clean --all-users --force
+```
+
+It lists what it will remove and asks for confirmation. `--force` skips the
+question, `--dry-run` only lists, and `--json` requires one of the two. It
+removes these items:
+
+- edit locks that no editor holds
+- your own editor drafts, or every user's drafts with `--all-users`
+- `.ipynb_checkpoints` and `__pycache__` folders, and backups ending in `~`
+- folders of retired categories, such as `models/`, once they are empty
+
+Managed definitions, `.definition-secrets`, and Git metadata are never removed.
+Items that another editor locks, or that your permissions cannot remove, are
+kept and reported. Like other writes, it acts on the selected store unless you
+pass a path.
