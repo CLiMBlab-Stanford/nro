@@ -23,7 +23,7 @@ def model_path(identifier: str, root: Path | None = None) -> Path:
     directories = (
         (Path(root),)
         if root is not None
-        else tuple(store / "models" for store in definitions_roots())
+        else tuple(store / "contrasts" for store in definitions_roots())
     )
     paths = [directory / parts[0] / f"{parts[1]}.yml" for directory in directories]
     for directory, path in zip(directories, paths, strict=True):
@@ -165,7 +165,7 @@ def _selected_models(
     roots = (
         (Path(root),)
         if root is not None
-        else tuple(store / "models" for store in definitions_roots())
+        else tuple(store / "contrasts" for store in definitions_roots())
     )
     if not any(directory.is_dir() for directory in roots):
         raise ValueError(

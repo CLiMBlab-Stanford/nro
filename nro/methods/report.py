@@ -34,7 +34,7 @@ from nro.methods.software import (
 from nro.methods.templates import MethodsTemplate, module_templates, render_template
 from nro.methods.writers import EXTENSIONS, WRITERS, tsv
 
-SUPPORTED_MODULES = ("anat", "func", "clean", "dynconn", "networks", "contrasts")
+SUPPORTED_MODULES = ("anat", "func", "clean", "dynconn", "networks", "contrasts", "froi")
 MANIFEST_SUFFIXES = {
     "anat": "_desc-preprocessAnat_manifest.json",
     "func": "_desc-preprocessFunc_manifest.json",
@@ -42,6 +42,7 @@ MANIFEST_SUFFIXES = {
     "dynconn": "_desc-dynamicConnectivity_manifest.yaml",
     "networks": "_desc-networks_manifest.yaml",
     "contrasts": "_desc-contrasts_manifest.json",
+    "froi": "_desc-froi_manifest.json",
 }
 RUN_COLUMNS = (*RUN_ENTITY_COLUMNS, "module", "field", "value")
 _ENTITY_NAMES = {

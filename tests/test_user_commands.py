@@ -1628,7 +1628,7 @@ def test_run_requests_each_selected_branch_across_projects(
 ) -> None:
     from nro.modules.contrasts import task_models
 
-    models = tmp_path / "config" / "models" / "langlocSN"
+    models = tmp_path / "config" / "contrasts" / "langlocSN"
     definition = "conditions: trial_type\ncontrasts:\n  S: {S: 1}\n"
     _write(models / "main.yml", "model_set: main\n" + definition)
     _write(models / "development.yml", "model_set: development\n" + definition)

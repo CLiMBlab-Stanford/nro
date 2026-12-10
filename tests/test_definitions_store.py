@@ -28,7 +28,8 @@ def test_create_has_only_generic_starters(tmp_path):
         site=1,
         configs=4,
         workflows=5,
-        models=0,
+        contrasts=0,
+        froi=0,
         event_ids=0,
         event_tsvs=0,
         markup=1,
@@ -47,7 +48,7 @@ def test_create_has_only_generic_starters(tmp_path):
     assert read_site_definition(root)[1]["servers"] == {}
     assert (root / "scanplans/parser.py").is_file()
     assert not (root / "scanplans/__pycache__").exists()
-    assert select_models(root=root / "models") == {}
+    assert select_models(root=root / "contrasts") == {}
 
 
 @pytest.mark.parametrize("existing", ["empty", "file", "symlink", "store"])
@@ -80,7 +81,7 @@ def test_ensure_reuses_without_changing_bytes(tmp_path):
         ("configs/clean/bad_clean.yml", "typo: 1\n", "typo"),
         ("configs/clean/bad.yaml", "{}\n", "filename"),
         ("workflows/bad_workflow.yml", "clean: absent\n", "absent"),
-        ("models/task/bad.yml", "confounds: [motion]\n", "Unsupported"),
+        ("contrasts/task/bad.yml", "confounds: [motion]\n", "Unsupported"),
         ("events/task/unindexed.tsv", "onset\tduration\n0\t1\n", "Unindexed"),
         ("bidsify/bad.yml", "{}\n", "requires:"),
     ],
@@ -134,18 +135,18 @@ def test_relocation_preserves_compiled_identities(definitions_fixture, tmp_path)
         assert a.fingerprint == b.fingerprint
         assert a.scientific_fingerprint == b.scientific_fingerprint
     assert scientific_model(
-        load_task_model("langlocSN/main", copied / "models")
-    ) == scientific_model(load_task_model("langlocSN/main", definitions_fixture / "models"))
+        load_task_model("langlocSN/main", copied / "contrasts")
+    ) == scientific_model(load_task_model("langlocSN/main", definitions_fixture / "contrasts"))
     (copied / ".git").mkdir()
     (copied / ".git/HEAD").write_text("ref: refs/heads/development\n")
-    assert validate_store(copied)["models"] == 1
+    assert validate_store(copied)["contrasts"] == 1
     assert first.resolve().fingerprint == second.resolve().fingerprint
 
 
 def test_cli_does_not_select_created_store(tmp_path, capsys):
     selected = site.definitions_root()
     main(["init", str(tmp_path / "store"), "--json"])
-    assert json.loads(capsys.readouterr().out)["models"] == 0
+    assert json.loads(capsys.readouterr().out)["contrasts"] == 0
     assert site.definitions_root() == selected
     main(["validate", str(tmp_path / "store")])
     assert "Validated" in capsys.readouterr().out
@@ -238,7 +239,7 @@ def test_setup_creates_selected_store_and_preserves_edits(tmp_path, monkeypatch)
     ]
     setup.main(args)
     assert not license_file.exists()
-    assert validate_store(root)["models"] == 0
+    assert validate_store(root)["contrasts"] == 0
     path = root / "configs/clean/development_clean.yml"
     update_store(root, {path.relative_to(root): b"standardize: false\n"})
     setup.main(args)

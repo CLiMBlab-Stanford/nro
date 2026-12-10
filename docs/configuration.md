@@ -27,7 +27,7 @@ which OSLOM requires. The named `dynconn-networks` workflow spells out the defau
 explicitly. Whichever source a configuration selects becomes a fixed
 dependency of the workflow.
 
-To create or change a definition, run `nro def edit MODULE ID` or
+To create or change a configuration, run `nro def edit module MODULE ID` or
 `nro def edit workflow ID`. The editor works on a draft and validates it before
 publishing. [Definition authoring](commands/authoring.md) covers local drafts
 and the safeguards on the shared store.

@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from nro.definitions.authoring import ANALYSIS_MODULES
 from nro.definitions.authoring import main as author
 from nro.definitions.editor import delete_definition, read_definition, review_definition
 from nro.definitions.migrations import (
@@ -24,7 +25,16 @@ from nro.definitions.store import CONFIGURATION_CLASSES, ConfigStore
 from nro.engine.cli import confirm
 from nro.site import configuration as site
 
-TYPED_KINDS = frozenset({"model", "workflow", "markup", *CONFIGURATION_CLASSES})
+TYPED_KINDS = frozenset({*ANALYSIS_MODULES, "module", "workflow", "markup"})
+KINDS = (*ANALYSIS_MODULES, "module", "workflow", "markup", "file")
+
+
+def _module_hint(kind: str, action: str, prog: str) -> str:
+    """Explain how to address a module that has no analysis definitions."""
+    return (
+        f"{kind} has no analysis definitions; use `{prog} {action} module {kind} ID` "
+        "for its module configuration"
+    )
 
 
 def _validate(root: Path) -> dict[str, int]:
@@ -153,9 +163,12 @@ def _source_label(store: ConfigStore, path: Path) -> str:
 def _definition_rows(kind: str, selector: str | None) -> list[dict[str, str]]:
     store = ConfigStore()
     rows: list[dict[str, str]] = []
-    if kind in CONFIGURATION_CLASSES:
-        if selector:
-            raise ValueError(f"{kind} listings do not take a selector")
+    if kind == "module":
+        if selector not in CONFIGURATION_CLASSES:
+            raise ValueError(
+                "Module listings require a module: " + ", ".join(CONFIGURATION_CLASSES)
+            )
+        kind = selector
         suffix = f"_{kind}.yml"
         identifiers = {"main"}
         for root in store.roots:
@@ -167,10 +180,10 @@ def _definition_rows(kind: str, selector: str | None) -> list[dict[str, str]]:
         for identifier in sorted(identifiers, key=lambda value: (value != "main", value)):
             path = store.configuration_path(kind, identifier)
             rows.append({"id": identifier, "source": _source_label(store, path)})
-    elif kind == "model":
+    elif kind in ANALYSIS_MODULES:
         seen: set[tuple[str, str]] = set()
         for root in store.roots:
-            for path in sorted((root / "models").glob("*/*.yml")):
+            for path in sorted((root / kind).glob("*/*.yml")):
                 key = (path.parent.name, path.stem)
                 if key in seen or (selector and key[0] != selector):
                     continue
@@ -227,11 +240,11 @@ def _list(args: argparse.Namespace) -> None:
         print(json.dumps(rows, indent=2))
         return
     columns = {
-        "model": ("analysis", "variant", "source"),
+        **{kind: ("analysis", "variant", "source") for kind in ANALYSIS_MODULES},
+        "module": ("id", "source"),
         "workflow": ("id", "source"),
         "markup": ("id", "source"),
         "file": ("path", "source"),
-        **{kind: ("id", "source") for kind in CONFIGURATION_CLASSES},
     }[args.kind]
     widths = {
         column: max(len(column.upper()), *(len(row[column]) for row in rows)) for column in columns
@@ -249,20 +262,23 @@ def _parser(prog: str) -> argparse.ArgumentParser:
             action,
             description=f"{action.capitalize()} a typed definition or store-relative file.",
             epilog=(
-                f"Run `{prog} {action} MODULE --help`, `{prog} {action} model --help`, "
-                f"or the corresponding workflow, markup, or file command for details."
+                f"`{prog} {action} MODULE ID [VARIANT]` addresses an analysis definition of "
+                f"{' or '.join(ANALYSIS_MODULES)}; `{prog} {action} module MODULE ID` addresses "
+                f"a module configuration. Run `{prog} {action} KIND --help` for details."
             ),
         )
         command.add_argument(
             "arguments",
             nargs=argparse.REMAINDER,
-            metavar="{MODULE,model,workflow,markup,file} ...",
+            metavar="{" + ",".join(KINDS) + "} ...",
         )
     listing = commands.add_parser("ls", help="List active definitions and their source layer")
+    listing.add_argument("kind", choices=KINDS)
     listing.add_argument(
-        "kind", choices=(*CONFIGURATION_CLASSES, "model", "workflow", "markup", "file")
+        "selector",
+        nargs="?",
+        help="The module for module listings, or an optional analysis for analysis listings",
     )
-    listing.add_argument("selector", nargs="?", help="Optional analysis label for model listings")
     listing.add_argument("--json", action="store_true")
     for action in ("init", "migrate", "validate"):
         command = commands.add_parser(action)
@@ -306,11 +322,10 @@ def main(argv=None, *, prog="nro def"):
             if kind in TYPED_KINDS:
                 author(args.action, [kind, *arguments], prog=f"{prog} {args.action}")
                 return
+            if kind in CONFIGURATION_CLASSES:
+                parser.error(_module_hint(kind, args.action, prog))
             if kind != "file":
-                parser.error(
-                    f"unknown definition type {kind!r}; choose a module or one of "
-                    "model, workflow, markup, file"
-                )
+                parser.error(f"unknown definition type {kind!r}; choose one of " + ", ".join(KINDS))
             file_args = _file_parser(args.action, f"{prog} {args.action} file").parse_args(
                 arguments
             )

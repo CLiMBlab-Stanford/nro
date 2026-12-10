@@ -15,6 +15,7 @@ microparcellation
 networks
 fcgradients
 contrasts
+froi
 ```
 
 ## How the modules fit together
@@ -35,6 +36,10 @@ first-level models to each run and summarizes the effects within each
 participant. Its work items are distinguished by model, space, and smoothing,
 and its run, session, and subject results go in separate output directories.
 
+`froi` reads published `contrasts` statmaps and `networks` maps. It selects
+locations within each participant, measures evaluation contrasts in them, and
+tests the values across participants at `node-dataset`.
+
 ## Defaults and outputs
 
 Each page includes the packaged starter YAML for its module, so the defaults
@@ -47,7 +52,7 @@ derives this label from the selected configuration and its upstream lineage.
 The label is not the workflow ID. The WORK directory uses the same layout for
 private files.
 
-All seven modules are packages under `nro.modules`, so each one can be run
+All nine processing modules are packages under `nro.modules`, so each one can be run
 directly with `python -m nro.modules.NAME`. Read
 [configuration](../configuration.md) and [the API](../api.md) before you add or
 change a module.

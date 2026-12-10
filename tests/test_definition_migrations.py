@@ -1,6 +1,7 @@
 """Definitions-store migration, integrity, and ownership tests."""
 
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -478,3 +479,32 @@ def test_group_maintenance_leaves_compliant_and_secret_paths_unchanged(tmp_path,
     ensure_group_maintainable(root)
     assert "narrow.toml" in changed
     assert stat.S_IMODE((root / ".definition-secrets/user-1/key").stat().st_mode) == 0o600
+
+
+def test_schema_ten_moves_models_into_contrasts(tmp_path):
+    root = create_store(tmp_path / "definitions")
+    model = root / "models/langloc/main.yml"
+    model.parent.mkdir(parents=True)
+    text = MANAGED_NOTICE + "contrasts:\n  S-N: S - N\n"
+    model.write_text(text)
+    (root / MANIFEST).write_text(_manifest_text(root, 9))
+
+    assert migrate_store(root)
+
+    assert (root / "contrasts/langloc/main.yml").read_text() == text
+    assert not (root / "models").exists()
+    assert (root / "froi").is_dir()
+
+
+def test_schema_ten_adds_analysis_directories_without_models(tmp_path):
+    root = create_store(tmp_path / "definitions")
+    shutil.rmtree(root / "contrasts")
+    shutil.rmtree(root / "froi")
+    (root / MANIFEST).write_text(_manifest_text(root, 9))
+
+    assert migrate_store(
+        root, validate=lambda candidate: validate_store(candidate, require_site=True)
+    )
+
+    assert (root / "contrasts").is_dir()
+    assert (root / "froi").is_dir()

@@ -1,7 +1,7 @@
 # Manage definitions
 
-Use `nro def` to create, edit, list, and remove the models, module
-configurations, workflows, and markup that processing reads. The same command
+Use `nro def` to create, edit, list, and remove the analysis definitions,
+module configurations, workflows, and markup that processing reads. The same command
 also initializes, migrates, and validates whole
 [definitions stores](../definitions.md). None of these operations open the
 registry or request scientific work.
@@ -11,20 +11,28 @@ registry or request scientific work.
 `nro def edit` opens an existing definition, or creates it if it is missing:
 
 ```bash
-nro def edit model newtask
-nro def edit model newtask alternative
-nro def edit clean alternative
+nro def edit contrasts newtask
+nro def edit contrasts newtask alternative
+nro def edit froi language
+nro def edit module clean alternative
 nro def edit workflow experiment
 nro def edit markup
 ```
 
 The arguments depend on the kind of definition:
 
-* Models take `ANALYSIS [VARIANT]`. The variant defaults to `main`.
-* Module configurations take `MODULE ID`. The modules are `anat`, `func`,
-  `clean`, `microparcellation`, `dynconn`, `networks`, and `contrasts`.
+* Analysis definitions take `MODULE ANALYSIS [VARIANT]`, and the variant
+  defaults to `main`. A module with analysis definitions runs a library of
+  them: `contrasts` runs [contrast definitions](../task-models.md), and `froi`
+  runs [fROI definitions](../modules/froi.md).
+* Module configurations take `module MODULE ID`. They set how a module runs,
+  and workflows select them by ID. Every module has one, including `contrasts`
+  and `froi`.
 * Workflows take one ID.
 * Markup takes an optional ID that defaults to `main`.
+
+For a module without analysis definitions, such as `clean`, `nro def edit clean
+ID` fails and names the `module` form.
 
 nro copies the definition to a private draft and opens it with `$VISUAL`, or
 `$EDITOR` if `$VISUAL` is unset. If neither is set, it tries `nano` and then
@@ -50,14 +58,14 @@ excluded from store validation.
 
 ## Start a new definition
 
-### Models
+### Contrast definitions
 
-When a model is missing, nro can infer a starting model from source BIDS
-events:
+When a contrast definition is missing, nro can infer a starting model from
+source BIDS events:
 
 ```bash
-nro def edit model language --task sentences pictures -P myproject -p 01 02
-nro def edit model newtask alternative --from newtask main
+nro def edit contrasts language --task sentences pictures -P myproject -p 01 02
+nro def edit contrasts newtask alternative --from newtask main
 ```
 
 By default, nro finds source BOLD runs whose task matches the analysis label
@@ -84,23 +92,39 @@ and one contrast per condition against the implicit baseline. Review the
 design before fitting it. Event discovery cannot tell whether a design is
 scientifically suitable or estimable.
 
-New models, whether inferred or copied with `--from`, have `model_set: []`.
-Add `model_set: main` if the model should be included in default requests.
+New contrast definitions, whether inferred or copied with `--from`, have
+`model_set: []`. Add `model_set: main` if the definition should be included in
+default requests.
 
-### Configs and workflows
+### fROI definitions
 
-A new config starts as an empty override, with the packaged `main` values shown
-in comments. Add only the values that should differ. `--from ID` copies another
-config of the same class instead:
+A new fROI definition starts from a template that selects locations from a
+network map and leaves the evaluation map for you to fill in:
 
 ```bash
-nro def edit clean another --from alternative
+nro def edit froi language
+nro def edit froi language strict --from language main
+```
+
+A draft from the template belongs to set `main`. A copy made with `--from` has
+`froi_set: []`, so add `froi_set: [main]` to include it in default requests.
+Validation rejects a definition whose output label collides with another one;
+see [fROI definitions](../modules/froi.md#definitions).
+
+### Module configurations and workflows
+
+A new module configuration starts as an empty override, with the packaged
+`main` values shown in comments. Add only the values that should differ.
+`--from ID` copies another configuration of the same module instead:
+
+```bash
+nro def edit module clean another --from alternative
 nro def edit workflow another --from experiment
 ```
 
-A new workflow draft lists every configuration class with `main` selected.
-Creating a config does not select it in any workflow, so edit a workflow to use
-it.
+A new workflow draft lists every module with its `main` configuration
+selected. Creating a configuration does not select it in any workflow, so edit
+a workflow to use it.
 
 ## Work with local files
 
@@ -108,8 +132,8 @@ it.
 opening an editor:
 
 ```bash
-nro def edit model newtask --events run1_events.tsv run2_events.tsv --output model.yml
-nro def edit clean alternative --output clean.yml
+nro def edit contrasts newtask --events run1_events.tsv run2_events.tsv --output model.yml
+nro def edit module clean alternative --output clean.yml
 ```
 
 The output path must be outside the definitions store and must not exist yet.
@@ -117,8 +141,8 @@ The output path must be outside the definitions store and must not exist yet.
 `--file` publishes a local file without opening an editor:
 
 ```bash
-nro def edit model newtask --file model.yml
-nro def edit clean alternative --file clean.yml
+nro def edit contrasts newtask --file model.yml
+nro def edit module clean alternative --file clean.yml
 ```
 
 Passing `--file` is itself the publication request, so no confirmation flag is
@@ -143,18 +167,18 @@ settings.
 that supplies each one:
 
 ```bash
-nro def ls anat
-nro def ls clean
-nro def ls model
-nro def ls model langlocSN
+nro def ls contrasts
+nro def ls contrasts langlocSN
+nro def ls froi
+nro def ls module clean
 nro def ls workflow
 nro def ls markup
 nro def ls file
 ```
 
-For models, an optional analysis label narrows the list. Config listings
-include the packaged `main` definitions even when the external store does not
-override them. Add `--json` for machine-readable output.
+For analysis definitions, an optional analysis label narrows the list. Module
+listings include the packaged `main` configuration even when the external store
+does not override it. Add `--json` for machine-readable output.
 
 ## Remove a definition
 
@@ -163,20 +187,21 @@ override them. Add `--json` for machine-readable output.
 registry records, or demand.
 
 ```bash
-nro def rm model spatialFIN main
-nro def edit model spatialFIN -P nptl
+nro def rm contrasts spatialFIN main
+nro def edit contrasts spatialFIN -P nptl
 
-nro def rm clean alternative
+nro def rm module clean alternative
 nro def rm workflow experiment
 nro def rm markup alternative
 ```
 
-The first pair of commands removes a model and then regenerates it from
-events.
+The first pair of commands removes a contrast definition and then regenerates
+it from events.
 
-Removing an external `main` override for a class restores the packaged
-defaults. If you remove a named config, nro reports the workflows that still
-select it, and validation blocks the removal while those references remain.
+Removing an external `main` override for a module restores the packaged
+defaults. If you remove a named configuration, nro reports the workflows that
+still select it, and validation blocks the removal while those references
+remain.
 
 Removal reports the location of a temporary recovery copy. Copy it elsewhere if
 you need it to survive temporary-file cleanup.

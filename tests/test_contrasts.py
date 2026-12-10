@@ -118,15 +118,15 @@ def test_multitask_model_selects_and_compiles_declared_source_tasks(
     assert compiled["Input"]["task"] == ["sentences", "pictures"]
     assert scientific_model(source)["tasks"] == ["sentences", "pictures"]
 
-    root = tmp_path / "definitions/models/language"
+    root = tmp_path / "definitions/contrasts/language"
     root.mkdir(parents=True)
     root.joinpath("main.yml").write_text(yaml.safe_dump(source), encoding="utf-8")
     monkeypatch.setattr(task_models, "definitions_roots", lambda: (tmp_path / "definitions",))
-    assert set(select_models(tasks=("pictures",), root=tmp_path / "definitions/models")) == {
+    assert set(select_models(tasks=("pictures",), root=tmp_path / "definitions/contrasts")) == {
         "language/main"
     }
-    assert not select_models(tasks=("language",), root=tmp_path / "definitions/models")
-    assert set(select_models(analyses=("language",), root=tmp_path / "definitions/models")) == {
+    assert not select_models(tasks=("language",), root=tmp_path / "definitions/contrasts")
+    assert set(select_models(analyses=("language",), root=tmp_path / "definitions/contrasts")) == {
         "language/main"
     }
     assert matches_work_item_selectors(
@@ -837,7 +837,7 @@ def task_store(tmp_path, monkeypatch):
         ("other", "main", ["experiment"]),
         ("other", "unassigned", []),
     ):
-        path = root / "models" / task / f"{variant}.yml"
+        path = root / "contrasts" / task / f"{variant}.yml"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(yaml.safe_dump({**source, "model_set": membership}))
     return root
@@ -861,9 +861,9 @@ def test_task_models_use_nearest_definition_in_inheritance_chain(task_store, tmp
     from nro.modules.contrasts import task_models
 
     child = tmp_path / "child"
-    (child / "models/langlocSN").mkdir(parents=True)
-    inherited = task_models.load_task_model("langlocSN/main", task_store / "models")
-    (child / "models/langlocSN/main.yml").write_text(
+    (child / "contrasts/langlocSN").mkdir(parents=True)
+    inherited = task_models.load_task_model("langlocSN/main", task_store / "contrasts")
+    (child / "contrasts/langlocSN/main.yml").write_text(
         yaml.safe_dump({**inherited, "description": "child"})
     )
     monkeypatch.setattr(
@@ -950,7 +950,7 @@ def test_model_membership_does_not_change_contract_or_configuration(task_store, 
         db.execute("UPDATE work_items SET artifact_state='fresh'")
     model = load_task_model("langlocSN/main")
     scientific = scientific_model(model)
-    path = task_store / "models/langlocSN/main.yml"
+    path = task_store / "contrasts/langlocSN/main.yml"
     path.write_text(
         yaml.safe_dump({**model, "model_set": ["experiment"], "description": "New description"})
     )
@@ -1251,7 +1251,7 @@ def test_invalid_unselected_development_model_does_not_block_main(task_store):
 
     from nro.modules.contrasts.task_models import select_models
 
-    path = task_store / "models/langlocSN/dev.yml"
+    path = task_store / "contrasts/langlocSN/dev.yml"
     path.write_text(yaml.safe_dump({"model_set": "dev", "not_implemented_yet": True}))
     assert set(select_models()) == {"langlocSN/main"}
     with pytest.raises(ValueError, match="Unsupported first-level model"):

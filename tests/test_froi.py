@@ -291,7 +291,7 @@ def _planning_fixture(tmp_path, monkeypatch):
     refresh_manifest(definitions)
     models = tmp_path / "store"
     write(
-        models / "models/language/main.yml",
+        models / "contrasts/language/main.yml",
         yaml.safe_dump(
             {
                 "model_set": "main",
