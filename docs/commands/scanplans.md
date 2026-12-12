@@ -45,18 +45,18 @@ stay installed.
 
 ### Google Drive
 
-For a Google Drive source, install the bidsification dependencies and choose
-one way to authenticate:
+For a Google Drive source in My Drive or a shared drive, install the
+bidsification dependencies and choose one way to authenticate:
 
 * Set `credential_env` to the name of an environment variable whose value is
   the path to an authorized-user or service-account credential JSON file.
 * Leave `credential_env` null and configure Google application-default
   credentials for the account that runs `nro bidsify`.
 
-nro requests read-only Drive access, walks the configured folder, and downloads
-only the selected file into a temporary directory for parsing. Google-native
-documents are exported as DOCX. Credentials and plan contents are not copied
-into ingestion records.
+nro requests read-only Drive access, walks the configured folder across My
+Drive and shared drives, and downloads only the selected file into a temporary
+directory for parsing. Google-native documents are exported as DOCX.
+Credentials and plan contents are not copied into ingestion records.
 
 ## Write the parser
 
