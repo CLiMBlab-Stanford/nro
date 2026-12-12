@@ -411,6 +411,15 @@ derived, discarded, and unsupported guesses are proposed as ignored. The wizard
 reports each of these and asks you to confirm or replace it. An override runs
 preparation again before conversion continues.
 
+One source acquisition may produce several NIfTI images. nro keeps each image
+as a separate review item. It assigns `echo` from consistent echo numbers or
+echo-time order, and assigns `part` when the metadata distinguishes magnitude,
+phase, real, or imaginary components. If the metadata does not establish a
+unique BIDS destination, review must supply distinct `run` or `acq` entities.
+Bidsification preserves these outputs; it does not combine or denoise echoes.
+Scientific planning rejects BOLD files with `echo` or `part` entities until a
+multi-echo and complex-component processing workflow is available.
+
 ### Vendor metadata enrichment
 
 Preparation keeps valid dcm2niix metadata and fills approved missing fields

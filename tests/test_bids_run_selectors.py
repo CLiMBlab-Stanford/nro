@@ -57,6 +57,18 @@ def test_missing_entity_can_be_selected_explicitly(tmp_path: Path) -> None:
     assert resolve_run(runs, parse_selectors(("dir=",))) == target
 
 
+@pytest.mark.parametrize("entity", ("echo-1", "part-mag", "echo-1_part-mag"))
+def test_functional_processing_rejects_echo_and_part_entities(tmp_path: Path, entity: str) -> None:
+    subject = tmp_path / "sub-01"
+    _bold(tmp_path, f"sub-01_task-rest_run-1_{entity}")
+
+    with pytest.raises(
+        ValueError,
+        match="multi-echo and complex-component processing must be implemented",
+    ):
+        discover_raw_runs(subject)
+
+
 def test_run_selectors_accept_comma_delimited_alternatives() -> None:
     selectors = parse_selectors(("task=rest,language", "run=1,2"))
 
