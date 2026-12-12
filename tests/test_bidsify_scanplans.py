@@ -117,6 +117,29 @@ def test_alignment_uses_type_and_phase_encoding_but_not_task():
     assert record["acquisitions"][1]["entities"]["task"] == "language"
 
 
+def test_alignment_counts_multiple_outputs_as_one_source_acquisition():
+    plan = scanplan_document(ScanPlan((ScanPlanRow(1, "bold", phase_encoding="j", task="rest"),)))
+    acquisitions = [
+        {
+            "id": f"bold-{echo}",
+            "source_id": "bold",
+            "datatype": "func",
+            "suffix": "bold",
+            "classification": {"bids_guess": ["func", "_task-rest_bold"]},
+            "metadata": {"SeriesNumber": 1, "PhaseEncodingDirection": "j"},
+            "entities": {"echo": str(echo)},
+        }
+        for echo in (1, 2, 3)
+    ]
+
+    alignment = align_scanplan(plan, acquisitions)
+    assert alignment["complete"] is True
+    record = {"scanplan": {"plan": plan, "alignment": None}, "acquisitions": acquisitions}
+    apply_scanplan(record)
+    assert all(item["entities"]["task"] == "rest" for item in record["acquisitions"])
+    assert all(item["scanplan_ordinal"] == 1 for item in record["acquisitions"])
+
+
 def test_alignment_reports_sequence_differences_without_guessing():
     plan = scanplan_document(ScanPlan((ScanPlanRow(1, "bold"),)))
     acquisitions = [

@@ -171,7 +171,14 @@ def _entities(answer: str) -> dict:
     if any(len(pair) != 2 for pair in pairs):
         raise ValueError("Use key=value for each entity")
     parsed = dict(pairs)
-    if len(parsed) != len(pairs) or set(parsed) - {"task", "run", "acq", "dir", "echo"}:
+    if len(parsed) != len(pairs) or set(parsed) - {
+        "task",
+        "run",
+        "acq",
+        "dir",
+        "echo",
+        "part",
+    }:
         raise ValueError("Use each supported entity at most once")
     for key, value in parsed.items():
         bids_label(value)
@@ -401,7 +408,7 @@ def wizard(store, record: dict, *, review_token: str) -> dict:
             if not item.get("entities_confirmed"):
                 while True:
                     entities = ask(
-                        "BIDS entities as key=value (task/run/acq/dir/echo); s to defer",
+                        "BIDS entities as key=value (task/run/acq/dir/echo/part); s to defer",
                         " ".join(f"{k}={v}" for k, v in item["entities"].items()),
                     )
                     try:
