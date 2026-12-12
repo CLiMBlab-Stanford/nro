@@ -243,6 +243,8 @@ def drive_files(url: str, *, credential_env: str | None = None) -> tuple[ScanPla
                     .list(
                         q=f"'{folder}' in parents and trashed = false",
                         fields="nextPageToken,files(id,name,mimeType,modifiedTime,md5Checksum)",
+                        supportsAllDrives=True,
+                        includeItemsFromAllDrives=True,
                         pageToken=token,
                         pageSize=1000,
                     )
@@ -318,7 +320,10 @@ def materialize_scanplan(config: dict, candidate: ScanPlanFile) -> Iterator[Path
                 )
                 target = target.with_suffix(extension)
             else:
-                request = service.files().get_media(fileId=candidate.id)
+                request = service.files().get_media(
+                    fileId=candidate.id,
+                    supportsAllDrives=True,
+                )
             with target.open("wb") as stream:
                 downloader = MediaIoBaseDownload(stream, request)
                 done = False
