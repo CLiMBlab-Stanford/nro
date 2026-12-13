@@ -145,10 +145,10 @@ release their workers while they wait.
    suggested `TASK/VARIANT` from the [standard event store](../event-files.md),
    or supply an events TSV and confirm that it contains no identifying text.
    For each BOLD acquisition, the wizard also asks for an SBRef and a pair of
-   opposite-encoding fieldmaps. Numbered candidates must have compatible
-   geometry, encoding, and readout time. You may answer `none`. Type `skip` to
-   leave the session for later or `q` to exit. Decisions you have completed
-   stay saved.
+   opposite-encoding fieldmaps. SBRef candidates must have matching geometry
+   and phase encoding. Their readout times may differ. Fieldmap pairs must also
+   have matching readout times. You may answer `none`. Type `skip` to leave the
+   session for later or `q` to exit. Decisions you have completed stay saved.
 5. **Organize and validate.** A worker organizes the sanitized images with
    dcm2bids, writes the reviewed reference associations, removes dcm2bids'
    temporary output, and runs the validator. If validation fails, the session
