@@ -625,7 +625,11 @@ def test_inspect_is_metadata_only(ingestion):
 def test_real_dcm2bids_organizes_sanitized_nifti(ingestion, monkeypatch, pending):
     pytest.importorskip("dcm2bids")
     registry, store, row = ingestion
-    row["config"]["validator"] = ["true"]
+
+    def validate(arguments):
+        assert not (Path(arguments[-1]) / "tmp_dcm2bids").exists()
+
+    monkeypatch.setattr("nro.bidsify.stages.command", validate)
     if pending:
         row = pending_request(store, row["config"])
     row["stage"] = "convert"
@@ -663,6 +667,7 @@ def test_real_dcm2bids_organizes_sanitized_nifti(ingestion, monkeypatch, pending
     result = convert(row)
     assert result["state"] == "awaiting_approval"
     assert any(name.endswith("_bold.nii.gz") for name in result["output_hashes"])
+    assert not (Path(row["config"]["staging"]) / row["id"] / "bids" / "tmp_dcm2bids").exists()
     assert not (registry.paths.bids_root / "demo").exists()
     if pending:
         row.update(result)
