@@ -15,7 +15,7 @@ from nro.bidsify.config import identifier, load_config
 from nro.bidsify.errors import BidsificationError
 from nro.bidsify.images import extract, sanitize_image, secure_directory
 from nro.bidsify.publication import approval_snapshot, inventory, publish
-from nro.bidsify.review import compatible, validate_events
+from nro.bidsify.review import compatible, compatible_sbref, validate_events
 from nro.bidsify.stages import convert, run_stage
 from nro.bidsify.store import IngestionStore
 from nro.orchestration.registry import Registry
@@ -598,6 +598,33 @@ def test_explicit_reference_compatibility():
     assert not compatible(a, b)
     b["metadata"]["TotalReadoutTime"] = 0.1
     assert not compatible(a, b, opposite=True)
+
+
+def test_sbref_compatibility_allows_different_or_missing_readout_time():
+    metadata = {
+        "PhaseEncodingDirection": "j",
+        "TotalReadoutTime": 0.07006,
+        "_shape": [2, 2, 2, 10],
+        "_affine": np.eye(4).tolist(),
+    }
+    bold = {"metadata": metadata}
+    sbref = {"metadata": {**metadata, "TotalReadoutTime": 0.06716, "_shape": [2, 2, 2]}}
+
+    assert compatible_sbref(bold, sbref)
+    sbref["metadata"].pop("TotalReadoutTime")
+    assert compatible_sbref(bold, sbref)
+
+
+def test_sbref_compatibility_still_requires_matching_encoding_and_geometry():
+    metadata = {
+        "PhaseEncodingDirection": "j",
+        "_shape": [2, 2, 2],
+        "_affine": np.eye(4).tolist(),
+    }
+    bold = {"metadata": metadata}
+
+    assert not compatible_sbref(bold, {"metadata": {**metadata, "PhaseEncodingDirection": "j-"}})
+    assert not compatible_sbref(bold, {"metadata": {**metadata, "_shape": [3, 2, 2]}})
 
 
 def test_status_lists_pending_without_flywheel(ingestion, capsys):
