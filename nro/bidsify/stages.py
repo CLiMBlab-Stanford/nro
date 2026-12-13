@@ -17,6 +17,15 @@ from .publication import inventory, publish
 from .review import issues
 
 
+def _remove_dcm2bids_temporary_output(bids: Path) -> None:
+    temporary = bids / "tmp_dcm2bids"
+    if not temporary.exists() and not temporary.is_symlink():
+        return
+    if temporary.is_symlink() or not temporary.is_dir():
+        raise BidsificationError("dcm2bids temporary output is not a directory")
+    shutil.rmtree(temporary)
+
+
 def prefix(record: dict, item: dict) -> str:
     """Build a BIDS prefix from the approved acquisition entities."""
     entities = {
@@ -143,6 +152,7 @@ def convert(record: dict) -> dict:
         bids / "dataset_description.json",
         json.dumps({"Name": record["project"], "BIDSVersion": "1.11.0", "DatasetType": "raw"}),
     )
+    _remove_dcm2bids_temporary_output(bids)
     command([*record["config"]["validator"], str(bids)])
     from importlib.metadata import version
 

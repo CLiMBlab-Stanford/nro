@@ -150,8 +150,9 @@ release their workers while they wait.
    leave the session for later or `q` to exit. Decisions you have completed
    stay saved.
 5. **Organize and validate.** A worker organizes the sanitized images with
-   dcm2bids, writes the reviewed reference associations, and runs the
-   validator. If validation fails, the session cannot be approved.
+   dcm2bids, writes the reviewed reference associations, removes dcm2bids'
+   temporary output, and runs the validator. If validation fails, the session
+   cannot be approved.
 6. **Approve.** The next invocation lists the validated files with their
    SHA-256 hashes. Approve those exact files, edit your decisions, or leave the
    session staged. A worker publishes only after approval, and only after it
