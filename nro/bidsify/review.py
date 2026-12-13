@@ -32,8 +32,8 @@ def event_candidates(config: dict, task: str) -> tuple[list[EventFile], list[str
     return entries, paths
 
 
-def compatible(first: dict, second: dict, *, opposite: bool = False) -> bool:
-    """Check EPI geometry and encoding before proposing a reference association."""
+def _compatible_epi_geometry(first: dict, second: dict, *, opposite: bool = False) -> bool:
+    """Check whether two EPI images share geometry and the requested encoding polarity."""
     a, b = first.get("metadata", {}), second.get("metadata", {})
     pa, pb = a.get("PhaseEncodingDirection"), b.get("PhaseEncodingDirection")
     if pa not in {"i", "i-", "j", "j-", "k", "k-"} or pb is None:
@@ -45,6 +45,19 @@ def compatible(first: dict, second: dict, *, opposite: bool = False) -> bool:
         return False
     if not np.allclose(a["_affine"], b["_affine"], atol=1e-3, rtol=0):
         return False
+    return True
+
+
+def compatible_sbref(bold: dict, sbref: dict) -> bool:
+    """Check geometry and encoding before proposing an SBRef association."""
+    return _compatible_epi_geometry(bold, sbref)
+
+
+def compatible(first: dict, second: dict, *, opposite: bool = False) -> bool:
+    """Check geometry, encoding, and readout time for a fieldmap association."""
+    if not _compatible_epi_geometry(first, second, opposite=opposite):
+        return False
+    a, b = first.get("metadata", {}), second.get("metadata", {})
     if "TotalReadoutTime" not in a or "TotalReadoutTime" not in b:
         return False
     return bool(np.isclose(a["TotalReadoutTime"], b["TotalReadoutTime"], atol=1e-6, rtol=0))
@@ -101,7 +114,7 @@ def issues(record: dict, *, prepared: bool) -> list[str]:
                         ref is None
                         or ref.get("scanplan_include") is False
                         or ref["suffix"] != "sbref"
-                        or not compatible(item, ref)
+                        or not compatible_sbref(item, ref)
                     ):
                         unresolved.append(f"{name}: incompatible SBRef")
                     if item["sbref"] in used_sbrefs:
@@ -451,7 +464,7 @@ def wizard(store, record: dict, *, review_token: str) -> dict:
                 for a in record["acquisitions"]
                 if a.get("scanplan_include") is not False
                 and a["suffix"] == "sbref"
-                and compatible(item, a)
+                and compatible_sbref(item, a)
             ]
             answer = _references("SBRef number", refs, [item.get("sbref")], count=1)
             if answer is not None:
