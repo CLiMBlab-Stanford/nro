@@ -110,6 +110,20 @@ dependency, output, or explicit processing field.
 The contract covers the artifact that the whole work item promises. Each
 concrete file or atomic directory in that artifact is a product.
 
+A recorded scientific contract cites each upstream work item by its logical
+work-item key, the stable key above without the registry prefix that a
+development branch adds to its own rows. A path inside an upstream artifact is
+recorded as that key and the path relative to the artifact root. A contract
+never holds a hash of a parent's contract, so a release that changes how a
+parent's contract is normalized leaves its consumers fresh. A scientific change
+to a parent changes the parent's own contract, which makes the parent stale,
+and dependency propagation then makes every consumer stale. A consumer also
+becomes stale when a parent publishes a new generation, even one with identical
+files; `nro freshen` re-attests such a consumer. Before nro reuses an artifact
+from another branch, it compares an ancestry fingerprint that combines the
+artifact's contract with the contracts of all its ancestors. The running code
+computes it from the recorded contracts and never stores it.
+
 Modules may normalize their processing specification before comparison. For
 example, `contrasts` uses a
 [canonical compiled model definition](task-models.md#model-edits-and-freshness),

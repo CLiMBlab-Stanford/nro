@@ -9,9 +9,8 @@ from pathlib import Path
 
 from nro.engine.io import atomic_write_json, file_sha256
 from nro.orchestration.artifact_records import inventory
-from nro.orchestration.artifact_resolution import scientific_contract_fingerprint
 from nro.orchestration.branch_purge import token
-from nro.orchestration.branch_reconciliation import candidates_locked
+from nro.orchestration.branch_reconciliation import branch_closures, candidates_locked
 from nro.orchestration.branch_store import BranchStore
 from nro.orchestration.completion_records import completion_record
 from nro.orchestration.control_paths import ControlPaths
@@ -81,10 +80,7 @@ def preview(
             for project in {rows[key]["project"] for key in ids}
             for candidate in candidates_locked(db, project)
         ]
-        contracts = {
-            row["work_item_id"]: json.loads(row["scientific_contract_json"])
-            for row in db.execute("SELECT * FROM branch_work_items WHERE registry_id=?", (owner,))
-        }
+        contracts = branch_closures(db, owner)
         items = []
         for work_item_id in sorted(ids):
             row = rows[work_item_id]
@@ -92,8 +88,7 @@ def preview(
                 candidate
                 for candidate in candidates
                 if candidate.branch == source
-                and scientific_contract_fingerprint(candidate.contract)
-                == scientific_contract_fingerprint(contracts[work_item_id])
+                and candidate.contract_fingerprint == contracts[work_item_id]
             ]
             if len(matches) > 1:
                 raise ValueError("Ambiguous matching source artifacts")

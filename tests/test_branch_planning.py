@@ -4,7 +4,11 @@ from dataclasses import replace
 
 import pytest
 
-from nro.orchestration.artifact_resolution import ArtifactCandidate, scientific_contracts
+from nro.orchestration.artifact_resolution import (
+    ArtifactCandidate,
+    requested_closures,
+    scientific_contracts,
+)
 from nro.orchestration.branch_planning import resolve_branch_plan
 from nro.orchestration.branches import BranchPaths, BranchRecord, BranchTopology
 from nro.orchestration.contracts import WorkItemSpec
@@ -55,8 +59,15 @@ def candidate(paths, graph, key="parent", branch="main", *, fresh=True):
     root = owner.output_project("demo") / "derivatives" / key
     root.mkdir(parents=True, exist_ok=True)
     (root / "sub-01_result.nii").write_text("result")
+    contracts = scientific_contracts(graph)
     return ArtifactCandidate(
-        branch, "producer:" + key, scientific_contracts(graph)[key], 7, root, {"fresh": fresh}
+        branch,
+        "producer:" + key,
+        contracts[key],
+        7,
+        root,
+        {"fresh": fresh},
+        requested_closures(contracts)[key],
     )
 
 

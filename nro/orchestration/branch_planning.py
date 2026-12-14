@@ -7,6 +7,7 @@ from typing import Callable, Mapping, Sequence
 
 from nro.orchestration.artifact_resolution import (
     ArtifactCandidate,
+    requested_closures,
     scientific_contracts,
     select_artifact,
 )
@@ -105,6 +106,7 @@ def resolve_branch_plan(
             isinstance(value, dict) for value in contracts.values()
         ):
             raise ValueError("Precompiled contracts must cover the requested graph")
+    closures = requested_closures(contracts)
     covered: set[str] = set()
     pending = [parent for key in terminals for parent in by_key[key].dependencies]
     while pending:
@@ -136,7 +138,13 @@ def resolve_branch_plan(
             return validate(candidate)
 
         selected[key] = select_artifact(
-            topology, paths.branch, contracts[key], candidates, validate=valid, inherit=inherit
+            topology,
+            paths.branch,
+            contracts[key],
+            candidates,
+            validate=valid,
+            inherit=inherit,
+            expected=closures[key],
         )
         if selected[key] is None:
             pending.extend(spec.dependencies)

@@ -22,6 +22,106 @@ def scientific_contract_fingerprint(contract: Mapping) -> str:
     return fingerprint(value)
 
 
+def parent_citation(key: str) -> str:
+    """Return the identity by which a scientific contract cites a parent work item.
+
+    A citation is the parent's logical work-item key. A development registry
+    stores its own rows as ``<registry ID>:<logical key>``; the registry prefix
+    is storage identity and is removed. A logical key is ``<module>:<digest>``.
+    """
+    parts = key.split(":")
+    return ":".join(parts[-2:]) if len(parts) > 2 else key
+
+
+def is_identity_citation(value: object) -> bool:
+    """Return whether a recorded citation names a parent rather than hashing it.
+
+    Before scheduler schema 30, a citation was a bare 64-character hexadecimal
+    contract fingerprint. Any other string is a work-item key.
+    """
+    return isinstance(value, str) and not (
+        len(value) == 64 and all(character in "0123456789abcdef" for character in value)
+    )
+
+
+def has_legacy_citations(contracts: Mapping[str, Mapping]) -> bool:
+    """Return whether any contract still cites a parent by contract fingerprint."""
+    return any(
+        not is_identity_citation(value)
+        for contract in contracts.values()
+        for value in (
+            *contract.get("dependencies", ()),
+            *(entry["artifact"] for entry in contract.get("inputs", ()) if "artifact" in entry),
+        )
+    )
+
+
+def without_legacy_contracts(payload: dict) -> dict:
+    """Drop precompiled contracts that cite parents by contract fingerprint.
+
+    A request compiled before scheduler schema 30 carries such contracts. The
+    caller then compiles the stored specifications with the running code.
+    """
+    contracts = payload.get("contracts")
+    if isinstance(contracts, dict) and has_legacy_citations(contracts):
+        return dict(payload, contracts=None)
+    return payload
+
+
+def closure_fingerprint(local: str, parents: Mapping[str, str | None]) -> str:
+    """Combine a contract's own fingerprint with the closure fingerprints of its parents."""
+    return fingerprint({"contract": local, "parents": dict(sorted(parents.items()))})
+
+
+def scientific_closure_fingerprints(
+    contracts: Mapping[str, Mapping],
+    *,
+    local: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Fingerprint each contract together with the science of all its ancestors.
+
+    ``contracts`` is keyed by logical work-item key and each contract cites
+    its parents by that key. The result changes when any ancestor's canonical
+    contract changes, so it decides whether two artifacts on different
+    branches are scientifically equivalent. It is computed by the running
+    code and never stored. ``local`` may supply precomputed
+    ``scientific_contract_fingerprint`` values. A parent outside ``contracts``
+    contributes no fingerprint, so its consumer matches nothing that has one.
+    """
+    local = dict(local or {})
+    result: dict[str, str] = {}
+
+    def visit(key: str, active: tuple[str, ...]) -> str:
+        if key in result:
+            return result[key]
+        if key in active:
+            raise ValueError("Scientific contracts cite one another cyclically")
+        contract = contracts[key]
+        own = local.get(key) or scientific_contract_fingerprint(contract)
+        parents = {
+            str(parent): (visit(str(parent), (*active, key)) if parent in contracts else None)
+            for parent in contract.get("dependencies", ())
+        }
+        result[key] = closure_fingerprint(own, parents)
+        return result[key]
+
+    for key in contracts:
+        visit(key, ())
+    return result
+
+
+def requested_closures(contracts: Mapping[str, Mapping]) -> dict[str, str]:
+    """Return closure fingerprints for requested contracts keyed by work-item key.
+
+    Requested keys may carry a development registry prefix; contracts cite
+    logical keys.
+    """
+    closures = scientific_closure_fingerprints(
+        {parent_citation(key): contract for key, contract in contracts.items()}
+    )
+    return {key: closures[parent_citation(key)] for key in contracts}
+
+
 @cache
 def fingerprint_canonicalization() -> str:
     """Identify the code that canonicalizes scientific contracts.
@@ -139,18 +239,22 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
 
     Output members retain their relative paths. Direct source/resource paths
     remain exact. Paths inside a declared upstream artifact become references
-    to the canonical fingerprint of that producer's scientific contract and
-    a relative member. No arbitrary
-    path prefix, processing field, or dependency is discarded.
+    to that producer's logical work-item key and a relative member. No
+    arbitrary path prefix, processing field, or dependency is discarded.
+
+    A contract cites its parents by identity, not by a hash of their
+    contracts, so a compatible change to how a parent's contract is
+    canonicalized never changes its consumers. A scientific change to a
+    parent changes the parent's own contract, which makes the parent and
+    every consumer stale. Use ``scientific_closure_fingerprints`` to compare
+    whole ancestries.
     """
     by_key = {item.key: item for item in work_items}
     if len(by_key) != len(work_items):
         raise ValueError("Work-item graph contains duplicate keys")
     validate_output_ownership(work_items)
     result: dict[str, dict] = {}
-    # Children cite a parent by its canonical fingerprint, so a compatible
-    # migration of the parent's stored form does not change the child.
-    references: dict[str, str] = {}
+    references = {key: parent_citation(key) for key in by_key}
     logical_paths: dict[Path, str] = {}
 
     def logical(path: Path) -> str:
@@ -206,9 +310,15 @@ def scientific_contracts(work_items: Sequence[WorkItemSpec]) -> dict[str, dict]:
                 },
                 "processing": dict(spec.contract.processing),
             }
-            references[key] = scientific_contract_fingerprint(result[key])
             pending.remove(key)
     return result
+
+
+def _standalone_closure(contract: Mapping) -> str | None:
+    """Return the closure fingerprint of a contract without parents, else None."""
+    if contract.get("dependencies"):
+        return None
+    return closure_fingerprint(scientific_contract_fingerprint(contract), {})
 
 
 @dataclass(frozen=True)
@@ -221,6 +331,9 @@ class ArtifactCandidate:
     generation: int
     root: Path
     evidence: Mapping
+    # The closure fingerprint of the artifact's recorded ancestry; see
+    # ``scientific_closure_fingerprints``. None is valid only for a contract
+    # without parents.
     contract_fingerprint: str | None = None
 
 
@@ -232,23 +345,28 @@ def select_artifact(
     *,
     validate: Callable[[ArtifactCandidate], bool],
     inherit: bool = True,
+    expected: str | None = None,
 ) -> ArtifactCandidate | None:
     """Choose the nearest scientifically compatible, currently validated artifact.
 
     A stale local artifact does not hide a fresh ancestor. Siblings and descendants
     are never eligible. Validation must check current output and input evidence;
     a saved success flag alone is not sufficient. None means compute locally.
+
+    Candidates match by closure fingerprint. ``expected`` is the requested
+    contract's closure fingerprint; without it, only a contract without
+    parents can match.
     """
-    expected = scientific_contract_fingerprint(contract)
+    if expected is None:
+        expected = _standalone_closure(contract)
+    if expected is None:
+        return None
     for owner in topology.ancestors(branch, inherit=inherit):
         eligible = [
             candidate
             for candidate in candidates
             if candidate.branch == owner
-            and (
-                candidate.contract_fingerprint
-                or scientific_contract_fingerprint(candidate.contract)
-            )
+            and (candidate.contract_fingerprint or _standalone_closure(candidate.contract))
             == expected
             and validate(candidate)
         ]
