@@ -263,6 +263,14 @@ rejected too.
 For each accepted item, `freshen` moves output timestamps past those of the
 validated inputs and rebinds the completion records to the current upstream
 generations. It does not advance artifact generations or change file contents.
+
+An item can also be recorded as stale while its artifacts still validate as
+fresh under the current assessment, for example after an admission compared
+contracts incorrectly. The preview lists such an item as `REATTEST`, and
+`freshen` records the current assessment for it without touching any file.
+Run `freshen` before hotfixes that rewrite ownership receipts, so that they
+see the corrected states.
+
 Use it only to correct a wrong invalidation. After a scientific change, rerun
 the work instead. A release that only changes how a parent's contract is
 normalized does not invalidate its consumers, because contracts cite parents by
@@ -452,10 +460,17 @@ artifact. Anything else is left unchanged, and that consumer becomes stale at
 its next admission, as before. The migration keeps each replaced contract.
 This hotfix then rewrites each ownership receipt whose citations equal a
 replaced form of the same work item, writing receipts before it discards the
-replaced forms. It skips work items with an active attempt and receipts that
+replaced forms. A receipt can be older than every replaced form, when an
+admission before the migration rewrote the registry contract without writing a
+new receipt. Since 0.67.1, such a receipt is converted when the migration's
+rules identify each parent it cites from the current registry and the result
+equals the registry's citations. It skips work items with an active attempt and receipts that
 changed after the preview, and keeps the replaced forms of any work item whose
 receipt it could not locate or read, so a later run can retry them. It recomputes nothing and changes no work-item state. Run it
-after installing the release that brings schema 30:
+after installing the release that brings schema 30. If an earlier admission
+marked valid work stale, run `nro freshen` for that work first, because a
+receipt whose parent is not fresh can only be matched by a recorded parent
+fingerprint:
 
 ```bash
 nro hotfix v0670-identity-parent-receipts -P PROJECT --dry-run

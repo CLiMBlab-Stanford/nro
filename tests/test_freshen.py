@@ -94,6 +94,7 @@ def test_preview_accepts_only_unchanged_stale_descendants(monkeypatch, tmp_path:
             "project": "demo",
             "participant": "01",
             "module": "anat",
+            "artifact_state": "fresh",
             "entities_json": "{}",
             "input_paths_json": json.dumps([str(raw)]),
         },
@@ -102,6 +103,7 @@ def test_preview_accepts_only_unchanged_stale_descendants(monkeypatch, tmp_path:
             "project": "demo",
             "participant": "01",
             "module": "func",
+            "artifact_state": "stale",
             "entities_json": "{}",
             "input_paths_json": "[]",
         },
@@ -264,3 +266,87 @@ def test_execute_rolls_back_interrupted_timestamp_repair(monkeypatch, tmp_path: 
     assert database.execute("SELECT mtime_ns FROM artifacts WHERE id=1").fetchone()[0] == original
     assert database.execute("SELECT COUNT(*) FROM artifact_mutations").fetchone()[0] == 0
     assert not list((tmp_path / ".nro/shared/freshening").glob("*.json"))
+
+
+def _reattest_preview(monkeypatch, tmp_path: Path, state: str, recorded: str) -> dict:
+    work_items = (
+        {
+            "id": 1,
+            "project": "demo",
+            "participant": "01",
+            "module": "func",
+            "artifact_state": recorded,
+            "entities_json": "{}",
+            "input_paths_json": "[]",
+        },
+    )
+    snapshot = AssessmentSnapshot(tmp_path, tmp_path / ".nro", work_items, (), (), (), (), ())
+    report = AssessmentReport(
+        snapshot.fingerprint,
+        (
+            {
+                "id": 1,
+                "state": state,
+                "reason": "valid",
+                "contract": None,
+                "command": None,
+                "inputs": None,
+            },
+        ),
+    )
+    rows = [{**work_items[0], "directory_label": "main-abc", "purge_token": "token-1"}]
+    monkeypatch.setattr(
+        freshen, "branch_snapshot", lambda *_args, **_kwargs: {"branch": "main", "rows": rows}
+    )
+    monkeypatch.setattr(freshen, "capture_assessment", lambda *_args, **_kwargs: snapshot)
+    monkeypatch.setattr(freshen, "evaluate_assessment", lambda *_args, **_kwargs: report)
+    return {"snapshot": snapshot, "report": report}
+
+
+def test_preview_reattests_valid_artifact_recorded_as_stale(monkeypatch, tmp_path: Path) -> None:
+    _reattest_preview(monkeypatch, tmp_path, "fresh", "stale")
+    registry = SimpleNamespace(paths=SimpleNamespace(control=tmp_path / ".nro"))
+
+    result = freshen.preview(registry, checkout=tmp_path, site_values={}, selection={})
+
+    assert [(item["action"], item["reason"]) for item in result["items"]] == [
+        ("reattest", "Artifact validates as fresh; recorded as stale")
+    ]
+    assert (result["reattest"], result["retained"], result["freshen"]) == (1, 0, 0)
+
+
+def test_execute_publishes_reattested_assessment(monkeypatch, tmp_path: Path) -> None:
+    captured = _reattest_preview(monkeypatch, tmp_path, "fresh", "stale")
+    registry = SimpleNamespace(paths=SimpleNamespace(control=tmp_path / ".nro"))
+    approved = freshen.preview(registry, checkout=tmp_path, site_values={}, selection={})
+    published = []
+    monkeypatch.setattr(
+        freshen,
+        "apply_assessment",
+        lambda _registry, snapshot, report: published.append((snapshot, report)),
+    )
+
+    result = freshen.execute(
+        registry, checkout=tmp_path, site_values={}, selection={}, approved=approved
+    )
+
+    assert (result["executed"], result["reattested"]) == (0, 1)
+    assert published == [(captured["snapshot"], captured["report"])]
+
+
+def test_execute_refuses_reattest_when_revalidation_fails(monkeypatch, tmp_path: Path) -> None:
+    _reattest_preview(monkeypatch, tmp_path, "fresh", "stale")
+    registry = SimpleNamespace(paths=SimpleNamespace(control=tmp_path / ".nro"))
+    approved = freshen.preview(registry, checkout=tmp_path, site_values={}, selection={})
+    monkeypatch.setattr(freshen, "preview", lambda *_args, **_kwargs: approved)
+    _reattest_preview(monkeypatch, tmp_path, "stale", "stale")
+    monkeypatch.setattr(
+        freshen,
+        "apply_assessment",
+        lambda *_args: pytest.fail("a failed revalidation must not publish"),
+    )
+
+    with pytest.raises(ValueError, match="review a new preview"):
+        freshen.execute(
+            registry, checkout=tmp_path, site_values={}, selection={}, approved=approved
+        )
