@@ -6,8 +6,10 @@ from pathlib import Path
 from nro.orchestration.artifact_resolution import (
     ArtifactCandidate,
     fingerprint_canonicalization,
+    requested_closures,
     scientific_contract_fingerprint,
     scientific_contracts,
+    without_legacy_contracts,
 )
 from nro.orchestration.branch_planning import resolve_branch_plan
 from nro.orchestration.branch_store import BranchStore
@@ -101,16 +103,28 @@ def _reconstructed_candidates(
                 )
             )
         contracts = scientific_contracts(specs)
-    candidates = []
-    for row in rows:
-        if fresh_only and not (row["artifact_state"] == "fresh" and row["current_generation"] >= 0):
-            continue
-        contract = (
+    decoded = {
+        row["id"]: (
             json.loads(row["scientific_contract_json"])
             if row["scientific_contract_json"]
             else contracts[row["work_item_key"]]
         )
-        contract_fingerprint = scientific_contract_fingerprint(contract)
+        for row in rows
+    }
+    closures = _project_closures(
+        db,
+        project,
+        {
+            work_item_id: scientific_contract_fingerprint(value)
+            for work_item_id, value in decoded.items()
+        },
+    )
+    candidates = []
+    for row in rows:
+        if fresh_only and not (row["artifact_state"] == "fresh" and row["current_generation"] >= 0):
+            continue
+        contract = decoded[row["id"]]
+        contract_fingerprint = closures[row["id"]]
         if contract_fingerprints is not None and contract_fingerprint not in contract_fingerprints:
             continue
         candidates.append(
@@ -160,6 +174,63 @@ def _candidate(row, fingerprint: str) -> ArtifactCandidate:
     )
 
 
+def _project_closures(db, project: str, local: dict[int, str]) -> dict[int, str]:
+    """Return the closure fingerprint of each project work item with a local fingerprint.
+
+    Each work item's parents are its recorded dependency edges, keyed by the
+    parent's logical key as the contracts cite it.
+    """
+    from nro.orchestration.artifact_resolution import closure_fingerprint, parent_citation
+
+    parents: dict[int, list[tuple[int, str]]] = {}
+    for row in db.execute(
+        """SELECT d.work_item_id,d.upstream_work_item_id,
+                  COALESCE(e.logical_key,u.work_item_key) AS upstream_key
+           FROM work_item_dependencies d
+           JOIN work_items i ON i.id=d.work_item_id
+           JOIN work_items u ON u.id=d.upstream_work_item_id
+           LEFT JOIN work_item_execution e ON e.work_item_id=u.id
+           WHERE i.project=?""",
+        (project,),
+    ):
+        edge = (int(row[1]), parent_citation(str(row[2])))
+        values = parents.setdefault(int(row[0]), [])
+        if edge not in values:
+            values.append(edge)
+    result: dict[int, str] = {}
+
+    def visit(work_item_id: int, active: frozenset[int]) -> str | None:
+        if work_item_id in result:
+            return result[work_item_id]
+        if work_item_id not in local or work_item_id in active:
+            return None
+        inner = active | {work_item_id}
+        result[work_item_id] = closure_fingerprint(
+            local[work_item_id],
+            {key: visit(upstream, inner) for upstream, key in parents.get(work_item_id, ())},
+        )
+        return result[work_item_id]
+
+    for work_item_id in sorted(local):
+        visit(work_item_id, frozenset())
+    return result
+
+
+def branch_closures(db, registry_id: str) -> dict[int, str]:
+    """Return the closure fingerprint of each work item a branch registry records.
+
+    The closures come from the branch's recorded contracts and their
+    citations, keyed by work-item ID.
+    """
+    rows = db.execute(
+        "SELECT logical_key,work_item_id,scientific_contract_json FROM branch_work_items "
+        "WHERE registry_id=?",
+        (registry_id,),
+    ).fetchall()
+    closures = requested_closures({str(row[0]): json.loads(row[2]) for row in rows})
+    return {int(row[1]): closures[str(row[0])] for row in rows}
+
+
 def candidates_locked(
     db,
     project: str,
@@ -170,19 +241,29 @@ def candidates_locked(
 ) -> tuple[ArtifactCandidate, ...]:
     """Read compiled producer contracts; no source or scientific module is loaded.
 
-    Fingerprints come from ``scientific_fingerprints`` when its entry was
-    computed by the running code. Others are computed here. When ``computed``
-    is given, it receives each newly computed fingerprint with the contract
-    text it hashed, keyed by work-item ID, for ``remember_fingerprints``.
-    With ``contract_fingerprints``, only matching contracts are decoded.
-    Candidates are ordered by work-item ID.
+    Each candidate carries the closure fingerprint of its recorded ancestry.
+    Its own contract fingerprint comes from ``scientific_fingerprints`` when
+    that entry was computed by the running code, and is computed here
+    otherwise. When ``computed`` is given, it receives each newly computed
+    contract fingerprint with the contract text it hashed, keyed by work-item
+    ID, for ``remember_fingerprints``. With ``contract_fingerprints``, only
+    candidates whose closure fingerprint is listed are decoded. Candidates are
+    ordered by work-item ID.
     """
     if _has_unbound_rows(db, project):
         return _reconstructed_candidates(
             db, project, fresh_only=fresh_only, contract_fingerprints=contract_fingerprints
         )
     tag = fingerprint_canonicalization()
-    fingerprints: dict[int, str] = {}
+    local: dict[int, str] = {
+        int(work_item_id): str(value)
+        for work_item_id, value in db.execute(
+            """SELECT f.work_item_id,f.fingerprint FROM scientific_fingerprints f
+               JOIN work_items i ON i.id=f.work_item_id
+               WHERE f.canonicalization=? AND i.project=?""",
+            (tag, project),
+        )
+    }
     misses = db.execute(
         """SELECT ep.work_item_id,ep.scientific_contract_json FROM work_items i
            JOIN work_item_execution_payloads ep ON ep.work_item_id=i.id
@@ -191,43 +272,26 @@ def candidates_locked(
         (tag, project),
     )
     for work_item_id, text in misses:
-        fingerprints[int(work_item_id)] = scientific_contract_fingerprint(json.loads(text))
+        local[int(work_item_id)] = scientific_contract_fingerprint(json.loads(text))
         if computed is not None:
-            computed[int(work_item_id)] = (fingerprints[int(work_item_id)], text)
-    state_filter = " AND i.artifact_state='fresh' AND i.current_generation>=0" if fresh_only else ""
-    if contract_fingerprints is None:
-        rows = db.execute(
-            f"""SELECT {_CANDIDATE_COLUMNS},f.fingerprint AS cached FROM work_items i
-                {_CANDIDATE_JOINS}
-                LEFT JOIN scientific_fingerprints f
-                  ON f.work_item_id=i.id AND f.canonicalization=?
-                WHERE i.project=?{state_filter} ORDER BY i.id""",
-            (tag, project),
-        ).fetchall()
-        return tuple(_candidate(row, row["cached"] or fingerprints[int(row["id"])]) for row in rows)
-    wanted = set(contract_fingerprints)
-    selected = {
-        int(row[0]): str(row[1])
-        for row in db.execute(
-            f"""SELECT f.work_item_id,f.fingerprint FROM scientific_fingerprints f
-                JOIN work_items i ON i.id=f.work_item_id
-                WHERE f.canonicalization=? AND i.project=?
-                  AND f.fingerprint IN ({JSON_VALUES})""",
-            (tag, project, json_values(sorted(wanted))),
-        )
-    }
-    selected.update(
-        (work_item_id, value) for work_item_id, value in fingerprints.items() if value in wanted
+            computed[int(work_item_id)] = (local[int(work_item_id)], text)
+    closures = _project_closures(db, project, local)
+    wanted = None if contract_fingerprints is None else set(contract_fingerprints)
+    selected = sorted(
+        work_item_id
+        for work_item_id, value in closures.items()
+        if wanted is None or value in wanted
     )
+    state_filter = " AND i.artifact_state='fresh' AND i.current_generation>=0" if fresh_only else ""
     candidates = []
-    for chunk in chunks(sorted(selected)):
+    for chunk in chunks(selected):
         for row in db.execute(
             f"""SELECT {_CANDIDATE_COLUMNS} FROM work_items i
                 {_CANDIDATE_JOINS}
                 WHERE i.id IN ({JSON_VALUES}){state_filter} ORDER BY i.id""",
             (json_values(chunk),),
         ):
-            candidates.append(_candidate(row, selected[int(row["id"])]))
+            candidates.append(_candidate(row, closures[int(row["id"])]))
     return tuple(candidates)
 
 
@@ -408,6 +472,9 @@ def reconcile_branch_requests(registry) -> int:
                 )
                 specifications = tuple(decode_spec(value) for value in payload["specifications"])
                 contracts = scientific_contracts(specifications)
+                # Plans admitted before schema 30 cite parents by contract
+                # fingerprint; replay them with identity citations.
+                payload = without_legacy_contracts(payload)
                 superseded = any(
                     scientific_contract_fingerprint(json.loads(row["scientific_contract_json"]))
                     != scientific_contract_fingerprint(contracts[row["logical_key"]])
@@ -429,11 +496,8 @@ def reconcile_branch_requests(registry) -> int:
                 # Selection admits only candidates whose fingerprint equals a
                 # requested contract's, so the others need not be decoded.
                 wanted = {
-                    scientific_contract_fingerprint(contract)
-                    for contract in (
-                        *contracts.values(),
-                        *(payload.get("contracts") or {}).values(),
-                    )
+                    *requested_closures(contracts).values(),
+                    *requested_closures(payload.get("contracts") or {}).values(),
                 }
                 computed: dict[int, tuple[str, str]] = {}
                 candidates = candidates_locked(

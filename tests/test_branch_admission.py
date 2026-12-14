@@ -640,7 +640,8 @@ def test_retirement_immediately_cancels_owned_attempts(setup):
         )
 
 
-def test_inherited_read_has_no_parent_demand_and_cancels_on_parent_change(setup):
+@pytest.mark.parametrize("legacy_plan", [False, True])
+def test_inherited_read_has_no_parent_demand_and_cancels_on_parent_change(setup, legacy_plan):
     from nro.orchestration import dependency_state
     from nro.orchestration.completion import record_completion
 
@@ -743,7 +744,35 @@ def test_inherited_read_has_no_parent_demand_and_cancels_on_parent_change(setup)
         )
     from nro.orchestration.branch_reconciliation import reconcile_branch_requests
 
+    if legacy_plan:
+        # A plan admitted before schema 30 cites the parent by fingerprint.
+        from nro.orchestration.request_plans import decode_plan, encode_plan
+
+        with registry.connection(write=True) as db:
+            stored = decode_plan(
+                db.execute(
+                    "SELECT payload_json FROM request_plans WHERE request_id=?", (request,)
+                ).fetchone()[0]
+            )
+            for contract in stored["contracts"].values():
+                contract["dependencies"] = ["d" * 64 for _ in contract["dependencies"]]
+                for entry in contract["inputs"]:
+                    if "artifact" in entry:
+                        entry["artifact"] = "d" * 64
+            db.execute(
+                "UPDATE request_plans SET payload_json=? WHERE request_id=?",
+                (encode_plan(stored), request),
+            )
     assert reconcile_branch_requests(registry) == 1
+    with registry.connection() as db:
+        recorded = json.loads(
+            db.execute(
+                "SELECT scientific_contract_json FROM work_item_execution_payloads "
+                "WHERE work_item_id=?",
+                (claim.work_item_id,),
+            ).fetchone()[0]
+        )
+    assert recorded["dependencies"] == [producer.key]
     registry.finish_attempt(claim.attempt_id, state="cancelled")
     local_parent = registry.claim_ready_work_item(worker.worker_id, ("small",))
     assert local_parent is not None and local_parent.work_item_id != built.work_item_id

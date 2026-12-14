@@ -6,6 +6,7 @@ import pytest
 
 from nro.definitions.store import fingerprint
 from nro.orchestration import manifests, scheduler_operations, scheduler_service
+from nro.orchestration.artifact_resolution import closure_fingerprint
 from nro.orchestration.branch_store import BranchStore
 from nro.orchestration.contracts import WorkItemSpec
 from nro.orchestration.registry import Registry
@@ -118,8 +119,8 @@ def test_batch_verifies_source_and_assesses_only_reusable_candidates(monkeypatch
             {
                 "fresh_only": False,
                 "contract_fingerprints": {
-                    fingerprint({"project": "one", "kind": "upstream"}),
-                    fingerprint({"project": "one", "kind": "terminal"}),
+                    closure_fingerprint(fingerprint({"project": "one", "kind": "upstream"}), {}),
+                    closure_fingerprint(fingerprint({"project": "one", "kind": "terminal"}), {}),
                 },
                 "computed": {},
             },
@@ -129,8 +130,8 @@ def test_batch_verifies_source_and_assesses_only_reusable_candidates(monkeypatch
             {
                 "fresh_only": False,
                 "contract_fingerprints": {
-                    fingerprint({"project": "two", "kind": "upstream"}),
-                    fingerprint({"project": "two", "kind": "terminal"}),
+                    closure_fingerprint(fingerprint({"project": "two", "kind": "upstream"}), {}),
+                    closure_fingerprint(fingerprint({"project": "two", "kind": "terminal"}), {}),
                 },
                 "computed": {},
             },

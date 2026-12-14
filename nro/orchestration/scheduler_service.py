@@ -23,8 +23,10 @@ from pathlib import Path
 
 from nro.definitions.store import fingerprint
 from nro.orchestration.artifact_resolution import (
-    scientific_contract_fingerprint,
+    has_legacy_citations,
+    requested_closures,
     scientific_contracts,
+    without_legacy_contracts,
 )
 from nro.orchestration.branch_admission import _admit_resolved
 from nro.orchestration.branch_reconciliation import (
@@ -365,12 +367,12 @@ def admit_many(
     requested_contracts: dict[str, set[str]] = {}
     for entry in entries:
         contracts = entry["payload"].get("contracts")
-        if not isinstance(contracts, dict):
+        if not isinstance(contracts, dict) or has_legacy_citations(contracts):
             requested_contracts = {}
             break
         project = entry["project"]
         requested_contracts.setdefault(project, set()).update(
-            scientific_contract_fingerprint(contract) for contract in contracts.values()
+            requested_closures(contracts).values()
         )
 
     candidate_cache = {}
@@ -524,6 +526,9 @@ def _admit(
     if context.project != registry.paths.project:
         raise ValueError("Compiled request belongs to another project")
     specs = tuple(decode_spec(value) for value in payload["specifications"])
+    # A checkout running a release before schema 30 cites parents by contract
+    # fingerprint. Compile the same specifications here instead.
+    payload = without_legacy_contracts(payload)
     contracts = payload.get("contracts")
     if contracts is None:
         contracts = scientific_contracts(specs)
