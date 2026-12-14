@@ -10,7 +10,7 @@ from pathlib import Path
 from nro.engine.io import atomic_write_json, sync_directory
 from nro.orchestration import dependency_state
 from nro.orchestration.artifact_records import inventories_match, inventory
-from nro.orchestration.assessment import capture_assessment
+from nro.orchestration.assessment import apply_assessment, capture_assessment
 from nro.orchestration.branch_purge import snapshot as branch_snapshot
 from nro.orchestration.control_paths import ControlPaths
 from nro.orchestration.manifests import evaluate_assessment
@@ -311,6 +311,12 @@ def preview(registry, *, checkout: Path, site_values: dict, selection: dict) -> 
             reason = "An active attempt owns this work item"
         elif work_item_id in mutating:
             reason = "An artifact mutation owns this work item"
+        elif update["state"] == "fresh" and row["artifact_state"] != "fresh":
+            # An erroneous admission can mark a valid artifact stale without
+            # changing it. The current assessment shows it is fresh, so publish
+            # that result instead of leaving the record to be rebuilt.
+            action = "reattest"
+            reason = f"Artifact validates as fresh; recorded as {row['artifact_state']}"
         elif update["state"] == "fresh":
             action, reason = "retain", "Artifact already validates as fresh"
         elif update["state"] != "stale":
@@ -354,7 +360,7 @@ def preview(registry, *, checkout: Path, site_values: dict, selection: dict) -> 
                     else:
                         action = "freshen"
                         reason = "Contract, direct inputs, and artifacts are unchanged"
-        if action in {"retain", "freshen"}:
+        if action in {"retain", "reattest", "freshen"}:
             available.add(work_item_id)
         owned_row = owned_by_id[work_item_id]
         items.append(
@@ -375,6 +381,7 @@ def preview(registry, *, checkout: Path, site_values: dict, selection: dict) -> 
         "items": items,
         "freshen": sum(item["action"] == "freshen" for item in items),
         "retained": sum(item["action"] == "retain" for item in items),
+        "reattest": sum(item["action"] == "reattest" for item in items),
         "rejected": sum(item["action"] == "reject" for item in items),
     }
 
@@ -396,9 +403,12 @@ def execute(
     current = preview(registry, checkout=checkout, site_values=site_values, selection=selection)
     if current != approved:
         raise ValueError("Freshen selection or validation changed; review a new preview")
+    reattested = _reattest(
+        registry, [int(item["id"]) for item in current["items"] if item["action"] == "reattest"]
+    )
     chosen = [item for item in current["items"] if item["action"] == "freshen"]
     if not chosen:
-        return current | {"executed": 0}
+        return current | {"executed": 0, "reattested": reattested}
     journal_path, journal = _prepare_journal(registry, chosen)
     token = journal["token"]
     identifiers = tuple(int(item["id"]) for item in journal["items"])
@@ -514,4 +524,23 @@ def execute(
         _recover_journals(registry)
         raise
     _remove_journal(journal_path)
-    return current | {"executed": len(chosen)}
+    return current | {"executed": len(chosen), "reattested": reattested}
+
+
+def _reattest(registry, work_item_ids: list[int]) -> int:
+    """Publish a fresh assessment for valid artifacts recorded as nonfresh.
+
+    The assessment is recaptured and must still find every selected artifact
+    fresh; any other result aborts before the registry changes. Publishing goes
+    through ``apply_assessment``, which rejects the report if the registry
+    changed after capture.
+    """
+    if not work_item_ids:
+        return 0
+    snapshot = capture_assessment(registry, work_item_ids=work_item_ids)
+    report = evaluate_assessment(snapshot)
+    states = {int(update["id"]): update["state"] for update in report.updates}
+    if any(states.get(work_item_id) != "fresh" for work_item_id in work_item_ids):
+        raise ValueError("Freshen selection or validation changed; review a new preview")
+    apply_assessment(registry, snapshot, report)
+    return len(work_item_ids)

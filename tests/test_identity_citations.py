@@ -538,3 +538,60 @@ def test_input_prefix_fallback_uses_the_member_file_name(tmp_path: Path) -> None
     # Neither citation matches a recorded form; the parent is fresh and was read,
     # so the dependency is assigned and the input follows by its file-name prefix.
     assert convert(Consumer(legacy, (2,), required={2: 1}), parents) == (expected, None)
+
+
+def test_receipt_hotfix_converts_receipts_older_than_the_retired_form(tmp_path: Path) -> None:
+    """A receipt kept from before a later admission still converts by the migration rules."""
+    from nro.orchestration.hotfixes.v0670_identity_parent_receipts import _Item, plan_receipts
+    from nro.orchestration.ownership import ownership_record_fingerprint
+
+    parent, legacy, expected = _legacy_pair(tmp_path)
+    lineage = tmp_path / "derivatives/nro/child/main-x"
+    (lineage / ".nro").mkdir(parents=True)
+    (lineage / ".nro/lineage.json").write_text("{}")
+    receipt_path = lineage / ".nro/work_items/child/abc.json"
+    receipt_path.parent.mkdir(parents=True)
+    receipt = {"owner": "nro", "scientific_contract": legacy, "recorded_at": "then"}
+    receipt["record_fingerprint"] = ownership_record_fingerprint(receipt)
+    receipt_path.write_text(json.dumps(receipt))
+    # The registry's retired form cites the parent by another fingerprint.
+    later = {
+        **legacy,
+        "dependencies": ["e" * 64],
+        "inputs": [{**legacy["inputs"][0], "artifact": "e" * 64}],
+    }
+    items = {
+        2: _Item(
+            contract=expected,
+            retired=[later],
+            module="child",
+            receipt_key="child:abc",
+            output_root=lineage / "sub-01",
+            consumer=Consumer({}, (1,), required={1: 3}),
+        )
+    }
+
+    def parents(*, recorded=True, fresh=True):
+        return {
+            1: Parent(
+                key=PARENT,
+                recorded={fingerprint(parent)} if recorded else set(),
+                fresh=fresh,
+                generation=3,
+                artifact_fingerprint="parent-artifact",
+                prefix="sub-01",
+            )
+        }
+
+    assert plan_receipts(items) == ({}, {"unmatched": 1}, set())
+    receipts, outcomes, settled = plan_receipts(items, parents())
+    assert outcomes == {"rewritten": 1} and settled == {2}
+    updated = receipts[receipt_path][2]["scientific_contract"]
+    assert updated["dependencies"] == expected["dependencies"]
+    assert updated["inputs"] == expected["inputs"]
+    # Without a recorded fingerprint, a parent that is no longer fresh is not identified.
+    assert plan_receipts(items, parents(recorded=False, fresh=False)) == (
+        {},
+        {"unmatched": 1},
+        set(),
+    )

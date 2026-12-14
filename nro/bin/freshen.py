@@ -59,6 +59,7 @@ def _render(report: dict) -> str:
         (
             "",
             f"Will freshen: {report['freshen']}",
+            f"Will re-attest as fresh: {report.get('reattest', 0)}",
             f"Already fresh: {report['retained']}",
             f"Rejected: {report['rejected']}",
         )
@@ -83,7 +84,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro freshen") -> None:
         execute=False,
         selection=selection,
     )
-    if args.dry_run or not report["freshen"]:
+    if args.dry_run or not (report["freshen"] or report.get("reattest")):
         if args.json:
             print(json.dumps(report, indent=2, sort_keys=True))
         else:
@@ -109,7 +110,10 @@ def main(argv: list[str] | None = None, *, prog: str = "nro freshen") -> None:
     if args.json:
         print(json.dumps(result, indent=2, sort_keys=True))
     else:
-        print(f"Freshened {result['executed']} work item(s); rejected {result['rejected']}.")
+        print(
+            f"Freshened {result['executed']} work item(s); "
+            f"re-attested {result.get('reattested', 0)}; rejected {result['rejected']}."
+        )
 
 
 if __name__ == "__main__":

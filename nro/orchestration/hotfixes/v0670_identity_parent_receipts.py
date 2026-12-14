@@ -6,8 +6,11 @@ each replaced contract in ``retired_parent_citations``. Ownership receipts
 are durable recovery records outside the registry, so the migration does not
 write them. This hotfix converts each receipt whose citations equal those of
 a retired registry form of the same work item, using the citations that the
-registry now records. A receipt with any other citations is left alone and
-counted.
+registry now records. A receipt written before an earlier admission replaced
+the registry contract cites parents that no retired form records; it is
+converted when the migration's own rules identify each cited parent from the
+current registry and the result equals the registry's citations. A receipt
+with any other citations is left alone and counted.
 
 Receipts are written before their retired forms are removed, so a rerun
 after a partial write finds and finishes the rest. Receipts are written under
@@ -26,6 +29,12 @@ from nro.definitions.store import fingerprint
 from nro.engine.io import atomic_write_json
 from nro.orchestration.dependency_state import ACTIVE
 from nro.orchestration.hotfixes import HotfixReport
+from nro.orchestration.migrations.citations import (
+    Consumer,
+    Parent,
+    convert,
+    logical_citation,
+)
 from nro.orchestration.ownership import ownership_record_fingerprint
 from nro.orchestration.sql_values import JSON_VALUES, chunks, json_values
 
@@ -42,6 +51,21 @@ class _Item:
     module: str
     receipt_key: str
     output_root: Path | None
+    consumer: Consumer | None = None
+
+
+def _converted_citations(item: _Item, recorded: dict, parents: dict[int, Parent]):
+    """Return a receipt's citations as the migration rules convert them, or None."""
+    if item.consumer is None:
+        return None
+    consumer = Consumer(
+        contract=recorded,
+        parents=item.consumer.parents,
+        required=item.consumer.required,
+        sources=item.consumer.sources,
+    )
+    converted, reason = convert(consumer, parents)
+    return None if reason is not None or converted is None else _citations(converted)
 
 
 def _citations(contract: dict) -> tuple[list[str], dict[str, str]]:
@@ -67,6 +91,7 @@ def _receipt_path(item: _Item) -> Path | None:
 
 def plan_receipts(
     items: dict[int, _Item],
+    parents: dict[int, Parent] | None = None,
 ) -> tuple[dict[Path, tuple[int, str, dict]], Counter, set[int]]:
     """Return rewritten receipts, a count of receipts by outcome, and settled work items.
 
@@ -105,7 +130,9 @@ def plan_receipts(
             outcomes["current"] += 1
             settled.add(work_item_id)
             continue
-        if not any(current == _citations(old) for old in item.retired):
+        if not any(current == _citations(old) for old in item.retired) and (
+            parents is None or _converted_citations(item, recorded, parents) != target
+        ):
             outcomes["unmatched"] += 1
             continue
         dependencies, members = target
@@ -201,6 +228,61 @@ def _items(database, projects: tuple[str, ...]) -> dict[int, _Item]:
     return items
 
 
+def _parents(database, items: dict[int, _Item]) -> dict[int, Parent]:
+    """Attach dependency evidence to items and return the parents it names.
+
+    A parent's recorded fingerprints cover its current execution and branch
+    contracts and any retired forms, so a citation of the contract the parent
+    had before the migration still identifies it.
+    """
+    edges: dict[int, dict[int, int | None]] = defaultdict(dict)
+    for chunk in chunks(sorted(items)):
+        for row in database.execute(
+            f"""SELECT work_item_id,upstream_work_item_id,required_generation
+                FROM work_item_dependencies WHERE work_item_id IN ({JSON_VALUES})""",
+            (json_values(chunk),),
+        ):
+            edges[int(row[0])][int(row[1])] = None if row[2] is None else int(row[2])
+    for work_item_id, item in items.items():
+        required = edges.get(work_item_id, {})
+        item.consumer = Consumer(contract={}, parents=tuple(sorted(required)), required=required)
+    wanted = sorted({parent for required in edges.values() for parent in required})
+    parents: dict[int, Parent] = {}
+    for chunk in chunks(wanted):
+        values = (json_values(chunk),)
+        recorded: dict[int, set[str]] = defaultdict(set)
+        prefixes: dict[int, str | None] = {}
+        for query in (
+            f"""SELECT work_item_id,scientific_contract_json FROM work_item_execution_payloads
+                WHERE work_item_id IN ({JSON_VALUES})""",
+            f"""SELECT work_item_id,scientific_contract_json FROM branch_work_items
+                WHERE work_item_id IN ({JSON_VALUES})""",
+            f"""SELECT work_item_id,contract_json FROM retired_parent_citations
+                WHERE work_item_id IN ({JSON_VALUES})""",
+        ):
+            for work_item_id, text in database.execute(query, values):
+                value = json.loads(text)
+                recorded[int(work_item_id)].add(fingerprint(value))
+                prefixes.setdefault(int(work_item_id), (value.get("output") or {}).get("prefix"))
+        for row in database.execute(
+            f"""SELECT w.id,w.work_item_key,w.artifact_state,w.current_generation,
+                       w.artifact_fingerprint,w.output_prefix,e.logical_key
+                FROM work_items w LEFT JOIN work_item_execution e ON e.work_item_id=w.id
+                WHERE w.id IN ({JSON_VALUES})""",
+            values,
+        ):
+            work_item_id = int(row[0])
+            parents[work_item_id] = Parent(
+                key=logical_citation(str(row[6] or row[1])),
+                recorded=recorded.get(work_item_id, set()),
+                fresh=row[2] == "fresh" and int(row[3]) >= 0,
+                generation=int(row[3]),
+                artifact_fingerprint=str(row[4]),
+                prefix=prefixes.get(work_item_id, row[5]),
+            )
+    return parents
+
+
 def run(registry, *, projects: tuple[str, ...], execute: bool) -> HotfixReport:
     """Rewrite receipt parent citations; no work item changes state."""
     selected = tuple(sorted(set(projects)))
@@ -211,7 +293,8 @@ def run(registry, *, projects: tuple[str, ...], execute: bool) -> HotfixReport:
         raise ValueError("Unknown BIDS project(s): " + ", ".join(missing))
     with registry.connection() as database:
         items = _items(database, selected)
-    receipts, outcomes, settled = plan_receipts(items)
+        parents = _parents(database, items)
+    receipts, outcomes, settled = plan_receipts(items, parents)
     if execute:
         with registry.connection(write=True) as database:
             # Receipts first: until its retired forms are removed, a rerun can
