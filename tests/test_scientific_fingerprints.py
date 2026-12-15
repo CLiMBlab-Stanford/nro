@@ -247,3 +247,27 @@ def test_publish_warms_fingerprints_with_the_installation_environment(
         registry, tmp_path, {"environment": str(python.parents[1])}
     )
     assert "exit status 3" in capsys.readouterr().err
+
+
+def test_replay_narrows_precompiled_contracts_with_the_specifications():
+    from nro.orchestration.branch_reconciliation import narrow_payload
+
+    payload = {
+        "terminals": ["a", "b"],
+        "specifications": [
+            {"key": "root", "dependencies": []},
+            {"key": "a", "dependencies": ["root"]},
+            {"key": "b", "dependencies": ["root"]},
+        ],
+        "contracts": {"root": {"r": 1}, "a": {"a": 1}, "b": {"b": 1}},
+    }
+
+    # Target "b" finished, so only "a" remains active. Resolution rejects
+    # contracts that cover more than the narrowed graph.
+    narrowed = narrow_payload(payload, {"a"})
+
+    assert narrowed["terminals"] == ["a"]
+    assert [spec["key"] for spec in narrowed["specifications"]] == ["a", "root"]
+    assert narrowed["contracts"] == {"a": {"a": 1}, "root": {"r": 1}}
+    assert payload["contracts"] == {"root": {"r": 1}, "a": {"a": 1}, "b": {"b": 1}}
+    assert narrow_payload({**payload, "contracts": None}, {"a"})["contracts"] is None

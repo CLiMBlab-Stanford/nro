@@ -382,6 +382,32 @@ def resolve_payload(topology, payload, candidates):
     )
 
 
+def narrow_payload(payload: dict, targets) -> dict:
+    """Restrict a compiled request to ``targets`` and their dependencies.
+
+    The stored contracts are restricted with the specifications, because
+    resolution requires them to cover exactly the requested graph.
+    """
+    by_key = {value["key"]: value for value in payload["specifications"]}
+    required, pending = set(), list(targets)
+    while pending:
+        key = pending.pop()
+        if key not in required:
+            required.add(key)
+            pending.extend(by_key[key]["dependencies"])
+    narrowed = dict(
+        payload,
+        terminals=sorted(targets),
+        specifications=[by_key[key] for key in sorted(required)],
+    )
+    contracts = payload.get("contracts")
+    if isinstance(contracts, dict):
+        narrowed["contracts"] = {
+            key: contracts[key] for key in sorted(required) if key in contracts
+        }
+    return narrowed
+
+
 @cache_publication
 def reconcile_branch_requests(registry) -> int:
     """Replace unavailable inherited inputs locally, preserving request and code pins.
@@ -458,18 +484,7 @@ def reconcile_branch_requests(registry) -> int:
                 }
                 if not active_targets:
                     continue
-                by_key = {value["key"]: value for value in payload["specifications"]}
-                required, pending = set(), list(active_targets)
-                while pending:
-                    key = pending.pop()
-                    if key not in required:
-                        required.add(key)
-                        pending.extend(by_key[key]["dependencies"])
-                payload = dict(
-                    payload,
-                    terminals=sorted(active_targets),
-                    specifications=[by_key[key] for key in sorted(required)],
-                )
+                payload = narrow_payload(payload, active_targets)
                 specifications = tuple(decode_spec(value) for value in payload["specifications"])
                 contracts = scientific_contracts(specifications)
                 # Plans admitted before schema 30 cite parents by contract

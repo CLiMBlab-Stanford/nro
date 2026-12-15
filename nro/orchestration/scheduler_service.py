@@ -2319,7 +2319,11 @@ def _start_plan_checks(registry, executor, signals) -> None:
     if not pending_requests(registry):
         return
     try:
-        endpoint = command(registry.paths.control, registry.paths.bids_root)
+        # The checks run the bound snapshot, which a checkout moved ahead of
+        # installation does not change.
+        endpoint = command(
+            registry.paths.control, registry.paths.bids_root, allow_changed_checkout=True
+        )
     except ValueError as error:
         print(f"Cannot check held requests against this release: {error}", flush=True)
         return

@@ -514,8 +514,11 @@ authorizes a graceful drain.
 `./install --maintain --live` installs a new release without draining the pool.
 The running scheduler reloads into the new release in its existing allocation,
 and idle workers re-execute into it before their next claim. Running work
-continues under the release it started with. The installer waits until the
-scheduler reports the new release. If the reload fails before the registry is
+continues under the release it started with. Until the scheduler reloads, it
+keeps submitting workers from the previous release, even though the checkout
+has already moved. The installer waits until the scheduler reports the new
+release, with no deadline while the scheduler's lease stays fresh, so a long
+maintenance pass before the reload does not fail the install. If the reload fails before the registry is
 migrated, the installer restores the previous release and the scheduler keeps
 running it. After a migration, the new release stays installed and a
 replacement scheduler starts from it.
