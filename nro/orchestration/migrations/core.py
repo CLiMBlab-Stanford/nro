@@ -607,11 +607,14 @@ class RegistrySchema:
             raise ValueError(f"{self.name} registry failed integrity check: {result}")
 
 
-def migrate_database(path: Path, schema: RegistrySchema) -> Path | None:
+def migrate_database(path: Path, schema: RegistrySchema, *, validate=None) -> Path | None:
     """Migrate a registry copy and atomically replace the original after validation.
 
     The caller must hold the registry's cross-host maintenance lock. The returned
-    path is a durable copy of the pre-migration database.
+    path is a durable copy of the pre-migration database. ``validate(before,
+    after)``, when given, receives connections to the pre-migration snapshot and
+    the migrated copy before the swap; an exception from it aborts the
+    migration and leaves the original in place.
     """
     path = Path(path)
     source_uri = path.resolve().as_uri() + "?mode=rw"
@@ -680,6 +683,14 @@ def migrate_database(path: Path, schema: RegistrySchema) -> Path | None:
                 if any(migration.incremental_vacuum for migration in migrations):
                     database.execute("PRAGMA auto_vacuum=INCREMENTAL")
                 database.execute("VACUUM")
+        if validate is not None:
+            with (
+                sqlite3.connect(backup.resolve().as_uri() + "?mode=ro", uri=True) as before,
+                sqlite3.connect(temporary.resolve().as_uri() + "?mode=ro", uri=True) as after,
+            ):
+                before.row_factory = sqlite3.Row
+                after.row_factory = sqlite3.Row
+                validate(before, after)
         temporary.chmod(path.stat().st_mode & 0o777)
         with temporary.open("rb") as stream:
             os.fsync(stream.fileno())

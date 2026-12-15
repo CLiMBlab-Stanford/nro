@@ -597,6 +597,8 @@ class RunnerGraph:
         self._dependencies: dict[str, tuple[str, ...]] = {}
         self._order: tuple[str, ...] = ()
         self._producers: dict[Path, str] = {}
+        self._directory_owners: dict[Path, str] = {}
+        self._directory_readers: dict[str, tuple[str, ...]] = {}
         self._frozen = False
         self._results: dict[str, StepResult] = {}
         self.operations: list[RunnerOperation] = []
@@ -721,8 +723,35 @@ class RunnerGraph:
         }
         self._order = tuple(order)
         self._producers = producers
+        # Files inside a directory step's directory are not declared outputs,
+        # so they create no dependency edge. Track their readers separately:
+        # the edges belong to the stored runner contract, and adding them
+        # would change every existing contract.
+        self._directory_owners = {
+            _declared_path(step.directory): step.id
+            for step in self._steps
+            if step.kind is StepKind.DIRECTORY and step.directory is not None
+        }
+        readers: dict[str, list[str]] = defaultdict(list)
+        for step in (self._by_id[key] for key in self._order):
+            for path in step.inputs:
+                if producers.get(_declared_path(path)) is not None:
+                    continue
+                owner = self._directory_owner(path)
+                if owner is not None and owner != step.id and step.id not in readers[owner]:
+                    readers[owner].append(step.id)
+        self._directory_readers = {key: tuple(value) for key, value in readers.items()}
         self._frozen = True
         return self
+
+    def _directory_owner(self, path: Path) -> str | None:
+        """Return the directory step whose directory contains ``path``, if any."""
+        declared = _declared_path(path)
+        for parent in declared.parents:
+            owner = self._directory_owners.get(parent)
+            if owner is not None:
+                return owner
+        return None
 
     def steps_with_key(self, key: str) -> tuple[Step, ...]:
         """Return the steps whose intermediates lie in the directory ``key``."""
@@ -808,10 +837,53 @@ class RunnerGraph:
         return self._dependencies[key]
 
     def producer(self, path: Path) -> str | None:
-        """Return the ID of the step that declares ``path`` as an output, if any."""
+        """Return the ID of the step that produces ``path``, if any.
+
+        A file inside a directory step's directory is produced by that step
+        even though only the step's manifest is a declared output.
+        """
         if not self._frozen:
             raise RuntimeError("Runner graph must be frozen before reading producers.")
-        return self._producers.get(_declared_path(path))
+        return self._producers.get(_declared_path(path)) or self._directory_owner(path)
+
+    def directory_readers(self, step: Step | str) -> tuple[str, ...]:
+        """Return steps that read files inside a directory step's directory."""
+        if not self._frozen:
+            raise RuntimeError("Runner graph must be frozen before reading directory readers.")
+        key = step if isinstance(step, str) else step.id
+        return self._directory_readers.get(key, ())
+
+    def directory_sources(self, step: Step | str) -> tuple[str, ...]:
+        """Return directory steps whose directories this step reads files from."""
+        if not self._frozen:
+            raise RuntimeError("Runner graph must be frozen before reading directory sources.")
+        key = step if isinstance(step, str) else step.id
+        return tuple(owner for owner, readers in self._directory_readers.items() if key in readers)
+
+    def consumers(self, step: Step | str) -> tuple[str, ...]:
+        """Return declared dependents and directory readers of one step."""
+        if not self._frozen:
+            raise RuntimeError("Runner graph must be frozen before reading consumers.")
+        key = step if isinstance(step, str) else step.id
+        dependents = tuple(child for child, parents in self._dependencies.items() if key in parents)
+        return tuple(dict.fromkeys((*dependents, *self.directory_readers(key))))
+
+    def affected(self, step: Step | str) -> frozenset[str]:
+        """Return every step that transitively consumes one step's artifacts.
+
+        Unlike ``descendants``, this follows directory readers as well as
+        declared edges.
+        """
+        root = step if isinstance(step, str) else step.id
+        found: set[str] = set()
+        pending = list(self.consumers(root))
+        while pending:
+            current = pending.pop()
+            if current in found:
+                continue
+            found.add(current)
+            pending.extend(self.consumers(current))
+        return frozenset(found)
 
     def external_inputs(self) -> tuple[Path, ...]:
         """Return declared inputs that no step in this graph produces."""
@@ -824,6 +896,7 @@ class RunnerGraph:
                 for step in self.ordered_steps()
                 for input_path in step.inputs
                 if _declared_path(input_path) not in produced
+                and self._directory_owner(input_path) is None
             )
         )
 

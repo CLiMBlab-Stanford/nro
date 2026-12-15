@@ -213,3 +213,47 @@ def run_replaced(job_id: str, *, hostname: str, registered_at: str) -> bool | No
     if worker_started.tzinfo is None:
         worker_started = worker_started.replace(tzinfo=timezone.utc)
     return run_started > worker_started
+
+
+_JOB_FIELDS = ("job_id", "user", "state", "nodes", "cpus", "memory", "elapsed", "limit", "reason")
+
+
+def job_details(job_ids: list[str]) -> dict[str, dict[str, str]] | None:
+    """Return the live queue entries of the given jobs, keyed by job ID.
+
+    A job that has left the queue is absent from the result. Returns None when
+    `squeue` is unavailable or fails, so callers can tell an empty queue from
+    an unknown one.
+    """
+    ids = sorted({str(job_id) for job_id in job_ids if str(job_id).isdigit()}, key=int)
+    if not ids:
+        return {}
+    if not shutil.which("squeue"):
+        return None
+    try:
+        result = subprocess.run(
+            [
+                "squeue",
+                "--noheader",
+                "--states=all",
+                "--jobs",
+                ",".join(ids),
+                "--format",
+                "%i|%u|%T|%N|%C|%m|%M|%l|%r",
+            ],
+            check=False,
+            text=True,
+            capture_output=True,
+            timeout=10,
+            env={**os.environ, "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode and "Invalid job id" not in result.stderr:
+        return None
+    details = {}
+    for line in result.stdout.splitlines():
+        fields = [field.strip() for field in line.split("|")]
+        if len(fields) == len(_JOB_FIELDS):
+            details[fields[0]] = dict(zip(_JOB_FIELDS, fields, strict=True))
+    return details

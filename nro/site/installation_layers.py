@@ -247,19 +247,32 @@ def capture_application(root: Path) -> SourceSnapshot:
     return SourceStore(root / ".nro-environments" / "applications").capture(root)
 
 
-def prune_environments(root: Path, active: Path, *, active_application: Path | None = None) -> None:
-    """Remove inactive dependency and application layers after a successful cutover."""
+def prune_environments(
+    root: Path,
+    active: Path,
+    *,
+    active_application: Path | None = None,
+    retain: tuple[Path, ...] = (),
+) -> None:
+    """Remove inactive dependency and application layers after a successful cutover.
+
+    ``retain`` keeps layers that running processes still use, such as the
+    previous release's after a live upgrade, where old worker shells finish
+    their attempts before re-executing.
+    """
     parent = root / ".nro-environments"
     if not parent.is_dir() or active.parent != parent:
         return
+    kept = {Path(path) for path in retain}
     for path in (*parent.glob("candidate-*"), *parent.glob("dependencies-*")):
-        if path != active and path.is_dir() and not path.is_symlink():
+        if path != active and path not in kept and path.is_dir() and not path.is_symlink():
             shutil.rmtree(path, ignore_errors=True)
     applications = parent / "applications"
     if applications.is_dir() and active_application is not None:
         for path in applications.iterdir():
             if (
                 path != active_application
+                and path not in kept
                 and path.name != "publish.lock"
                 and path.name != "publish.recovery-lock"
                 and path.is_dir()

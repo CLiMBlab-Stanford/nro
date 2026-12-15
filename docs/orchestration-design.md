@@ -208,6 +208,60 @@ have been idle for the configured grace period, which defaults to 12 hours.
 Installation and repair stop it through a deliberate shutdown barrier before
 they start offline maintenance.
 
+### Live reloads
+
+`./install --maintain --live` replaces the controller's code without stopping
+the pool. The installer writes the new scheduler binding and sends a
+`server_reload` request. The controller finishes the requests it is running,
+marks its lease as reloading, closes the registry, and execs the installed
+release in the same process, Slurm job, and launch claim. While the lease is
+reloading, clients wait for it and never start another controller. The reload
+request is never written to the inbox, because a replay would reload the new
+controller again.
+
+A reload has no time limit. The new controller keeps the reloading lease's
+heartbeat fresh, together with its current phase, until it activates, so a
+long migration holds the pool for as long as it runs. Only the exec itself,
+before the new process can heartbeat, is covered by a fixed grace period of
+2 minutes. If the heartbeat stops, for example because the process died or its
+Slurm job ended, the lease expires and clients start a replacement as usual.
+`nro status --scheduler` shows the phase and how long the reload has taken.
+A heartbeat shows that the controller is alive, not that a migration is making
+progress; cancelling the Slurm job ends a reload that is stuck.
+
+During the hold the registry is closed and no work is handed out. Worker
+completions and other retryable requests wait in the inbox, outside the
+registry, and the new controller replays them after it activates. Short
+polls return their fallback answers, and running attempts continue in their
+workers.
+
+The new controller migrates the scheduler registry if the release changes its
+schema. The migration runs on a copy. Before the copy replaces the registry,
+the controller compares the copy with the original for every queued, running,
+or cancelling attempt, on the values a completion is checked against: the
+attempt's revision fingerprint, its work item's revision fingerprint, artifact
+fingerprint, and generation, the generations and states of its pinned
+upstream items, and pending artifact mutations
+(`nro/orchestration/migration_inflight.py`). If any value differs, the
+migration would make those completions fail, so it is discarded and the reload
+rolls back. The controller then starts as usual: it replans active work for
+the new release and publishes a normal lease. If it fails before a migration
+commits, it writes `service/reload-failed-<token>.json` and execs the previous
+command, which keeps the lease fresh until it activates on the unchanged
+registry, and the installer restores the previous binding. After a migration commits, only the
+new release can read the registry, so the controller releases its lease and a
+replacement starts from the new binding.
+
+Workers continue across a reload. Each worker message carries a worker protocol
+version and the shell's source digest. The controller accepts its own protocol
+version and the previous one, so an old shell can heartbeat, complete, and
+release its attempt. When an old shell asks for new work, the controller
+answers `upgrade`, and the shell execs the installed release's worker with the
+same allocation, worker ID, fencing token, and event sequence. A running
+attempt is never interrupted: claims happen only between attempts, and each
+attempt runs from the source pinned when it was claimed. Workers from releases
+before the protocol existed get no new work and exit when idle.
+
 ## Private files outside SQLite
 
 SQLite holds the private scientific and scheduling facts. A few files remain
@@ -267,6 +321,14 @@ missing intermediate only when a step that must run reads it. The regenerated
 step is an ordinary run, so its dependents run as well. Changed private
 intermediates that still exist, changed direct inputs, changed upstream
 generations, and missing or changed products all count as freshness evidence.
+
+A directory step, such as TOPUP, declares only a manifest, but later steps read
+files inside its directory. The runner treats those files as produced by the
+directory step: a step that must run and reads one makes the directory step
+run, a rerun of the directory step reruns its readers, and pruning keeps the
+directory until its readers have finished. These links are not dependency
+edges in the stored step contract, so adding them changed no existing
+contract.
 
 The runner identifies intermediates by location: any declared output under the
 attempt's private `WORK/PROJECT/derivatives/` root. Without an execution
@@ -378,7 +440,11 @@ expansion. Wall time, CPUs, idle timeout, and drain time come from the current
 site settings, and the source comes from the active scheduler binding. Only the
 Slurm partition and account carry over from the requesting worker's profile. A
 scheduler restarted by a worker also reads the current binding, so changes to
-`slurm.scheduler.*` take effect at the next scheduler allocation.
+`slurm.scheduler.*` take effect at the next scheduler allocation. It always
+runs the installed release, even when the worker started under an older one.
+If the binding cannot be read, for example while maintenance changes it, no
+scheduler is submitted and the worker retries later. The scheduler would refuse
+to start from any other source.
 
 A confirmed OOM raises the work item's memory tier geometrically, up to the
 request ceiling. Workers at a higher tier may take lower-tier work items.

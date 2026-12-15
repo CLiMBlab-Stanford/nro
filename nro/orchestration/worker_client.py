@@ -15,6 +15,13 @@ from nro.orchestration.contracts import ExecutionEnvelope
 from nro.orchestration.dependency_state import AttemptInvalidated
 from nro.orchestration.scheduler_client import SchedulerEndpoint, SchedulerError, exchange
 from nro.orchestration.source_snapshots import SourceSnapshot
+from nro.orchestration.worker_protocol import (
+    SEQUENCE_ENV,
+    TOKEN_ENV,
+    WORKER_PROTOCOL,
+    WorkerUpgradeRequired,
+    is_upgrade,
+)
 
 WORKER_POLL_TIMEOUT_SECONDS = 60.0
 WORKER_POLL_WARNING_INTERVAL_SECONDS = 60.0
@@ -35,8 +42,11 @@ class WorkerSchedulerClient:
             bids_root=Path(bids_root).resolve(),
         )
         self.worker_id = worker_id
-        self.token = os.urandom(16).hex()
-        self.sequence = 0
+        # A shell re-executed into a new release keeps its fencing token and
+        # event sequence, so the scheduler sees the same worker.
+        self.token = os.environ.pop(TOKEN_ENV, None) or os.urandom(16).hex()
+        self.sequence = int(os.environ.pop(SEQUENCE_ENV, None) or 0)
+        self.source_digest = digest
         self._last_poll_warning = 0.0
         self.endpoint = SchedulerEndpoint(
             Path(control).resolve(),
@@ -57,6 +67,8 @@ class WorkerSchedulerClient:
                 "worker_id": self.worker_id,
                 "worker_token": self.token,
                 "sequence": self.sequence,
+                "worker_protocol": WORKER_PROTOCOL,
+                "source_digest": self.source_digest,
                 **fields,
             },
             timeout=WORKER_POLL_TIMEOUT_SECONDS if not durable else None,
@@ -130,6 +142,8 @@ class WorkerSchedulerClient:
     ) -> ExecutionEnvelope | None:
         """Claim one compatible derivative assignment, if any is ready."""
         value = self._call("claim", resource_classes=list(resource_classes), memory_gb=memory_gb)
+        if is_upgrade(value):
+            raise WorkerUpgradeRequired
         return None if value is None else ExecutionEnvelope.from_dict(value)
 
     def claim_resource_step(
@@ -141,6 +155,8 @@ class WorkerSchedulerClient:
         value = self._call(
             "claim_resource_step", resource_class=resource_class, memory_gb=memory_gb
         )
+        if is_upgrade(value):
+            raise WorkerUpgradeRequired
         return None if value is None else ExecutionEnvelope.from_dict(value)
 
     def defer_resource_step(
@@ -176,7 +192,10 @@ class WorkerSchedulerClient:
 
     def claim_ingestion(self, memory_gb: int) -> dict | None:
         """Claim one compatible ingestion stage, if any is ready."""
-        return self._call("claim_ingestion", memory_gb=memory_gb)
+        value = self._call("claim_ingestion", memory_gb=memory_gb)
+        if is_upgrade(value):
+            raise WorkerUpgradeRequired
+        return value
 
     def finish_ingestion(self, request_id: str, *, branch: str, state: str, changes=None) -> None:
         """Publish the terminal result of an ingestion stage."""

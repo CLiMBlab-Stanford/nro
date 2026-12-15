@@ -2107,3 +2107,101 @@ def test_rerun_clears_files_a_previous_producer_left_in_the_step_directory(
     actions, _ = _run_layout(tmp_path, monkeypatch, None)
     assert actions == ["a", "b", "side", "out"]
     assert files["a"].is_file() and not stale.exists()
+
+
+def _directory_reader_runner(tmp_path: Path, actions: list[str]):
+    """Build a TOPUP-like directory step whose inner file another step reads.
+
+    The directory step declares only its manifest; ``Read`` names a file inside
+    the directory as its input, so the graph has no declared edge between them.
+    """
+    from nro.orchestration.branches import BranchPaths
+    from nro.orchestration.execution_context import ExecutionContext
+
+    tmp_path = tmp_path.resolve()
+    paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
+    context = ExecutionContext(paths, "proj", "reader:item", ())
+    runner = Runner(
+        module_name="Directory Reader Module",
+        container=None,
+        binds=(),
+        logger=logging.getLogger("test.runner.directory-readers"),
+        next_step=count(1).__next__,
+        execution_context=context,
+    )
+    step_directory = runner.declare_work_root(
+        tmp_path / "WORK" / "proj" / "derivatives" / "nro" / "run"
+    )
+    directory = step_directory("step-topup")
+    manifest = directory / "manifest.json"
+    inner = directory / "normalized" / "Matrix_0001.mat"
+    out = tmp_path / "BIDS" / "proj" / "derivatives" / "nro" / "out.txt"
+
+    def produce() -> None:
+        actions.append("topup")
+        inner.parent.mkdir(parents=True, exist_ok=True)
+        inner.write_text("matrix")
+        manifest.write_text("{}")
+
+    def read() -> None:
+        actions.append("read")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(inner.read_text())
+
+    runner.add_step(
+        Step.directory_step(
+            name="Topup",
+            directory=directory,
+            breadcrumb=directory / "topup.complete",
+            outputs=(manifest,),
+            action=produce,
+            validate=lambda: (inner.is_file(), "inner matrix"),
+        )
+    )
+    runner.add_step(Step.python(name="Read", inputs=(inner,), outputs=(out,), action=read))
+    return runner, directory, out
+
+
+def test_a_rerun_regenerates_a_pruned_directory_it_reads_from(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("NRO_RETENTION_LEVEL", "0")
+    actions: list[str] = []
+    runner, directory, out = _directory_reader_runner(tmp_path, actions)
+    with runner.run_context():
+        runner.execute()
+    # The directory went only after the step that reads from it finished.
+    assert actions == ["topup", "read"]
+    assert not directory.exists()
+
+    out.unlink()
+    actions.clear()
+    runner, _, _ = _directory_reader_runner(tmp_path, actions)
+    with runner.run_context():
+        runner.execute()
+
+    assert actions == ["topup", "read"]
+    assert out.read_text() == "matrix"
+
+
+def test_a_directory_is_kept_until_its_readers_finish(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("NRO_RETENTION_LEVEL", "0")
+    runner, directory, _ = _directory_reader_runner(tmp_path, [])
+    graph = runner._graph
+    graph.freeze()
+    topup, read = (step.id for step in graph.ordered_steps())
+
+    assert graph.dependencies(read) == ()
+    assert graph.directory_readers(topup) == (read,)
+    assert graph.producer(directory / "normalized" / "Matrix_0001.mat") == topup
+    assert read in graph.affected(topup)
+
+
+def test_a_fresh_run_executes_a_directory_step_whose_files_are_read(tmp_path: Path) -> None:
+    # The directory step's only declared output is an intermediate, so on a
+    # fresh run it runs only because a running step reads a file inside it.
+    actions: list[str] = []
+    runner, _, out = _directory_reader_runner(tmp_path, actions)
+    with runner.run_context():
+        runner.execute()
+
+    assert actions == ["topup", "read"]
+    assert out.read_text() == "matrix"

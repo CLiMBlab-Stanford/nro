@@ -56,6 +56,54 @@ def _rehearsal_environment(checkout: Path, site: Path) -> dict[str, str]:
     return environment
 
 
+_COMPATIBILITY_PROBE = """
+import json
+from nro.orchestration.branch_registry import SCHEMA_VERSION as scientific
+from nro.orchestration.registry import SCHEMA_VERSION as scheduler
+from nro.definitions.migrations import SCHEMA_VERSION as definitions
+try:
+    from nro.orchestration.worker_protocol import WORKER_PROTOCOL as worker
+except ImportError:
+    worker = None
+print(json.dumps({"scheduler": scheduler, "scientific": scientific,
+                  "definitions": definitions, "worker_protocol": worker}))
+"""
+
+
+def _compatibility(checkout: Path, site: Path, python: Path) -> dict:
+    """Read the schema and protocol versions one checkout's code declares."""
+    result = subprocess.run(
+        [str(python), "-c", _COMPATIBILITY_PROBE],
+        cwd=checkout,
+        env=_rehearsal_environment(checkout, site),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def upgrade_class(baseline: dict, candidate: dict) -> tuple[str, str]:
+    """Classify how a running pool can reach ``candidate`` from ``baseline``.
+
+    Returns ``(class, reason)``: ``code`` reloads live, ``schema`` reloads live
+    and migrates the scheduler registry, and ``drain`` needs a drained install.
+    """
+    if baseline["worker_protocol"] is None:
+        return "drain", "the running release predates live upgrades"
+    if candidate["worker_protocol"] - baseline["worker_protocol"] > 1:
+        return "drain", "the worker protocol changes by more than one version"
+    if candidate["scientific"] != baseline["scientific"]:
+        return "drain", "the scientific registry schema changes"
+    if candidate["definitions"] != baseline["definitions"]:
+        return "drain", "the definitions schema changes"
+    if candidate["scheduler"] < baseline["scheduler"]:
+        return "drain", "the scheduler schema moves backwards"
+    if candidate["scheduler"] != baseline["scheduler"]:
+        return "schema", f"scheduler schema {baseline['scheduler']} to {candidate['scheduler']}"
+    return "code", "no schema or protocol change"
+
+
 def _default_baseline(checkout: Path) -> str:
     """Select the newest release reachable from the candidate checkout."""
     tags = _git(checkout, "tag", "--merged", "HEAD", "--sort=-version:refname", "--list", "v*")
@@ -305,7 +353,11 @@ def rehearse(checkout: Path, *, baseline: str | None = None) -> dict:
         database_path = ControlPaths(control).database
         scientific_path = ControlPaths(control).branch("main") / "registry.sqlite3"
 
+        baseline_versions = _compatibility(synthetic, site, python)
         _copy_candidate(checkout, synthetic)
+        compatibility, compatibility_reason = upgrade_class(
+            baseline_versions, _compatibility(synthetic, site, python)
+        )
         _prepare_pool(synthetic, site, control, bids, definitions, python)
         with sqlite3.connect(database_path) as database:
             rebuilt_schema = int(database.execute("PRAGMA user_version").fetchone()[0])
@@ -325,6 +377,8 @@ def rehearse(checkout: Path, *, baseline: str | None = None) -> dict:
             "baseline_source": baseline_source.digest,
             "candidate_source": source_store.capture(synthetic).digest,
             "definitions_schema": definitions_schema,
+            "upgrade_class": compatibility,
+            "upgrade_reason": compatibility_reason,
         }
 
 
@@ -340,6 +394,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Upgrade rehearsal passed: {result['baseline']}")
     print(f"  active source:    {result['baseline_source']}")
     print(f"  candidate source: {result['candidate_source']}")
+    live = "" if result["upgrade_class"] == "drain" else " (./install --maintain --live)"
+    print(f"  upgrade class:    {result['upgrade_class']}{live}: {result['upgrade_reason']}")
 
 
 if __name__ == "__main__":

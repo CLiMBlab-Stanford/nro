@@ -620,6 +620,15 @@ def _admit_resolved(
                 "active" if payload.get("demand", True) else "cancelled",
             ),
         )
+    if payload.get("demand", True) and plan.work:
+        # Demand held for a release plan check is replaced by this newer plan,
+        # for example from `nro run --resume`.
+        db.execute(
+            f"""UPDATE request_work_items SET demand_state='cancelled'
+                WHERE demand_state='held' AND request_id!=?
+                  AND work_item_id IN ({JSON_VALUES})""",
+            (request_id, json_values(sorted({ids[keys[item.spec.key]] for item in plan.work}))),
+        )
     registry._normalize_active_request_graph_locked(db)
     return request_id
 

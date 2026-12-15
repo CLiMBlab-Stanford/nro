@@ -43,6 +43,7 @@ from nro.orchestration.scheduler_client import SchedulerError
 from nro.orchestration.scheduler_implementation import validate_worker_script
 from nro.orchestration.service_relief import await_service_relief
 from nro.orchestration.sql_values import JSON_VALUES, json_values
+from nro.orchestration.worker_protocol import WorkerUpgradeRequired
 from nro.site.paths import bids_path
 
 COMPATIBLE = WORKER_COMPATIBILITY
@@ -349,6 +350,8 @@ class Worker:
         self.launcher = launcher or SubprocessExecutionLauncher()
         self.stop_requested = False
         self.service_relief: str | None = None
+        # Set when the scheduler answers a claim with ``upgrade``.
+        self.upgrade_requested = False
 
     def _retire_for_service(self) -> bool:
         """Retire this allocation when a control service is waiting for Slurm."""
@@ -1126,6 +1129,31 @@ class Worker:
                 f"after work_item {work_item.work_item_id} failed"
             )
 
+    def _claim(self):
+        """Claim one assignment or ingestion stage; return ``(work_item, ingestion)``."""
+        work_item = None
+        if self.resource_class == "gpu" and hasattr(self.registry, "claim_resource_step"):
+            work_item = self.registry.claim_resource_step(
+                self.worker_id,
+                resource_class=self.resource_class,
+                memory_gb=self.memory_gb,
+            )
+        if work_item is None and self.resource_class != "gpu":
+            work_item = self.registry.claim_ready_work_item(
+                self.worker_id,
+                COMPATIBLE[self.resource_class],
+                memory_gb=self.memory_gb,
+            )
+        ingestion = None
+        if work_item is None and self.resource_class == "large":
+            if hasattr(self.registry, "claim_ingestion"):
+                ingestion = self.registry.claim_ingestion(self.memory_gb)
+            else:
+                from nro.bidsify.index import IngestionIndex
+
+                ingestion = IngestionIndex(self.registry).claim(self.worker_id, self.memory_gb)
+        return work_item, ingestion
+
     def run(self) -> int:
         """Run the claim/execute loop until shutdown, draining, or idle timeout.
 
@@ -1169,30 +1197,13 @@ class Worker:
                     self._log("draining before the Slurm wall-time limit")
                     self._submit_successor()
                     break
-                work_item = None
-                if self.resource_class == "gpu" and hasattr(self.registry, "claim_resource_step"):
-                    work_item = self.registry.claim_resource_step(
-                        self.worker_id,
-                        resource_class=self.resource_class,
-                        memory_gb=self.memory_gb,
-                    )
-                if work_item is None and self.resource_class != "gpu":
-                    work_item = self.registry.claim_ready_work_item(
-                        self.worker_id,
-                        COMPATIBLE[self.resource_class],
-                        memory_gb=self.memory_gb,
-                    )
+                try:
+                    work_item, ingestion = self._claim()
+                except WorkerUpgradeRequired:
+                    self.upgrade_requested = True
+                    self._log("the scheduler runs a new release; re-executing between claims")
+                    break
                 if work_item is None:
-                    if not hasattr(self.registry, "claim_ingestion"):
-                        from nro.bidsify.index import IngestionIndex
-
-                    ingestion = None
-                    if self.resource_class == "large":
-                        ingestion = (
-                            self.registry.claim_ingestion(self.memory_gb)
-                            if hasattr(self.registry, "claim_ingestion")
-                            else IngestionIndex(self.registry).claim(self.worker_id, self.memory_gb)
-                        )
                     if ingestion is not None:
                         idle_since = None
                         idle_announced = False
@@ -1247,23 +1258,31 @@ class Worker:
             self._log(f"fatal worker error: {type(error).__name__}: {error}")
             raise
         finally:
-            final_state = "terminated" if self.stop_requested else "exited"
-            if self.service_relief != "scheduler":
-                self.registry.close_worker(self.worker_id, state=final_state)
-            if not self.stop_requested and self.service_relief is None:
-                try:
-                    self._expand_ready_pool()
-                except BaseException as error:
-                    print(
-                        f"WARNING: could not supply capacity after worker exit: {error}",
-                        file=sys.stderr,
-                    )
-            self._log(f"stopped (state={final_state})")
-            if self.service_relief != "scheduler":
-                if hasattr(self.registry, "cleanup_cache"):
-                    self.registry.cleanup_cache()
-                else:
-                    cleanup_cache(self.registry)
+            if self.upgrade_requested:
+                # The re-executed shell keeps this worker's record and token.
+                self._log("stopped for re-execution")
+            else:
+                self._finish_worker()
+
+    def _finish_worker(self) -> None:
+        """Close this worker's record, hand off capacity, and clean the cache."""
+        final_state = "terminated" if self.stop_requested else "exited"
+        if self.service_relief != "scheduler":
+            self.registry.close_worker(self.worker_id, state=final_state)
+        if not self.stop_requested and self.service_relief is None:
+            try:
+                self._expand_ready_pool()
+            except BaseException as error:
+                print(
+                    f"WARNING: could not supply capacity after worker exit: {error}",
+                    file=sys.stderr,
+                )
+        self._log(f"stopped (state={final_state})")
+        if self.service_relief != "scheduler":
+            if hasattr(self.registry, "cleanup_cache"):
+                self.registry.cleanup_cache()
+            else:
+                cleanup_cache(self.registry)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1301,19 +1320,64 @@ def main(argv: list[str] | None = None) -> None:
         control=direct_registry.paths.control,
         worker_id=worker_id,
     )
-    raise SystemExit(
-        Worker(
-            registry,
-            resource_class=args.resource_class,
-            memory_gb=args.memory_gb,
-            idle_timeout=args.idle_timeout,
-            poll_interval=args.poll_interval,
-            walltime_seconds=args.walltime_seconds,
-            drain_seconds=args.drain_seconds,
-            profile=args.profile,
-            worker_id=worker_id,
-        ).run()
+    worker = Worker(
+        registry,
+        resource_class=args.resource_class,
+        memory_gb=args.memory_gb,
+        idle_timeout=args.idle_timeout,
+        poll_interval=args.poll_interval,
+        walltime_seconds=args.walltime_seconds,
+        drain_seconds=args.drain_seconds,
+        profile=args.profile,
+        worker_id=worker_id,
     )
+    status = worker.run()
+    if worker.upgrade_requested:
+        exec_upgrade(registry, control=control, bids_root=Path(args.bids_root), argv=argv)
+    raise SystemExit(status)
+
+
+def exec_upgrade(registry, *, control: Path, bids_root: Path, argv: list[str] | None) -> None:
+    """Re-execute this idle worker shell as the installed release.
+
+    The new shell keeps the Slurm allocation, worker ID, fencing token, and
+    event sequence. A shell already re-executed from the same digest that is
+    told to upgrade again exits instead, so a mismatched binding cannot loop.
+    """
+    from nro.orchestration.scheduler_client import command
+    from nro.orchestration.worker_protocol import SEQUENCE_ENV, TOKEN_ENV, UPGRADED_FROM_ENV
+
+    digest = registry.source_digest
+    if os.environ.get(UPGRADED_FROM_ENV) == digest:
+        print("Worker re-execution did not reach a new release; exiting", file=sys.stderr)
+        registry.close_worker(registry.worker_id)
+        return
+    try:
+        endpoint = command(control, bids_root, allow_changed_checkout=True)
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"Worker cannot re-execute ({error}); exiting", file=sys.stderr)
+        registry.close_worker(registry.worker_id)
+        return
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if "--worker-id" not in arguments:
+        arguments += ["--worker-id", registry.worker_id]
+    new_argv = list(
+        endpoint.source.command(
+            (str(endpoint.python), "-m", "nro.orchestration.worker", *arguments),
+            site=endpoint.site,
+        )
+    )
+    environment = {
+        **os.environ,
+        TOKEN_ENV: registry.token,
+        SEQUENCE_ENV: str(registry.sequence),
+        UPGRADED_FROM_ENV: digest,
+    }
+    for name in ("NRO_EXECUTION_SOURCE_DIGEST", "NRO_EXECUTION_SOURCE_ROOT"):
+        environment.pop(name, None)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execvpe(new_argv[0], new_argv, environment)
 
 
 if __name__ == "__main__":
