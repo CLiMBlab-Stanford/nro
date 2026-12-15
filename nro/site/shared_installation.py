@@ -142,7 +142,8 @@ def _quiesce_service(
         allow_changed_checkout=True,
     )
     _wait_for_scheduler_shutdown(control)
-    _cancel_orphaned_scheduler_requests(registry)
+    # The caller cancels orphaned requests: the registry may still have the
+    # previous release's schema, which this release opens only after migrating.
     return summary, progress
 
 
@@ -223,12 +224,12 @@ def prepare_pool(
         )
 
     stored_schema = registry.stored_schema_version()
-    if summary is None and stored_schema == SCHEMA_VERSION:
-        # A crashed or cancelled controller cannot finish its durable transport
-        # records. Reconcile them before a one-shot maintenance coordinator can
-        # mistake those records for work that should be resumed. A registry
-        # with an older schema is reconciled after its migration below, since
-        # this release cannot open it before then.
+    if stored_schema == SCHEMA_VERSION:
+        # A stopped, crashed or cancelled controller cannot finish its durable
+        # transport records. Reconcile them before a one-shot maintenance
+        # coordinator can mistake those records for work that should be
+        # resumed. A registry with an older schema is reconciled after its
+        # migration below, since this release cannot open it before then.
         _cancel_orphaned_scheduler_requests(registry)
     if stored_schema != SCHEMA_VERSION:
         if not update_schema:
@@ -266,8 +267,8 @@ def prepare_pool(
                 registry.confirm_worker_shutdown(row["id"] for row in stopped["worker_rows"])
                 for submission in activity["submissions"]:
                     registry.update_submission(submission["id"], state="cancelled")
+            _cancel_orphaned_scheduler_requests(registry)
             if summary is None:
-                _cancel_orphaned_scheduler_requests(registry)
                 if stopped is not None:
                     # Only a repair stop in this run sets the repair barrier. With
                     # no pool to stop, an earlier interrupted maintenance run may
