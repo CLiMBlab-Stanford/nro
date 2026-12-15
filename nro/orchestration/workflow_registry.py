@@ -48,6 +48,7 @@ CONFIGURATION_FILE_SUFFIX = {
     "fcgradients": "fcgradients",
     "contrasts": "contrasts",
     "froi": "froi",
+    "isc": "isc",
 }
 
 
@@ -133,7 +134,7 @@ class WorkflowRegistry:
             elif configuration_class in {"clean", "contrasts"}:
                 values["func_directory"] = directories["func"]
                 values["anat_directory"] = directories["anat"]
-            elif configuration_class in {"dynconn", "microparcellation"}:
+            elif configuration_class in {"dynconn", "microparcellation", "isc"}:
                 values["anat_directory"] = directories["anat"]
                 values["clean_directory"] = directories["clean"]
             elif configuration_class == "networks":

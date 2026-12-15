@@ -14,17 +14,18 @@ from nro.engine.cleaned_timeseries import (
     CleanedRunInclusionPolicy,
     cleaned_run_exclusions,
     load_cleaned_run_metadata,
-    load_retained_frame_mask,
+    standardized_retained_frames,
 )
 from nro.engine.connectivity import connectivity_run_weights
 from nro.engine.execution import create_configuration_snapshot_step
 from nro.engine.image_paths import sidecar_json_path
-from nro.engine.images import load_surface_timeseries, surface_timeseries_shape
+from nro.engine.images import surface_timeseries_shape
 from nro.engine.io import (
     atomic_output_path,
     atomic_write_json,
     atomic_write_text,
 )
+from nro.engine.low_rank import fit_low_rank_correlation, write_pseudo_timeseries
 from nro.engine.references import portable_public_payload, resolve_public_payload
 from nro.orchestration.runner import Runner, write_completion_breadcrumb
 from nro.orchestration.runner_graph import Step
@@ -33,11 +34,9 @@ from nro.orchestration.runtime import selected_configuration_fingerprint
 from . import work_layout
 from .config import ModuleConfig, validate_config
 from .contract import dynconn_output_contract, validate_dynconn_manifest
-from .low_rank import fit_low_rank_correlation, pseudo_timeseries_block
 from .paths import output_paths
 
 TEMPORAL_BLOCK_FRAMES = 32
-SPATIAL_BLOCK_LOCATIONS = 65_536
 
 
 def _source_repetition_times(eligibility: dict[str, object]) -> list[float]:
@@ -96,37 +95,12 @@ def _retained_blocks(
     reference_affine: np.ndarray | None,
 ):
     for record in included:
-        run = cfg.inputs.functional[int(record["run_index"])]
-        metadata = load_cleaned_run_metadata(run)
-        retained = np.flatnonzero(load_retained_frame_mask(metadata))
-        if cfg.inputs.domain == "surface":
-            _, vertex_counts = surface_timeseries_shape(run)
-            if vertex_counts != spatial_shape:
-                raise ValueError(f"Cleaned surface geometry differs across runs: {run}")
-            data = load_surface_timeseries(run)
-            if data.shape != (metadata.total_frames, sum(vertex_counts)):
-                raise ValueError(f"Cleaned surface dimensions disagree with metadata: {run}")
-        else:
-            import nibabel as nib
-
-            image = nib.load(str(run[0]))
-            if tuple(image.shape[:3]) != spatial_shape or not np.allclose(
-                image.affine, reference_affine
-            ):
-                raise ValueError(f"Cleaned volume grids differ across runs: {run[0]}")
-            volume = np.asarray(image.dataobj, dtype=np.float32)
-            if volume.shape[-1] != metadata.total_frames:
-                raise ValueError(f"Cleaned volume dimensions disagree with metadata: {run[0]}")
-            data = np.moveaxis(volume, -1, 0).reshape(metadata.total_frames, -1)
-        data = np.asarray(data[retained], dtype=np.float32)
-        if not np.all(np.isfinite(data)):
-            raise ValueError(f"Cleaned data contain non-finite values: {run}")
-        mean = np.mean(data, axis=0, dtype=np.float64).astype(np.float32)
-        data -= mean
-        sum_squares = np.einsum("ti,ti->i", data, data, dtype=np.float64)
-        valid = sum_squares > 0
-        data[:, valid] /= np.sqrt(sum_squares[valid]).astype(np.float32)
-        data[:, ~valid] = 0.0
+        data = standardized_retained_frames(
+            cfg.inputs.functional[int(record["run_index"])],
+            domain=cfg.inputs.domain,
+            spatial_shape=spatial_shape,
+            reference_affine=reference_affine,
+        )
         data *= np.sqrt(np.float32(record["normalized_weight"]))
         for start in range(0, len(data), TEMPORAL_BLOCK_FRAMES):
             yield data[start : start + TEMPORAL_BLOCK_FRAMES]
@@ -313,13 +287,11 @@ def build_module(
                 _, vertex_counts = surface_timeseries_shape(selected[0])
                 n_locations = sum(vertex_counts)
                 spatial_layout = vertex_counts
-                published_spatial_shape = (n_locations,)
                 first = None
                 reference_affine = None
             else:
                 first = nib.load(str(selected[0][0]))
                 spatial_layout = tuple(int(value) for value in first.shape[:3])
-                published_spatial_shape = spatial_layout
                 n_locations = int(np.prod(spatial_layout))
                 vertex_counts = ()
                 reference_affine = first.affine
@@ -343,62 +315,16 @@ def build_module(
                 raise RuntimeError(
                     f"Low-rank input yielded {fit.input_frames} frames; expected {n_frames}"
                 )
-            matrix_path = concatenation_dir / "low-rank-timeseries.float32.dat"
-            matrix = np.memmap(
-                matrix_path,
-                mode="w+",
-                dtype=np.float32,
-                shape=(
-                    (fit.synthetic_frames, n_locations)
-                    if cfg.inputs.domain == "surface"
-                    else (*published_spatial_shape, fit.synthetic_frames)
-                ),
+            write_pseudo_timeseries(
+                fit,
+                paths["timeseries"],
+                domain=cfg.inputs.domain,
+                n_locations=n_locations,
+                vertex_counts=vertex_counts,
+                reference_image=first,
+                scratch=concatenation_dir / "low-rank-timeseries.float32.dat",
+                series_step_seconds=_series_step_seconds(eligibility, low_rank=True),
             )
-            flat_volume = (
-                matrix.reshape(n_locations, fit.synthetic_frames)
-                if cfg.inputs.domain == "volume"
-                else None
-            )
-            for start in range(0, n_locations, SPATIAL_BLOCK_LOCATIONS):
-                stop = min(start + SPATIAL_BLOCK_LOCATIONS, n_locations)
-                samples = pseudo_timeseries_block(fit, start, stop)
-                if flat_volume is None:
-                    matrix[:, start:stop] = samples
-                else:
-                    flat_volume[start:stop] = samples.T
-            matrix.flush()
-            with atomic_output_path(paths["timeseries"]) as staged:
-                if cfg.inputs.domain == "surface":
-                    axis = None
-                    structures = (
-                        "CIFTI_STRUCTURE_CORTEX_LEFT",
-                        "CIFTI_STRUCTURE_CORTEX_RIGHT",
-                    )
-                    for name, count in zip(structures, vertex_counts):
-                        part = nib.cifti2.BrainModelAxis.from_surface(
-                            np.arange(count), count, name=name
-                        )
-                        axis = part if axis is None else axis + part
-                    series = nib.cifti2.SeriesAxis(
-                        0.0,
-                        _series_step_seconds(eligibility, low_rank=True),
-                        fit.synthetic_frames,
-                        unit="SECOND",
-                    )
-                    header = nib.cifti2.Cifti2Header.from_axes((series, axis))
-                    nib.save(
-                        nib.Cifti2Image(matrix, header=header, dtype=np.float32),
-                        str(staged),
-                    )
-                else:
-                    assert first is not None
-                    header = first.header.copy()
-                    header.set_data_dtype(np.float32)
-                    header.set_zooms((*header.get_zooms()[:3], 1.0))
-                    header.set_xyzt_units(t="sec")
-                    nib.save(nib.Nifti1Image(matrix, first.affine, header=header), str(staged))
-            del matrix
-            matrix_path.unlink(missing_ok=True)
             atomic_write_json(
                 low_rank_summary,
                 {

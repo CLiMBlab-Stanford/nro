@@ -60,7 +60,7 @@ def module_work_root(
     return module_artifact_root(project_root, module, module_id)
 
 
-_TARGET_MODULES = frozenset({"dynconn", "microparcellation", "networks", "fcgradients"})
+_TARGET_MODULES = frozenset({"dynconn", "microparcellation", "networks", "fcgradients", "isc"})
 WORK_DIRECTORY_MODULES = frozenset({"anat", "func", "clean", "contrasts", *_TARGET_MODULES})
 """Modules whose work items have a work directory; see `work_item_work_dir`."""
 
@@ -83,7 +83,7 @@ def work_item_work_dir(
     work directories here, so purge removes what a run wrote. Anat uses the
     participant; func adds the session and the run stem of the BOLD series;
     clean adds the session, run stem, and target; dynconn, microparcellation,
-    networks, and fcgradients use the target and participant; contrasts uses
+    networks, fcgradients, and isc use the target and participant; contrasts uses
     the work item's prefix. Raise ValueError when a needed value is missing.
     """
     from nro.engine.targets import target_directory_name

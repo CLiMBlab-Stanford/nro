@@ -26,6 +26,38 @@ RUN_IDENTITY_ENTITIES = {
 }
 
 
+def isc_run_owned_paths(
+    root: Path,
+    sub_id: str,
+    entities: dict[str, str],
+    *,
+    inventories: dict[Path, tuple[Path, ...]] | None = None,
+) -> list[Path]:
+    """Return the per-run temporal-factor files of one isc target.
+
+    These files start with a run's stem, so the work-item prefix does not
+    claim them. They are matched by participant, target, and description.
+    """
+    if not root.is_dir() or "space" not in entities or "smoothing" not in entities:
+        return []
+    marker = f"_space-{entities['space']}_smoothing-{entities['smoothing']}mm_desc-iscTemporal_"
+    inventory_key = root.resolve()
+    if inventories is None:
+        paths = tuple(sorted(root.rglob("*")))
+    else:
+        if inventory_key not in inventories:
+            inventories[inventory_key] = tuple(sorted(root.rglob("*")))
+        paths = inventories[inventory_key]
+    return [
+        path
+        for path in paths
+        if (path.is_file() or path.is_symlink())
+        and path.parent == root
+        and path.name.startswith(f"{sub_id}_")
+        and marker in path.name
+    ]
+
+
 def prefix_owned_paths(
     root: Path,
     prefix: str,
@@ -138,6 +170,19 @@ def work_item_paths(
                     entities=entities,
                     inventories=inventories,
                 )
+            )
+        elif module == "isc":
+            derivative_paths.extend(
+                prefix_owned_paths(
+                    output_root,
+                    output_prefix,
+                    entities=entities,
+                    inventories=inventories,
+                )
+            )
+            # Per-run temporal factors are named by run, not by the work-item prefix.
+            derivative_paths.extend(
+                isc_run_owned_paths(output_root, sub_id, entities, inventories=inventories)
             )
         elif module == "contrasts":
             derivative_paths.extend(

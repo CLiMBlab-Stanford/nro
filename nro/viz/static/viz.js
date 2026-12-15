@@ -37,21 +37,6 @@ const CMAP_CHOICES = {
   label: ["labels"],
 };
 
-const state = {
-  participants: [],
-  view: null,
-  family: null,
-  kind: "inflated",
-  meshes: {},
-  geometries: new Map(),
-  sulc: null,
-  sulcScale: 1,
-  layers: [],
-  seed: null,
-  only: null,
-  busy: 0,
-};
-
 // ---------- status and requests
 
 function setStatus(text, error = false) {
@@ -119,6 +104,20 @@ async function getValues(path, params) {
   return values;
 }
 
+// Each displayed participant is a "brain": its own scene, meshes, and camera,
+// drawn into one cell of a grid on the shared canvas.
+const state = {
+  participants: [],
+  brains: [],
+  unavailable: [],
+  surface: null, // "module\u0000space" chosen in the panel
+  kind: "inflated",
+  layers: [],
+  seed: null, // { participant, hemisphere, vertex }
+  only: null,
+  busy: 0,
+};
+
 // ---------- rendering
 
 const canvas = $("canvas");
@@ -131,19 +130,35 @@ try {
 }
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.setPixelRatio(window.devicePixelRatio);
-const scene = new THREE.Scene();
+renderer.autoClear = false;
+let background = new THREE.Color("#ffffff");
 // Orthographic projection, as in Workbench: sizes do not change with depth.
 const CAMERA_DISTANCE_MM = 1000;
+// The controls move this camera. Each brain's camera copies its orientation,
+// zoom, and pan, and is placed relative to its own brain's center.
 const camera = new THREE.OrthographicCamera(-100, 100, 100, -100, 1, 2 * CAMERA_DISTANCE_MM);
-let aspect = 1;
 let frustumHeight = 200;
+// The brain center that the controls camera was fitted to; the controls'
+// target minus this anchor is the shared pan.
+const anchor = new THREE.Vector3();
+let canvasSize = { width: 1, height: 1 };
+
+function cellAspect() {
+  const cell = state.brains[0]?.rect;
+  return cell ? cell.width / Math.max(cell.height, 1) : canvasSize.width / Math.max(canvasSize.height, 1);
+}
+
+function setFrustum(target, aspect) {
+  target.left = (-frustumHeight / 2) * aspect;
+  target.right = (frustumHeight / 2) * aspect;
+  target.top = frustumHeight / 2;
+  target.bottom = -frustumHeight / 2;
+  target.updateProjectionMatrix();
+}
 
 function updateFrustum() {
-  camera.left = (-frustumHeight / 2) * aspect;
-  camera.right = (frustumHeight / 2) * aspect;
-  camera.top = frustumHeight / 2;
-  camera.bottom = -frustumHeight / 2;
-  camera.updateProjectionMatrix();
+  setFrustum(camera, cellAspect());
+  invalidate();
 }
 camera.up.set(0, 0, 1);
 // Turntable rotation keeps the superior axis vertical on screen. OrbitControls
@@ -159,25 +174,80 @@ trackball.panSpeed = 0.6;
 trackball.staticMoving = true;
 trackball.enabled = false;
 let controls = turntable;
-scene.add(new THREE.AmbientLight(0xffffff, 0.4 * Math.PI));
-const light = new THREE.DirectionalLight(0xffffff, 0.75 * Math.PI);
-scene.add(light, light.target);
 const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const seedMarker = new THREE.Mesh(
   new THREE.SphereGeometry(1.6, 16, 12),
   new THREE.MeshBasicMaterial({ color: SEED_COLOR }),
 );
 
+function newBrain(participant, view) {
+  const scene = new THREE.Scene();
+  scene.background = background;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.4 * Math.PI));
+  const light = new THREE.DirectionalLight(0xffffff, 0.75 * Math.PI);
+  scene.add(light, light.target);
+  return {
+    participant,
+    view,
+    family: null,
+    scene,
+    light,
+    camera: new THREE.OrthographicCamera(-100, 100, 100, -100, 1, 2 * CAMERA_DISTANCE_MM),
+    meshes: {},
+    geometries: new Map(),
+    sulc: null,
+    sulcScale: 1,
+    center: new THREE.Vector3(),
+    rect: { x: 0, y: 0, width: 1, height: 1 },
+  };
+}
+
+function brainOf(participant) {
+  return state.brains.find((brain) => brain.participant === participant);
+}
+
 function applyTheme() {
   const color = getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim();
-  scene.background = new THREE.Color(color || "#ffffff");
+  background = new THREE.Color(color || "#ffffff");
+  for (const brain of state.brains) brain.scene.background = background;
   invalidate();
+}
+
+// Choose the column count that gives the largest cells for brains about 1.6
+// times as wide as they are tall (the splayed layout), then fill rows top down.
+function layoutGrid() {
+  const { width, height } = canvasSize;
+  const count = state.brains.length;
+  let columns = 1;
+  let best = -1;
+  for (let candidate = 1; candidate <= Math.max(count, 1); candidate += 1) {
+    const rows = Math.ceil(count / candidate);
+    const score = Math.min(width / candidate / 1.6, height / rows);
+    if (score > best) [best, columns] = [score, candidate];
+  }
+  const rows = Math.max(Math.ceil(count / columns), 1);
+  const cellWidth = width / columns;
+  const cellHeight = height / rows;
+  const labels = state.brains.map((brain, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    brain.rect = { x: column * cellWidth, y: row * cellHeight, width: cellWidth, height: cellHeight };
+    const label = document.createElement("div");
+    label.className = "brain-label";
+    label.textContent = `sub-${brain.participant}`;
+    label.style.left = `${brain.rect.x + 8}px`;
+    label.style.top = `${brain.rect.y + 6}px`;
+    return label;
+  });
+  // A single brain needs no label; the panel names the participant.
+  $("brain-labels").replaceChildren(...(count > 1 ? labels : []));
 }
 
 function resize() {
   const { clientWidth: width, clientHeight: height } = canvas.parentElement;
   renderer.setSize(width, height, false);
-  aspect = width / Math.max(height, 1);
+  canvasSize = { width: Math.max(width, 1), height: Math.max(height, 1) };
+  layoutGrid();
   updateFrustum();
   trackball.handleResize();
   invalidate();
@@ -200,36 +270,78 @@ function useTrackball(enabled) {
   resetView();
 }
 
+// Give a brain's camera the controls camera's orientation, zoom, and pan,
+// centered on the brain's own center.
+function syncCamera(brain) {
+  const pan = controls.target.clone().sub(anchor);
+  const target = brain.center.clone().add(pan);
+  brain.camera.position.copy(target).add(camera.position.clone().sub(controls.target));
+  brain.camera.quaternion.copy(camera.quaternion);
+  brain.camera.up.copy(camera.up);
+  brain.camera.zoom = camera.zoom;
+  setFrustum(brain.camera, brain.rect.width / Math.max(brain.rect.height, 1));
+  brain.camera.updateMatrixWorld();
+  brain.light.position.copy(brain.camera.position);
+  brain.light.target.position.copy(target);
+}
+
+function renderAll() {
+  const { width, height } = canvasSize;
+  renderer.setScissorTest(false);
+  renderer.setClearColor(background);
+  renderer.clear();
+  renderer.setScissorTest(true);
+  for (const brain of state.brains) {
+    syncCamera(brain);
+    const { x, y, width: w, height: h } = brain.rect;
+    // WebGL viewports start at the bottom left.
+    renderer.setViewport(x, height - y - h, w, h);
+    renderer.setScissor(x, height - y - h, w, h);
+    renderer.render(brain.scene, brain.camera);
+  }
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, width, height);
+}
+
 function animate() {
   requestAnimationFrame(animate);
   controls.update();
   if (!stale) return;
   stale = false;
-  light.position.copy(camera.position);
-  light.target.position.copy(controls.target);
-  renderer.render(scene, camera);
+  renderAll();
 }
 
-// Render one frame and save the canvas immediately, before the browser clears
-// the drawing buffer.
+// Render one frame and save it immediately, before the browser clears the
+// drawing buffer. Participant labels are drawn onto the saved image.
 function downloadPNG() {
-  renderer.render(scene, camera);
+  renderAll();
+  const output = document.createElement("canvas");
+  output.width = canvas.width;
+  output.height = canvas.height;
+  const context = output.getContext("2d");
+  context.drawImage(canvas, 0, 0);
+  if (state.brains.length > 1) {
+    const scale = canvas.width / canvasSize.width;
+    context.font = `${13 * scale}px system-ui, sans-serif`;
+    context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#000";
+    context.textBaseline = "top";
+    for (const brain of state.brains) {
+      context.fillText(`sub-${brain.participant}`, (brain.rect.x + 8) * scale, (brain.rect.y + 6) * scale);
+    }
+  }
   const link = document.createElement("a");
-  const name = [$("project").value, $("participant").value].filter(Boolean).join("_") || "render";
+  const name = [$("project").value, ...state.brains.map((brain) => brain.participant)].filter(Boolean).join("_") || "render";
   link.download = `nro-viz_${name}.png`;
-  link.href = canvas.toDataURL("image/png");
+  link.href = output.toDataURL("image/png");
   link.click();
 }
 
-function visibleMeshes() {
-  return HEMISPHERES.map((hemisphere) => state.meshes[hemisphere]).filter((mesh) => mesh && mesh.visible);
+function visibleMeshes(brain) {
+  return HEMISPHERES.map((hemisphere) => brain.meshes[hemisphere]).filter((mesh) => mesh && mesh.visible);
 }
 
-function frame() {
-  const box = new THREE.Box3();
-  for (const mesh of visibleMeshes()) box.expandByObject(mesh);
-  const sphere = box.getBoundingSphere(new THREE.Sphere());
-  return { center: sphere.center, radius: sphere.radius || 100 };
+function drawnBrains() {
+  return state.brains.filter((brain) => visibleMeshes(brain).length);
 }
 
 const VIEWS = {
@@ -249,59 +361,70 @@ const VIEWS = {
 function setView(name) {
   const view = VIEWS[name];
   state.only = view.only || null;
-  for (const hemisphere of HEMISPHERES) {
-    if (state.meshes[hemisphere]) state.meshes[hemisphere].visible = !state.only || state.only === hemisphere;
+  for (const brain of state.brains) {
+    for (const hemisphere of HEMISPHERES) {
+      if (brain.meshes[hemisphere]) brain.meshes[hemisphere].visible = !state.only || state.only === hemisphere;
+    }
   }
-  const { center } = frame();
   // View directions are anatomical. A single-hemisphere view follows that
-  // hemisphere's layout rotation, so splayed lateral and medial views still
-  // face the requested surface.
-  const rotation = view.only && state.meshes[view.only] ? state.meshes[view.only].quaternion : new THREE.Quaternion();
+  // hemisphere's layout rotation, which is the same in every brain, so splayed
+  // lateral and medial views still face the requested surface.
+  const reference = state.brains.find((brain) => view.only && brain.meshes[view.only]);
+  const rotation = reference ? reference.meshes[view.only].quaternion : new THREE.Quaternion();
   const direction = new THREE.Vector3(...view.direction).normalize().applyQuaternion(rotation);
-  camera.position.copy(center).addScaledVector(direction, 100);
+  camera.position.copy(controls.target).addScaledVector(direction, 100);
   if (controls === trackball) camera.up.set(...view.up).applyQuaternion(rotation);
   else camera.up.set(0, 0, 1);
-  camera.lookAt(center);
+  camera.lookAt(controls.target);
   fitView();
 }
 
-// Keep the current viewing direction and size the orthographic view so the
-// visible vertices fill the canvas width (or height, if that is the tighter
-// limit) up to FIT_MARGIN, centered on their projected extent.
+// Keep the current viewing direction. Center each brain on the projected
+// extent of its visible vertices, and choose one frustum size, from the brain
+// that needs the most room, so that millimeters match across cells and each
+// brain fits its cell up to FIT_MARGIN.
 function fitView() {
-  const meshes = visibleMeshes();
-  if (!meshes.length) return;
-  const box = new THREE.Box3();
-  for (const mesh of meshes) box.expandByObject(mesh);
-  const center = box.getCenter(new THREE.Vector3());
+  const brains = drawnBrains();
+  if (!brains.length) return;
   const back = camera.position.clone().sub(controls.target);
   if (back.lengthSq() === 0) back.set(-1, 0, 0);
   back.normalize();
-  camera.position.copy(center).add(back);
-  camera.lookAt(center);
+  camera.position.copy(controls.target).add(back);
+  camera.lookAt(controls.target);
   camera.updateMatrixWorld();
   const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
   const point = new THREE.Vector3();
-  let [minRight, maxRight, minUp, maxUp] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const mesh of meshes) {
-    const positions = mesh.geometry.getAttribute("position");
-    for (let index = 0; index < positions.count; index += 2) {
-      point.fromBufferAttribute(positions, index).applyMatrix4(mesh.matrixWorld).sub(center);
-      const [r, u] = [point.dot(right), point.dot(up)];
-      minRight = Math.min(minRight, r);
-      maxRight = Math.max(maxRight, r);
-      minUp = Math.min(minUp, u);
-      maxUp = Math.max(maxUp, u);
-    }
-  }
-  center.addScaledVector(right, (minRight + maxRight) / 2).addScaledVector(up, (minUp + maxUp) / 2);
   const usable = 1 - 2 * FIT_MARGIN;
-  frustumHeight = Math.max((maxRight - minRight) / usable / aspect, (maxUp - minUp) / usable, 1);
+  let height = 1;
+  for (const brain of brains) {
+    const meshes = visibleMeshes(brain);
+    const box = new THREE.Box3();
+    for (const mesh of meshes) box.expandByObject(mesh);
+    const center = box.getCenter(new THREE.Vector3());
+    let [minRight, maxRight, minUp, maxUp] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const mesh of meshes) {
+      const positions = mesh.geometry.getAttribute("position");
+      for (let index = 0; index < positions.count; index += 2) {
+        point.fromBufferAttribute(positions, index).applyMatrix4(mesh.matrixWorld).sub(center);
+        const [r, u] = [point.dot(right), point.dot(up)];
+        minRight = Math.min(minRight, r);
+        maxRight = Math.max(maxRight, r);
+        minUp = Math.min(minUp, u);
+        maxUp = Math.max(maxUp, u);
+      }
+    }
+    center.addScaledVector(right, (minRight + maxRight) / 2).addScaledVector(up, (minUp + maxUp) / 2);
+    brain.center.copy(center);
+    const aspect = brain.rect.width / Math.max(brain.rect.height, 1);
+    height = Math.max(height, (maxRight - minRight) / usable / aspect, (maxUp - minUp) / usable);
+  }
+  frustumHeight = height;
+  anchor.copy(brains[0].center);
   camera.zoom = 1;
   updateFrustum();
-  camera.position.copy(center).addScaledVector(back, CAMERA_DISTANCE_MM);
-  controls.target.copy(center);
+  camera.position.copy(anchor).addScaledVector(back, CAMERA_DISTANCE_MM);
+  controls.target.copy(anchor);
   controls.update();
   invalidate();
 }
@@ -315,20 +438,24 @@ function resetView() {
 // From behind, the left hemisphere then appears in its usual lateral view on
 // the left and the right hemisphere on the right, with the base still down.
 function layoutHemispheres() {
+  for (const brain of state.brains) layoutBrain(brain);
+  invalidate();
+}
+
+function layoutBrain(brain) {
   const layout = $("layout").value;
   const boxes = {};
   for (const hemisphere of HEMISPHERES) {
-    const geometry = state.meshes[hemisphere]?.geometry;
+    const geometry = brain.meshes[hemisphere]?.geometry;
     if (!geometry) continue;
     geometry.computeBoundingBox();
     boxes[hemisphere] = geometry.boundingBox;
   }
   const overlap = boxes.L && boxes.R ? boxes.L.max.x - boxes.R.min.x : 0;
   for (const hemisphere of HEMISPHERES) {
-    const mesh = state.meshes[hemisphere];
+    const mesh = brain.meshes[hemisphere];
     if (!mesh) continue;
-    mesh.geometry.computeBoundingBox();
-    const box = mesh.geometry.boundingBox;
+    const box = boxes[hemisphere];
     const sign = hemisphere === "L" ? -1 : 1;
     if (layout === "splayed") {
       const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (-sign * Math.PI) / 2);
@@ -337,6 +464,7 @@ function layoutHemispheres() {
       const destination = new THREE.Vector3(sign * (SPLIT_GAP_MM / 2 + halfWidth), 0, center.z);
       mesh.quaternion.copy(rotation);
       mesh.position.copy(destination.sub(center.applyQuaternion(rotation)));
+      mesh.updateMatrixWorld();
       continue;
     }
     mesh.quaternion.identity();
@@ -349,13 +477,14 @@ function layoutHemispheres() {
       offset = sign < 0 ? -SPLIT_GAP_MM / 2 - Math.max(box.max.x, 0) : SPLIT_GAP_MM / 2 - Math.min(box.min.x, 0);
     }
     mesh.position.set(offset, 0, 0);
+    mesh.updateMatrixWorld();
   }
-  invalidate();
 }
 
-async function surfaceGeometry(family, kind, hemisphere) {
+async function surfaceGeometry(brain, kind, hemisphere) {
+  const family = brain.family;
   const key = `${family.id}/${kind}/${hemisphere}`;
-  if (state.geometries.has(key)) return state.geometries.get(key);
+  if (brain.geometries.has(key)) return brain.geometries.get(key);
   const { buffer, headers } = await getBinary("/api/mesh", { surface: family.id, hemi: hemisphere, kind });
   const vertices = Number(headers.get("X-Vertices"));
   const triangles = Number(headers.get("X-Triangles"));
@@ -364,26 +493,29 @@ async function surfaceGeometry(family, kind, hemisphere) {
   geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(buffer, vertices * 12, triangles * 3), 1));
   geometry.computeVertexNormals();
   geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(vertices * 3), 3));
-  state.geometries.set(key, geometry);
+  brain.geometries.set(key, geometry);
   return geometry;
 }
 
 async function showSurfaces({ reframe }) {
-  const family = state.family;
-  if (!family) return;
+  if (!state.brains.length) return;
   await busy(`Loading ${state.kind} surfaces...`, async () => {
-    const geometries = await Promise.all(HEMISPHERES.map((hemisphere) => surfaceGeometry(family, state.kind, hemisphere)));
-    HEMISPHERES.forEach((hemisphere, index) => {
-      let mesh = state.meshes[hemisphere];
-      if (!mesh) {
-        mesh = new THREE.Mesh(geometries[index], material);
-        mesh.userData.hemisphere = hemisphere;
-        state.meshes[hemisphere] = mesh;
-        scene.add(mesh);
-      }
-      mesh.geometry = geometries[index];
-      mesh.visible = !state.only || state.only === hemisphere;
-    });
+    await Promise.all(
+      state.brains.map(async (brain) => {
+        const geometries = await Promise.all(HEMISPHERES.map((hemisphere) => surfaceGeometry(brain, state.kind, hemisphere)));
+        HEMISPHERES.forEach((hemisphere, index) => {
+          let mesh = brain.meshes[hemisphere];
+          if (!mesh) {
+            mesh = new THREE.Mesh(geometries[index], material);
+            mesh.userData = { hemisphere, participant: brain.participant };
+            brain.meshes[hemisphere] = mesh;
+            brain.scene.add(mesh);
+          }
+          mesh.geometry = geometries[index];
+          mesh.visible = !state.only || state.only === hemisphere;
+        });
+      }),
+    );
     layoutHemispheres();
     placeSeedMarker();
     recolor();
@@ -392,13 +524,13 @@ async function showSurfaces({ reframe }) {
   });
 }
 
-function clearSurfaces() {
+function clearSurfaces(brain) {
   for (const hemisphere of HEMISPHERES) {
-    if (state.meshes[hemisphere]) scene.remove(state.meshes[hemisphere]);
+    if (brain.meshes[hemisphere]) brain.scene.remove(brain.meshes[hemisphere]);
   }
-  for (const geometry of state.geometries.values()) geometry.dispose();
-  state.geometries.clear();
-  state.meshes = {};
+  for (const geometry of brain.geometries.values()) geometry.dispose();
+  brain.geometries.clear();
+  brain.meshes = {};
 }
 
 // ---------- color
@@ -416,11 +548,11 @@ function finite(value) {
 }
 
 // Return [r, g, b, alpha] for one value, or null when the vertex stays uncolored.
-function colorFor(layer, value) {
+function colorFor(layer, value, labels = layer.labels) {
   if (!Number.isFinite(value)) return null;
   const opacity = layer.opacity;
   if (layer.cmap === "labels") {
-    const entry = layer.labels && layer.labels[String(Math.round(value))];
+    const entry = labels && labels[String(Math.round(value))];
     if (!entry || entry.rgba[3] === 0 || Math.round(value) === 0) return null;
     return [entry.rgba[0], entry.rgba[1], entry.rgba[2], entry.rgba[3] * opacity];
   }
@@ -445,10 +577,10 @@ function colorFor(layer, value) {
 }
 
 // FreeSurfer sulc is positive in sulci, which are drawn darker.
-function sulcGray(value, shading) {
+function sulcGray(value, shading, scale) {
   if (!Number.isFinite(value)) return 0.62;
   if (shading === "binary") return value > 0 ? 0.42 : 0.68;
-  const t = Math.min(Math.max(value / state.sulcScale, -1), 1);
+  const t = Math.min(Math.max(value / scale, -1), 1);
   return 0.56 - 0.24 * t;
 }
 
@@ -456,59 +588,64 @@ function recolor() {
   // The seed marker is shown only while a visible layer is a seed correlation.
   seedMarker.visible = state.layers.some((layer) => layer.visible && layer.meta.kind === "connectivity");
   const additive = $("additive").checked;
-  const drawn = state.layers.filter((layer) => layer.visible && layer.values).slice().reverse();
-  for (const hemisphere of HEMISPHERES) {
-    const mesh = state.meshes[hemisphere];
-    if (!mesh) continue;
-    const colors = mesh.geometry.getAttribute("color");
-    const array = colors.array;
-    const count = colors.count;
-    const shading = $("shading").value;
-    const sulc = shading !== "none" && state.sulc?.[hemisphere]?.length === count ? state.sulc[hemisphere] : null;
-    const sources = drawn
-      .map((layer) => [layer, layer.values[hemisphere]])
-      .filter(([layer, values]) => {
-        const matches = values && values.length === count;
-        if (values && !matches) layer.mismatch = true;
-        return matches;
-      });
-    for (let vertex = 0; vertex < count; vertex += 1) {
-      const gray = sulc ? sulcGray(sulc[vertex], shading) : 0.62;
-      let r = gray;
-      let g = gray;
-      let b = gray;
-      if (additive) {
-        // Sum the layers' weighted colors among themselves, then lay the sum over
-        // the shading with their combined opacity. The shading never enters the sum.
-        let [sumR, sumG, sumB, coverage] = [0, 0, 0, 0];
-        for (const [layer, values] of sources) {
-          const color = colorFor(layer, values[vertex]);
-          if (!color) continue;
-          const alpha = color[3];
-          sumR += color[0] * alpha;
-          sumG += color[1] * alpha;
-          sumB += color[2] * alpha;
-          coverage += alpha;
+  const shading = $("shading").value;
+  const drawn = state.layers.filter((layer) => layer.visible).slice().reverse();
+  for (const brain of state.brains) {
+    for (const hemisphere of HEMISPHERES) {
+      const mesh = brain.meshes[hemisphere];
+      if (!mesh) continue;
+      const colors = mesh.geometry.getAttribute("color");
+      const array = colors.array;
+      const count = colors.count;
+      const sulc = shading !== "none" && brain.sulc?.[hemisphere]?.length === count ? brain.sulc[hemisphere] : null;
+      const sources = drawn
+        .map((layer) => {
+          const entry = layer.brains.get(brain.participant);
+          return [layer, entry?.values?.[hemisphere], entry?.labels];
+        })
+        .filter(([layer, values]) => {
+          const matches = values && values.length === count;
+          if (values && !matches) layer.mismatch = true;
+          return matches;
+        });
+      for (let vertex = 0; vertex < count; vertex += 1) {
+        const gray = sulc ? sulcGray(sulc[vertex], shading, brain.sulcScale) : 0.62;
+        let r = gray;
+        let g = gray;
+        let b = gray;
+        if (additive) {
+          // Sum the layers' weighted colors among themselves, then lay the sum over
+          // the shading with their combined opacity. The shading never enters the sum.
+          let [sumR, sumG, sumB, coverage] = [0, 0, 0, 0];
+          for (const [layer, values, labels] of sources) {
+            const color = colorFor(layer, values[vertex], labels);
+            if (!color) continue;
+            const alpha = color[3];
+            sumR += color[0] * alpha;
+            sumG += color[1] * alpha;
+            sumB += color[2] * alpha;
+            coverage += alpha;
+          }
+          const keep = 1 - Math.min(coverage, 1);
+          r = gray * keep + sumR;
+          g = gray * keep + sumG;
+          b = gray * keep + sumB;
+        } else {
+          for (const [layer, values, labels] of sources) {
+            const color = colorFor(layer, values[vertex], labels);
+            if (!color) continue;
+            const alpha = color[3];
+            r = r * (1 - alpha) + color[0] * alpha;
+            g = g * (1 - alpha) + color[1] * alpha;
+            b = b * (1 - alpha) + color[2] * alpha;
+          }
         }
-        const keep = 1 - Math.min(coverage, 1);
-        r = gray * keep + sumR;
-        g = gray * keep + sumG;
-        b = gray * keep + sumB;
-      } else {
-        for (const [layer, values] of sources) {
-          const color = colorFor(layer, values[vertex]);
-          if (!color) continue;
-          const alpha = color[3];
-          r = r * (1 - alpha) + color[0] * alpha;
-          g = g * (1 - alpha) + color[1] * alpha;
-          b = b * (1 - alpha) + color[2] * alpha;
-        }
+        array[vertex * 3] = Math.min(r, 1);
+        array[vertex * 3 + 1] = Math.min(g, 1);
+        array[vertex * 3 + 2] = Math.min(b, 1);
       }
-      array[vertex * 3] = Math.min(r, 1);
-      array[vertex * 3 + 1] = Math.min(g, 1);
-      array[vertex * 3 + 2] = Math.min(b, 1);
+      colors.needsUpdate = true;
     }
-    colors.needsUpdate = true;
   }
   invalidate();
   for (const layer of state.layers) {
@@ -516,21 +653,24 @@ function recolor() {
   }
 }
 
-// Summarize a sample of finite values. Exact zeros are counted separately because
-// surface metrics such as thickness use zero for the medial wall.
-function summarize(values) {
+// Summarize a sample of finite values from one or more brains. Exact zeros are
+// counted separately because surface metrics such as thickness use zero for
+// the medial wall.
+function summarize(...sets) {
   const sample = [];
   let zeros = 0;
   let total = 0;
-  for (const hemisphere of HEMISPHERES) {
-    const array = values[hemisphere];
-    if (!array) continue;
-    for (let index = 0; index < array.length; index += 7) {
-      const value = array[index];
-      if (!Number.isFinite(value)) continue;
-      total += 1;
-      if (value === 0) zeros += 1;
-      else sample.push(value);
+  for (const values of sets) {
+    for (const hemisphere of HEMISPHERES) {
+      const array = values?.[hemisphere];
+      if (!array) continue;
+      for (let index = 0; index < array.length; index += 7) {
+        const value = array[index];
+        if (!Number.isFinite(value)) continue;
+        total += 1;
+        if (value === 0) zeros += 1;
+        else sample.push(value);
+      }
     }
   }
   sample.sort((a, b) => a - b);
@@ -539,6 +679,9 @@ function summarize(values) {
 }
 
 // ---------- layers
+//
+// A layer card is chosen once, by a key that does not depend on the
+// participant, and each brain draws its own file for that key.
 
 function compatible(layer, family) {
   if (!family) return false;
@@ -546,15 +689,27 @@ function compatible(layer, family) {
 }
 
 // Layers that differ only by lineage share one menu entry; a separate lineage
-// menu picks among them.
+// menu picks among them. Labels already omit the participant, space, and
+// hemisphere entities, so the key matches across participants.
 function entryKey(layer) {
-  return [layer.module, layer.kind, layer.label, layer.maps.length].join("\u0000");
+  return [layer.module, layer.kind, layer.label, layer.space || ""].join("\u0000");
 }
 
-function lineagesOf(layer) {
-  const key = entryKey(layer);
-  const layers = (state.view?.layers || []).filter((other) => entryKey(other) === key && compatible(other, state.family));
-  return [...new Set(layers.map((other) => other.lineage || ""))];
+// Every displayable layer of every brain, paired with its brain.
+function brainLayers() {
+  return state.brains.flatMap((brain) =>
+    (brain.view.layers || []).filter((layer) => compatible(layer, brain.family)).map((layer) => ({ brain, layer })),
+  );
+}
+
+function layerFor(brain, key, lineage) {
+  return (brain.view.layers || []).find(
+    (layer) => entryKey(layer) === key && (layer.lineage || "") === lineage && compatible(layer, brain.family),
+  );
+}
+
+function lineagesOf(key) {
+  return [...new Set(brainLayers().filter(({ layer }) => entryKey(layer) === key).map(({ layer }) => layer.lineage || ""))];
 }
 
 function fillLineages(select, row, layers) {
@@ -573,7 +728,9 @@ function describe(layer) {
 const GRAIN_ORDER = ["subject", "session", "run"];
 
 function contrastLayers() {
-  return (state.view?.layers || []).filter((layer) => layer.contrast && compatible(layer, state.family));
+  return brainLayers()
+    .map(({ layer }) => layer)
+    .filter((layer) => layer.contrast);
 }
 
 function refillSelect(select, values, label = (value) => value) {
@@ -626,7 +783,9 @@ function populateAvailable() {
   updateContrastMenus();
   const select = $("available");
   select.replaceChildren();
-  const layers = (state.view?.layers || []).filter((layer) => !layer.contrast && compatible(layer, state.family));
+  const layers = brainLayers()
+    .map(({ layer }) => layer)
+    .filter((layer) => !layer.contrast);
   const groups = new Map();
   const seen = new Set();
   for (const layer of layers) {
@@ -651,9 +810,9 @@ function populateAvailable() {
 
 function availableChoices() {
   const key = $("available").value;
-  return (state.view?.layers || []).filter(
-    (layer) => !layer.contrast && compatible(layer, state.family) && entryKey(layer) === key,
-  );
+  return brainLayers()
+    .map(({ layer }) => layer)
+    .filter((layer) => !layer.contrast && entryKey(layer) === key);
 }
 
 function updateAvailableLineages() {
@@ -691,7 +850,8 @@ function syncInputs(layer) {
   }
 }
 
-// Return the default colors and range for the layer's current values.
+// Return the default colors and range for the layer's current values, taken
+// over every brain so that one scale applies to all of them.
 function defaultScale(layer) {
   if (layer.meta.kind === "label") return {};
   if (layer.meta.kind === "connectivity") return { cmap: "signed", max: 0.6, threshold: null, min: -0.6 };
@@ -699,8 +859,9 @@ function defaultScale(layer) {
   // network's own side from r = 0.3, fully opaque by r = 0.6.
   if (layer.meta.module === "networks" && layer.meta.kind === "metric")
     return { cmap: "blue", min: 0.3, max: 0.6, threshold: 0.3 };
-  if (!layer.values) return {};
-  const { quantile, zeroFraction } = summarize(layer.values);
+  const sets = [...layer.brains.values()].map((entry) => entry.values).filter(Boolean);
+  if (!sets.length) return {};
+  const { quantile, zeroFraction } = summarize(...sets);
   const low = quantile(0.02);
   const high = quantile(0.98);
   const round = (value) => Number(value.toPrecision(3));
@@ -713,63 +874,250 @@ function defaultScale(layer) {
   return { min: round(low), max: round(high), threshold };
 }
 
+// ---------- maps
+//
+// With one brain the map menu lists the layer's maps by index. With several,
+// it lists map names, and each brain draws its own map of that name. Network
+// maps are named "Network 003 | lang001, md002"; their numbers do not
+// correspond across participants, so with several brains the menu lists the
+// candidate names instead.
+
+function networkCandidates(name) {
+  const [, candidates = ""] = String(name).split("|");
+  return candidates
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+function byCandidate(layer) {
+  return layer.meta.module === "networks" && state.brains.length > 1;
+}
+
+function mapChoices(layer) {
+  const metas = [...layer.brains.values()].map((entry) => entry.meta).filter(Boolean);
+  if (state.brains.length < 2) {
+    return layer.meta.maps.map((name, index) => [`i:${index}`, name || `map ${index + 1}`]);
+  }
+  const names = [...new Set(metas.flatMap((meta) => meta.maps))];
+  if (byCandidate(layer)) {
+    const candidates = [...new Set(names.flatMap(networkCandidates))];
+    candidates.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return candidates.map((candidate) => [`c:${candidate}`, candidate]);
+  }
+  return names.map((name) => [`n:${name}`, name || "(unnamed)"]);
+}
+
+// Return the brain's map index for the chosen entry, or -1 when it has none.
+function mapIndex(layer, meta) {
+  const [type, ...rest] = layer.map.split(":");
+  const value = rest.join(":");
+  if (type === "i") return Number(value) < meta.maps.length ? Number(value) : -1;
+  if (type === "c") return meta.maps.findIndex((name) => networkCandidates(name).includes(value));
+  return meta.maps.indexOf(value);
+}
+
+function fillMapMenu(layer) {
+  const select = layer.card.querySelector(".map");
+  const choices = mapChoices(layer);
+  const previous = layer.map;
+  select.replaceChildren(...choices.map(([value, label]) => new Option(label, value)));
+  if (!choices.length && byCandidate(layer)) select.append(new Option("(no candidate names)", ""));
+  const values = choices.map(([value]) => value);
+  layer.map = values.includes(previous) ? previous : values[0] || "";
+  select.value = layer.map;
+  layer.card.querySelector(".map-row").hidden = choices.length < 2 && !byCandidate(layer);
+}
+
+// ---------- intersubject factors
+
+// The lineages of isc spatial factors in a space, over every brain.
+function iscLineages(space) {
+  const found = brainLayers().filter(({ layer }) => layer.intersubject && (layer.space || "") === (space || ""));
+  return [...new Set(found.map(({ layer }) => layer.lineage || ""))];
+}
+
+function iscLayer(brain, space, lineage) {
+  return (brain.view.layers || []).find(
+    (layer) =>
+      layer.intersubject &&
+      (layer.space || "") === (space || "") &&
+      (layer.lineage || "") === lineage &&
+      compatible(layer, brain.family),
+  );
+}
+
+function fillIscMenu(layer) {
+  const row = layer.card.querySelector(".isc-row");
+  const select = layer.card.querySelector(".isc");
+  const lineages = layer.meta.kind === "connectivity" ? iscLineages(layer.meta.space) : [];
+  refillSelect(select, lineages, (value) => value || "(unnamed)");
+  if (layer.meta.intersubject && lineages.includes(layer.meta.lineage || "")) select.value = layer.meta.lineage || "";
+  row.hidden = state.brains.length < 2 || lineages.length < 2;
+}
+
+function pairingText(pairing) {
+  if (!pairing.paired_runs) {
+    const reasons = [...new Set(pairing.skipped.map((item) => item.reason))];
+    return `no matching runs${reasons.length ? ` (${reasons.join("; ")})` : ""}`;
+  }
+  return `${pairing.paired_runs} paired run${pairing.paired_runs === 1 ? "" : "s"}, ${pairing.shared_frames} shared frames`;
+}
+
+async function intersubjectValues(layer, brain, seedBrain) {
+  const entry = layer.brains.get(brain.participant);
+  const lineage = layer.card.querySelector(".isc").value;
+  const source = iscLayer(seedBrain, layer.meta.space, lineage);
+  const target = iscLayer(brain, layer.meta.space, lineage);
+  entry.pairing = null;
+  if (!source || !target) {
+    entry.values = null;
+    entry.note = `no isc factors for sub-${(source ? brain : seedBrain).participant}`;
+    return;
+  }
+  const { seed } = state;
+  const { buffer, headers } = await getBinary("/api/intersubject", {
+    source: source.id,
+    target: target.id,
+    hemi: seed.hemisphere,
+    vertex: seed.vertex,
+  });
+  entry.values = splitValues(buffer, JSON.parse(headers.get("X-Counts")));
+  entry.pairing = JSON.parse(headers.get("X-Pairing"));
+  entry.note = `intersubject: ${pairingText(entry.pairing)}`;
+  if (!entry.pairing.paired_runs) entry.values = null;
+}
+
+function splitValues(buffer, counts) {
+  const values = {};
+  let offset = 0;
+  for (const hemisphere of HEMISPHERES) {
+    if (!(hemisphere in counts)) continue;
+    values[hemisphere] = new Float32Array(buffer, offset * 4, counts[hemisphere]);
+    offset += counts[hemisphere];
+  }
+  return values;
+}
+
+// ---------- loading
+
+async function loadBrainLayer(layer, brain) {
+  const entry = layer.brains.get(brain.participant);
+  const meta = entry.meta;
+  entry.note = "";
+  entry.values = null;
+  if (layer.meta.kind === "connectivity") {
+    const seedBrain = state.seed && brainOf(state.seed.participant);
+    if (!seedBrain) {
+      if (meta) await getJSON("/api/prepare", { layer: meta.id });
+      return;
+    }
+    if (brain !== seedBrain) {
+      await intersubjectValues(layer, brain, seedBrain);
+      return;
+    }
+    if (!meta) {
+      entry.note = "no file for this layer";
+      return;
+    }
+    const { hemisphere, vertex } = state.seed;
+    entry.values = await getValues("/api/seed", { layer: meta.id, hemi: hemisphere, vertex });
+    return;
+  }
+  if (!meta) {
+    entry.note = "no file for this layer";
+    return;
+  }
+  const index = mapIndex(layer, meta);
+  if (index < 0) {
+    entry.note = "no map with this name";
+    return;
+  }
+  const params = { layer: meta.id, map: index };
+  entry.values = await getValues("/api/layer", params);
+  if (meta.kind === "label") entry.labels = await getJSON("/api/labels", params);
+}
+
+function layerHint(layer) {
+  const notes = state.brains
+    .map((brain) => [brain, layer.brains.get(brain.participant)?.note])
+    .filter(([, note]) => note)
+    .map(([brain, note]) => (state.brains.length > 1 ? `sub-${brain.participant}: ${note}` : note));
+  if (layer.meta.kind === "connectivity") {
+    if (!state.seed) notes.unshift("Click the cortex to place a seed.");
+    else notes.unshift(`Seed: ${state.brains.length > 1 ? `sub-${state.seed.participant} ` : ""}${state.seed.hemisphere} vertex ${state.seed.vertex}`);
+  }
+  layer.hint.textContent = notes.join("\n");
+}
+
 async function loadLayer(layer, { rescale }) {
   layer.card.classList.add("loading");
   layer.mismatch = false;
+  const message =
+    layer.meta.kind === "connectivity"
+      ? state.seed
+        ? "Computing seed correlations..."
+        : `Reading ${layer.meta.label} (${(layer.meta.size_bytes / 1e9).toFixed(1)} GB)...`
+      : `Loading ${layer.meta.label}...`;
   try {
-    if (layer.meta.kind === "connectivity") {
-      if (!state.seed) {
-        layer.values = null;
-        layer.hint.textContent = "Click the cortex to place a seed.";
-        const size = (layer.meta.size_bytes / 1e9).toFixed(1);
-        await busy(`Reading ${layer.meta.label} (${size} GB)...`, () => getJSON("/api/prepare", { layer: layer.meta.id }));
-        return;
-      }
-      const { hemisphere, vertex } = state.seed;
-      layer.values = await busy("Computing seed correlations...", () =>
-        getValues("/api/seed", { layer: layer.meta.id, hemi: hemisphere, vertex }),
-      );
-      layer.hint.textContent = `Seed: ${hemisphere} vertex ${vertex}`;
-    } else {
-      const params = { layer: layer.meta.id, map: layer.map };
-      layer.values = await busy(`Loading ${layer.meta.label}...`, () => getValues("/api/layer", params));
-      if (layer.meta.kind === "label") layer.labels = await getJSON("/api/labels", params);
-    }
+    const results = await busy(message, () =>
+      Promise.allSettled(state.brains.filter((brain) => layer.brains.has(brain.participant)).map((brain) => loadBrainLayer(layer, brain))),
+    );
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) setStatus(failed.reason?.message || String(failed.reason), true);
     if (rescale) {
       layer.auto = defaultScale(layer);
       applyScale(layer);
       syncInputs(layer);
     }
   } finally {
+    layerHint(layer);
     layer.card.classList.remove("loading");
     recolor();
   }
 }
 
-// Open any displayable file by its path relative to the project's BIDS directory.
+// Open any displayable file by its path relative to the project's BIDS
+// directory. The file is drawn on every brain whose surfaces match its vertex
+// counts.
 async function openFileLayer() {
   const path = $("file-path").value.trim();
   if (!path) return;
   const meta = await busy(`Opening ${path}...`, () =>
     getJSON("/api/file", { project: $("project").value, path, branch: branch() }),
   );
-  if (!compatible(meta, state.family)) {
+  const matching = state.brains.filter((brain) => compatible(meta, brain.family));
+  if (!matching.length) {
     const counts = Object.entries(meta.vertex_counts).map(([h, n]) => `${h} ${n}`).join(", ");
     setStatus(`${path} has ${counts} vertices, which do not match the displayed surfaces.`, true);
     return;
   }
-  addLayer(meta);
+  addLayer(meta, new Map(matching.map((brain) => [brain.participant, meta])));
 }
 
-function addLayer(meta) {
+// Return each brain's file for the layer key and lineage of ``meta``.
+function brainMetas(meta) {
+  const key = entryKey(meta);
+  const lineage = meta.lineage || "";
+  const metas = new Map();
+  for (const brain of state.brains) {
+    const found = layerFor(brain, key, lineage);
+    if (found) metas.set(brain.participant, found);
+  }
+  return metas;
+}
+
+function addLayer(meta, metas = brainMetas(meta)) {
   const card = $("layer-template").content.firstElementChild.cloneNode(true);
   const layer = {
     meta,
     card,
     hint: card.querySelector(".hint"),
-    map: 0,
-    values: null,
-    labels: null,
+    map: "i:0",
+    // Per brain: { meta, values, labels, note, pairing }. Connectivity layers
+    // list every brain, because a brain without the layer can still draw an
+    // intersubject map.
+    brains: new Map(),
     cmap: CMAP_CHOICES[meta.kind][0],
     min: null,
     max: null,
@@ -780,18 +1128,26 @@ function addLayer(meta) {
     opacity: meta.kind === "label" ? 0.85 : 1,
     visible: true,
   };
-  const lineage = lineagesOf(meta).length > 1 && meta.lineage ? ` [${meta.lineage}]` : "";
+  for (const brain of state.brains) {
+    const found = metas.get(brain.participant) || null;
+    if (found || meta.kind === "connectivity") layer.brains.set(brain.participant, { meta: found, values: null, labels: null, note: "" });
+    else layer.brains.set(brain.participant, { meta: null, values: null, labels: null, note: "no file for this layer" });
+  }
+  const lineage = lineagesOf(entryKey(meta)).length > 1 && meta.lineage ? ` [${meta.lineage}]` : "";
   card.querySelector(".name").textContent = `${meta.module}${lineage}: ${describe(meta)}`;
   const mapSelect = card.querySelector(".map");
-  meta.maps.forEach((name, index) => mapSelect.append(new Option(name || `map ${index + 1}`, index)));
-  card.querySelector(".map-row").hidden = meta.maps.length < 2;
+  fillMapMenu(layer);
+  fillIscMenu(layer);
   const cmapSelect = card.querySelector(".cmap");
   for (const name of CMAP_CHOICES[meta.kind]) cmapSelect.append(new Option(name, name));
   card.querySelector(".opacity").value = layer.opacity;
 
   mapSelect.addEventListener("change", () => {
-    layer.map = Number(mapSelect.value);
+    layer.map = mapSelect.value;
     loadLayer(layer, { rescale: true }).catch(() => {});
+  });
+  card.querySelector(".isc").addEventListener("change", () => {
+    if (state.seed) loadLayer(layer, { rescale: false }).then(showReadout).catch(() => {});
   });
   cmapSelect.addEventListener("change", () => {
     layer.user.cmap = cmapSelect.value;
@@ -831,15 +1187,23 @@ function addLayer(meta) {
 
 // ---------- picking
 
+// Find the brain whose cell contains the pointer and raycast with its camera.
 function pick(event) {
   const bounds = canvas.getBoundingClientRect();
-  const pointer = new THREE.Vector2(
-    ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
-    -((event.clientY - bounds.top) / bounds.height) * 2 + 1,
+  const x = event.clientX - bounds.left;
+  const y = event.clientY - bounds.top;
+  const brain = state.brains.find(
+    ({ rect }) => x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height,
   );
+  if (!brain) return;
+  const pointer = new THREE.Vector2(
+    ((x - brain.rect.x) / brain.rect.width) * 2 - 1,
+    -((y - brain.rect.y) / brain.rect.height) * 2 + 1,
+  );
+  syncCamera(brain);
   const raycaster = new THREE.Raycaster();
-  raycaster.setFromCamera(pointer, camera);
-  const [hit] = raycaster.intersectObjects(visibleMeshes(), false);
+  raycaster.setFromCamera(pointer, brain.camera);
+  const [hit] = raycaster.intersectObjects(visibleMeshes(brain), false);
   if (!hit) return;
   const mesh = hit.object;
   const local = mesh.worldToLocal(hit.point.clone());
@@ -850,33 +1214,60 @@ function pick(event) {
     const distance = local.distanceToSquared(new THREE.Vector3().fromBufferAttribute(positions, candidate));
     if (distance < bestDistance) [best, bestDistance] = [candidate, distance];
   }
-  selectVertex(mesh.userData.hemisphere, best);
+  selectVertex(brain.participant, mesh.userData.hemisphere, best);
 }
 
 function placeSeedMarker() {
   seedMarker.removeFromParent();
   if (!state.seed) return;
-  const mesh = state.meshes[state.seed.hemisphere];
+  const mesh = brainOf(state.seed.participant)?.meshes[state.seed.hemisphere];
   if (!mesh) return;
   seedMarker.position.fromBufferAttribute(mesh.geometry.getAttribute("position"), state.seed.vertex);
   mesh.add(seedMarker);
   invalidate();
 }
 
+function formatValue(layer, entry, hemisphere, vertex) {
+  const value = entry?.values?.[hemisphere]?.[vertex];
+  if (value === undefined) return null;
+  let text = Number.isFinite(value) ? Number(value.toPrecision(4)).toString() : "no data";
+  if (entry.labels && Number.isFinite(value)) text = entry.labels[String(Math.round(value))]?.name ?? text;
+  return text;
+}
+
+// List the seed brain's values at the selected vertex. Other brains add their
+// value at the same vertex index when their mesh has the same vertex count, as
+// on a shared template surface, and the intersubject pairing for seed maps.
 function showReadout() {
-  const { hemisphere, vertex } = state.seed;
-  const position = new THREE.Vector3().fromBufferAttribute(state.meshes[hemisphere].geometry.getAttribute("position"), vertex);
+  const seedBrain = state.seed && brainOf(state.seed.participant);
+  const mesh = seedBrain?.meshes[state.seed.hemisphere];
+  if (!mesh) {
+    $("readout").hidden = true;
+    return;
+  }
+  const { hemisphere, vertex, participant } = state.seed;
+  const position = new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute("position"), vertex);
+  const several = state.brains.length > 1;
   const rows = [
+    ...(several ? [["Participant", `sub-${participant}`]] : []),
     ["Hemisphere", hemisphere],
     ["Vertex", vertex],
     [`${state.kind} (mm)`, position.toArray().map((value) => value.toFixed(1)).join(", ")],
   ];
+  const count = mesh.geometry.getAttribute("position").count;
   for (const layer of state.layers) {
-    const value = layer.values?.[hemisphere]?.[vertex];
-    if (value === undefined) continue;
-    let text = Number.isFinite(value) ? Number(value.toPrecision(4)).toString() : "no data";
-    if (layer.labels && Number.isFinite(value)) text = layer.labels[String(Math.round(value))]?.name ?? text;
-    rows.push([layer.meta.label, text]);
+    const text = formatValue(layer, layer.brains.get(participant), hemisphere, vertex);
+    if (text !== null) rows.push([layer.meta.label, text]);
+    if (!several) continue;
+    for (const brain of state.brains) {
+      if (brain === seedBrain) continue;
+      const entry = layer.brains.get(brain.participant);
+      if (!entry) continue;
+      const same = brain.meshes[hemisphere]?.geometry.getAttribute("position").count === count;
+      const other = same ? formatValue(layer, entry, hemisphere, vertex) : null;
+      const parts = [other, entry.pairing ? pairingText(entry.pairing) : entry.note].filter(Boolean);
+      if (parts.length) rows.push([`  sub-${brain.participant}`, parts.join("; ")]);
+    }
   }
   $("readout-values").replaceChildren(
     ...rows.flatMap(([term, value]) => {
@@ -890,8 +1281,8 @@ function showReadout() {
   $("readout").hidden = false;
 }
 
-async function selectVertex(hemisphere, vertex) {
-  state.seed = { hemisphere, vertex };
+async function selectVertex(participant, hemisphere, vertex) {
+  state.seed = { participant, hemisphere, vertex };
   placeSeedMarker();
   showReadout();
   const seeded = state.layers.filter((layer) => layer.meta.kind === "connectivity");
@@ -906,15 +1297,60 @@ function fillSelect(select, values, selected) {
   if (selected && values.includes(selected)) select.value = selected;
 }
 
-function refreshParticipants(preferred) {
-  const project = $("project").value;
-  const participants = state.participants.filter((item) => item.project === project).map((item) => item.participant);
-  fillSelect($("participant"), participants, preferred);
+function selectedParticipants() {
+  return [...$("participant").selectedOptions].map((option) => option.value);
 }
 
-function chooseFamily(family) {
-  state.family = family;
-  const kinds = KINDS.filter((kind) => family.kinds.includes(kind));
+// Fill the participant list for the project and select the preferred
+// participants that it contains, or the first participant.
+function refreshParticipants(preferred = []) {
+  const project = $("project").value;
+  const participants = state.participants.filter((item) => item.project === project).map((item) => item.participant);
+  const select = $("participant");
+  select.replaceChildren(...participants.map((value) => new Option(value, value)));
+  const wanted = preferred.filter((value) => participants.includes(value));
+  for (const option of select.options) option.selected = wanted.includes(option.value);
+  if (!wanted.length && select.options.length) select.options[0].selected = true;
+}
+
+const familyKey = (family) => `${family.module}\u0000${family.space}`;
+
+// The panel chooses a surface module and space; each brain uses its own family
+// with that module and space, and brains without one are not drawn.
+function fillFamilies(preferred) {
+  const keys = [];
+  const labels = new Map();
+  for (const brain of state.brains) {
+    for (const family of brain.view.surfaces) {
+      const key = familyKey(family);
+      if (labels.has(key)) continue;
+      keys.push(key);
+      labels.set(key, `${family.module} ${family.space}`);
+    }
+  }
+  $("family").replaceChildren(...keys.map((key) => new Option(labels.get(key), key)));
+  const fallback = keys.find((key) => key === `anat\u0000fsnative`) || keys[0];
+  $("family").value = keys.includes(preferred) ? preferred : fallback || "";
+  return $("family").value;
+}
+
+function chooseSurface(key) {
+  state.surface = key;
+  const all = [...state.brains, ...state.unavailable.map((item) => item.brain)];
+  state.brains = [];
+  state.unavailable = [];
+  for (const brain of all) {
+    brain.family = brain.view.surfaces.find((family) => familyKey(family) === key) || null;
+    if (brain.family) state.brains.push(brain);
+    else state.unavailable.push({ brain, reason: `no ${key.replace("\u0000", " ")} surfaces` });
+  }
+  // Keep the participant order of the selection.
+  const order = selectedParticipants();
+  state.brains.sort((a, b) => order.indexOf(a.participant) - order.indexOf(b.participant));
+  const notes = state.unavailable.map(({ brain, reason }) => `sub-${brain.participant}: ${reason}`);
+  $("unavailable").textContent = notes.length ? `Not drawn: ${notes.join("; ")}` : "";
+  layoutGrid();
+  const kinds = KINDS.filter((kind) => state.brains.length && state.brains.every((brain) => brain.family.kinds.includes(kind)));
   if (!kinds.includes(state.kind)) state.kind = kinds[0];
   $("kind").replaceChildren(
     ...kinds.map((kind) => {
@@ -933,57 +1369,77 @@ function chooseFamily(family) {
   populateAvailable();
 }
 
-async function loadSulc() {
-  state.sulc = null;
-  const sulc = state.view.layers.find((layer) => layer.module === "anat" && /\bsulc\b/.test(layer.label) && compatible(layer, state.family));
+async function loadSulc(brain) {
+  brain.sulc = null;
+  const sulc = brain.view.layers.find((layer) => layer.module === "anat" && /\bsulc\b/.test(layer.label) && compatible(layer, brain.family));
   if (sulc) {
-    state.sulc = await getValues("/api/layer", { layer: sulc.id, map: 0 });
-    const { quantile } = summarize(state.sulc);
-    state.sulcScale = Math.max(Math.abs(quantile(0.02)), Math.abs(quantile(0.98))) || 1;
+    brain.sulc = await getValues("/api/layer", { layer: sulc.id, map: 0 });
+    const { quantile } = summarize(brain.sulc);
+    brain.sulcScale = Math.max(Math.abs(quantile(0.02)), Math.abs(quantile(0.98))) || 1;
   }
 }
 
-async function loadParticipant() {
+function clearBrains() {
+  for (const brain of [...state.brains, ...state.unavailable.map((item) => item.brain)]) clearSurfaces(brain);
+  state.brains = [];
+  state.unavailable = [];
+}
+
+async function loadParticipants() {
   const project = $("project").value;
-  const participant = $("participant").value;
-  if (!project || !participant) return;
+  const participants = selectedParticipants();
+  if (!project || !participants.length) return;
+  const previous = state.surface;
   state.layers = [];
   state.seed = null;
   $("layers").replaceChildren();
   $("readout").hidden = true;
   seedMarker.removeFromParent();
-  clearSurfaces();
-  state.view = await busy(`Indexing ${project} sub-${participant}...`, () => getJSON("/api/view", { project, participant, branch: branch() }));
-  const families = state.view.surfaces;
-  $("family").replaceChildren(...families.map((family, index) => new Option(family.label, index)));
-  if (!families.length) {
-    setStatus("No complete display-surface family is available for this participant.", true);
+  clearBrains();
+  layoutGrid();
+  invalidate();
+  const label = participants.map((participant) => `sub-${participant}`).join(", ");
+  const views = await busy(`Indexing ${project} ${label}...`, () =>
+    Promise.all(participants.map((participant) => getJSON("/api/view", { project, participant, branch: branch() }))),
+  );
+  state.brains = views.map((view, index) => newBrain(participants[index], view));
+  const key = fillFamilies(previous);
+  if (!key) {
+    setStatus(`No complete display-surface family is available for ${label}.`, true);
+    state.brains = [];
+    layoutGrid();
     return;
   }
-  const preferred = Math.max(0, families.findIndex((family) => family.module === "anat" && family.space === "fsnative"));
-  $("family").value = preferred;
-  chooseFamily(families[preferred]);
-  await loadSulc();
+  chooseSurface(key);
+  await Promise.all(state.brains.map(loadSulc));
   await showSurfaces({ reframe: true });
   const params = new URLSearchParams(window.location.search);
   params.set("branch", branch());
   params.set("project", project);
-  params.set("participant", participant);
+  params.delete("participant");
+  for (const participant of participants) params.append("participant", participant);
   window.history.replaceState(null, "", `?${params}`);
+}
+
+async function changeSurface() {
+  for (const brain of [...state.brains, ...state.unavailable.map((item) => item.brain)]) clearSurfaces(brain);
+  chooseSurface($("family").value);
+  // Layers are tied to the brains' previous surfaces.
+  state.layers = [];
+  state.seed = null;
+  $("layers").replaceChildren();
+  $("readout").hidden = true;
+  await Promise.all(state.brains.map(loadSulc));
+  await showSurfaces({ reframe: true });
 }
 
 function bindControls() {
   $("project").addEventListener("change", () => {
     refreshParticipants();
-    loadParticipant().catch(() => {});
+    loadParticipants().catch(() => {});
   });
-  $("participant").addEventListener("change", () => loadParticipant().catch(() => {}));
-  $("family").addEventListener("change", async () => {
-    clearSurfaces();
-    chooseFamily(state.view.surfaces[Number($("family").value)]);
-    await loadSulc();
-    await showSurfaces({ reframe: true });
-  });
+  $("participant").addEventListener("change", () => loadParticipants().catch(() => {}));
+  $("family").addEventListener("change", () => changeSurface().catch(() => {}));
   $("layout").addEventListener("change", () => {
     layoutHemispheres();
     resetView();
@@ -1037,12 +1493,12 @@ function bindControls() {
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 }
 
-// Reread the registry, then reload the shown participant because the server
-// issues new identifiers for its files.
+// Reread the registry, then reload the shown participants because the server
+// issues new identifiers for their files.
 async function refreshData() {
   await busy("Rereading the registry...", () => post(apiURL("/api/refresh", { branch: branch() })));
   await loadParticipantList();
-  await loadParticipant();
+  await loadParticipants();
 }
 
 async function restartServer() {
@@ -1067,28 +1523,28 @@ async function restartServer() {
 
 async function loadParticipantList() {
   const project = $("project").value;
-  const participant = $("participant").value;
+  const participants = selectedParticipants();
   state.participants = await getJSON("/api/participants", { branch: branch() });
   const projects = [...new Set(state.participants.map((item) => item.project))];
   fillSelect($("project"), projects, project);
-  refreshParticipants(participant);
+  refreshParticipants(participants);
 }
 
 function branch() {
   return $("branch").value || "";
 }
 
-// List the branch's participants and select the requested project and participant.
-async function loadBranch(preferredProject, preferredParticipant) {
+// List the branch's participants and select the requested project and participants.
+async function loadBranch(preferredProject, preferredParticipants = []) {
   state.participants = await busy("Reading registry...", () => getJSON("/api/participants", { branch: branch() }));
   const projects = [...new Set(state.participants.map((item) => item.project))];
   fillSelect($("project"), projects, preferredProject);
-  refreshParticipants(preferredParticipant);
+  refreshParticipants(preferredParticipants);
   if (!state.participants.length) {
     setStatus(`Branch ${branch()} has no completed derivatives.`, true);
     return;
   }
-  await loadParticipant();
+  await loadParticipants();
 }
 
 async function main() {
@@ -1105,7 +1561,9 @@ async function main() {
     if (!listed.length) $("branch").value = "main";
   }
   $("branch").addEventListener("change", () => loadBranch().catch(() => {}));
-  await loadBranch(params.get("project"), params.get("participant"));
+  // Repeated participant parameters select several participants; a single
+  // one, as in older links, selects one.
+  await loadBranch(params.get("project"), params.getAll("participant"));
 }
 
 main().catch(() => {});

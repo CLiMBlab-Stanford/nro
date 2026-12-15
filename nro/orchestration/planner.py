@@ -387,6 +387,7 @@ class Planner:
                 "networks",
                 "fcgradients",
                 "froi",
+                "isc",
             }:
                 selectors = None
             elif target.module == "contrasts":
@@ -568,7 +569,7 @@ class Planner:
         """Build the requested logical work-item graph for one participant."""
         target = normalize_module(module)
         if (
-            target in {"dynconn", "microparcellation", "networks", "fcgradients", "froi"}
+            target in {"dynconn", "microparcellation", "networks", "fcgradients", "froi", "isc"}
             and selectors
         ) or (target == "contrasts" and set(selectors or {}) - {"task"}):
             raise ValueError(
@@ -793,6 +794,16 @@ def _module_runs(
             run_filter = values[descriptor.name].get("input_filter", {})
             selected[descriptor.name] = tuple(
                 run for run in runs if matches_filter(run.entities, run_filter)
+            )
+        elif rule == "tasks":
+            tasks = set(values[descriptor.name].get("tasks") or ())
+            if not tasks:
+                raise ValueError(
+                    f"The {descriptor.name} configuration names no matched tasks; "
+                    "list them in its tasks setting"
+                )
+            selected[descriptor.name] = tuple(
+                run for run in runs if run.entities.get("task") in tasks
             )
         elif rule == "models":
             tasks = {

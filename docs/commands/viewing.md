@@ -193,6 +193,13 @@ surfaces. These maps include GIFTI metrics and labels, CIFTI dense scalars and
 labels, and dense time series. Volume images and parcel-connectivity matrices
 are not shown.
 
+Select several participants of one project with Ctrl or Shift in the
+**Participants** list to draw them side by side. See
+[Several participants](#several-participants). The page URL records the
+selection as one `participant` parameter per participant, so a saved link
+reopens the same set. A link with a single `participant` opens one
+participant.
+
 The layer list is grouped by module. When several lineages of a module, such
 as `main-1a2b3c` and `gmsignal-4d5e6f`, publish a layer with the same name, the
 list shows it once and a **Lineage** menu below it chooses the lineage. The
@@ -256,14 +263,61 @@ the other side. A chosen color scheme also persists across maps. A blank
 threshold always means the default, so to turn off a default threshold, enter a
 value below the map's range.
 
-A dense time series, such as the `dynconn` output, becomes a seed-correlation
-layer. Click the cortex to place a seed, and the server correlates that vertex
+A dense time series, such as the `dynconn` output or the `isc` spatial factor,
+becomes a seed-correlation layer. Click the cortex to place a seed, and the server correlates that vertex
 with every other vertex. The seed marker is shown only while a visible layer is
 a seed-correlation layer. The first seed request reads the complete series into
 memory. A 1.2 GB `dynconn` series takes about 20 seconds to load, and later
 seeds take under a second. The server keeps loaded series for later seeds in
 up to 60 percent of its memory allocation, and drops the least recently used
 series first.
+
+### Several participants
+
+With several participants selected, the canvas is a grid with one cell per
+participant, labeled with the participant ID. One set of controls drives every
+cell. The cells share the viewing direction, rotation, zoom, and scale in
+millimeters, so a larger brain is drawn larger. Each cell is centered on its own
+brain. **Download PNG** saves the whole grid with its labels.
+
+The **Surface family** menu chooses a module and space, such as `anat
+fsnative`. Each participant is drawn on its own surfaces with that module and
+space. A participant without them is listed below the menu as not drawn.
+
+A layer is chosen once and each participant draws its own file for it. Layers
+match across participants by module, kind, label, space, and lineage; labels
+omit the participant, space, and hemisphere entities. A participant without the
+layer leaves it out, and the layer card says so. Default color ranges are
+computed over every participant's values, so one scale applies to all cells.
+With several participants, the map menu lists map names instead of map
+positions, and each participant draws its own map with that name.
+
+Network maps are named by number and by candidate labels, as in `Network 003 |
+lang001, md002`. Network numbers do not correspond across participants, so
+with several participants the map menu lists the candidate names, such as
+`lang001`, found in any participant's map names. Each participant draws its
+own map whose name carries that candidate, and leaves the layer out if none
+does. Numbered entries are offered only when one participant is shown.
+
+Clicking a cell places the seed in that participant. That participant draws
+its own seed-correlation map from the layer, for example from `dynconn`. Every
+other participant draws an intersubject map for the same seed, computed from
+the [`isc`](../modules/isc.md) outputs of both participants in the layer's
+space. The server pairs runs whose events fingerprints match and whose
+repetition times agree. It shifts or linearly interpolates the seed
+participant's temporal factor onto the other participant's frames when the
+runs' first event onsets differ. It then correlates over the frames that both
+runs retained. Centering uses one mean over the shared frames of all paired
+runs. The layer card and the selected-vertex panel give each participant's
+paired run count and shared frame count. A participant without `isc` outputs
+in that space, or without runs whose events match the seed participant's,
+draws nothing for the layer, and the card gives the reason. When several `isc`
+lineages publish factors in the layer's space, an **Intersubject factors** menu
+on the layer card chooses one.
+
+The selected-vertex panel names the seed participant and lists its values at
+the seed. Other participants add their value at the same vertex number only
+when their surface has the same vertex count, as on a template surface.
 
 ## `nro render`
 

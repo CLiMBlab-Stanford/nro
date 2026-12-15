@@ -679,7 +679,10 @@ def _assess_direct_inputs(
             direct_universe_error = f"Could not reassess selected direct inputs: {error}"
 
     multirun_error: str | None = None
-    if row["module"] in {"dynconn", "microparcellation"} or descriptor.select_runs is not None:
+    if (
+        row["module"] in {"dynconn", "microparcellation", "isc"}
+        or descriptor.select_runs is not None
+    ):
         try:
             if markup_key not in workspace.raw_runs_by_participant:
                 workspace.raw_runs_by_participant[markup_key] = discover_raw_runs(
@@ -692,6 +695,11 @@ def _assess_direct_inputs(
                     module_config,
                     row["participant"],
                     entities=json.loads(row["entities_json"]),
+                )
+            if row["module"] == "isc":
+                tasks = set(module_config.get("tasks") or ())
+                expected_runs = tuple(
+                    run for run in expected_runs if run.entities.get("task") in tasks
                 )
             input_filter = module_config.get("input_filter", {})
             expected_entities = {
