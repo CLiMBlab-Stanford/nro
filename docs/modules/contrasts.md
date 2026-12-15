@@ -1,4 +1,4 @@
-# First-level models
+# Contrasts
 
 `contrasts` estimates task effects within one participant. It fits each run
 separately, then builds session and subject summaries from those runs, and
@@ -13,47 +13,49 @@ is allowed. It reads the canonical `desc-preproc` series from the
 selected functional workflow, whether or not that workflow applied ICA-AROMA.
 To compare denoising choices, use separate workflows.
 
-Models live in `DEFINITIONS/contrasts/ANALYSIS/VARIANT.yml` in the selected
-external store. A model defines source tasks, event predictors, and contrasts.
+Contrasts definitions live in `DEFINITIONS/contrasts/ANALYSIS/VARIANT.yml` in
+the selected external store. A definition declares source tasks, event predictors, and contrasts.
 The `contrasts` configuration defines denoising, estimation, and run
-aggregation. A single-task model takes its source task from `ANALYSIS`, and a
-multi-task model lists `tasks` explicitly. New definitions stores start with no
-models. See [first-level models](../task-models.md) for the YAML format,
-transformations, and model sets, and [model commands](../commands/models.md)
+aggregation. A single-task definition takes its source task from `ANALYSIS`, and a
+multi-task definition lists `tasks` explicitly. New definitions stores start
+with none. See [contrasts definitions](../contrasts-definitions.md) for the YAML
+format, transformations, and contrasts sets, and
+[contrasts commands](../commands/contrasts.md)
 for registration.
 
-Event timing comes from each run's inherited `events.tsv`. A model with
+Event timing comes from each run's inherited `events.tsv`. A definition with
 `annotation` also reads the matching stimulus annotation files from the
 project's `stimuli/` directory. See
-[models from stimulus annotations](../task-models.md#models-from-stimulus-annotations).
+[definitions from stimulus annotations](../contrasts-definitions.md#definitions-from-stimulus-annotations).
 
 ## Requesting fits
 
-A request without a model selector uses model set `main`. This example assumes
-the site has registered a `mytask/main` model in that set:
+A request without a contrasts selector uses contrasts set `main`. This example
+assumes the site has registered a `mytask/main` definition in that set:
 
 ```bash
-nro models list
-nro models show mytask/main
+nro contrasts list
+nro contrasts show mytask/main
 nro run -P example -p 01 -m contrasts -s fsnative -S 2
 ```
 
 A bare `nro run` requests `dynconn`, `networks`, and `contrasts`, including
-GLMs for every matching task in model set `main`. Use `-m` to restrict the
-requested endpoints. Analysis, task, and model-set selectors narrow the models:
+GLMs for every matching task in contrasts set `main`. Use `-m` to restrict the
+requested endpoints. Analysis, task, and contrasts-set selectors narrow the
+selection:
 
 ```bash
-nro run -m contrasts --analysis language --model main
+nro run -m contrasts --analysis language --contrasts main
 nro run -m contrasts --task langlocSN
-nro run -m contrasts --model-set development
+nro run -m contrasts --contrasts-set development
 ```
 
-One work item covers a participant, model variant, space, and smoothing value,
+One work item covers a participant, contrasts variant, space, and smoothing value,
 so several spaces or smoothing values create independent work items. The run
 fits are steps within the work item, not separate worker jobs.
 
-Model selection is independent of workflow configuration. To fit one model
-variant under different denoising configurations, select different workflows.
+Contrasts selection is independent of workflow configuration. To fit one
+contrasts variant under different denoising configurations, select different workflows.
 
 A work item includes every run of its source tasks for that participant that
 matches the configuration's `input_filter` and has an applicable events table.
@@ -74,7 +76,7 @@ changing the work item's identity.
    Native geometry comes directly from `anat`, which is an explicit dependency
    and is not copied. fsaverage and fsaverage6 geometry come from TemplateFlow.
    Zero FWHM skips smoothing.
-3. **Build the design.** The model YAML and module configuration are compiled
+3. **Build the design.** The contrasts definition YAML and module configuration are compiled
    into Stats Models. `confounds_regex` selects continuous nuisance columns
    from the confounds. Events are convolved with Nilearn's SPM or Glover
    canonical HRF, normalized to unit sum over discrete samples.
@@ -145,11 +147,11 @@ The task-level `node-session` directory holds the aggregate node's manifest,
 and datasets without sessions also put their session maps there.
 
 Filenames include model variant, task, space, smoothing, Stats Models node
-name, and any run or session entities. Run filenames from a multi-task model
+name, and any run or session entities. Run filenames from a multi-task definition
 also keep the source `task-` entity. These names are BIDS-like, but nro does not
 claim validator compliance.
 
-**Annotation models.** For a model with `annotation`, each run directory also
+**Annotation definitions.** For a definition with `annotation`, each run directory also
 holds the expanded events table as `..._annot-<label>_events.tsv`. The run
 manifest records the annotation label and the path and SHA-256 of each
 annotation file used. In the design JSON, `PredictorSources` reports event
@@ -181,15 +183,15 @@ that fit without a separate plot per group.
 
 Each fitted run also saves `_statsmodel.json` with its resolved event HRFs,
 selected nuisance columns, exact outlier columns, and estimator rules. The work
-item saves the scientific model YAML, the resolved configuration, and the
-compiled model template. Model-set membership is not part of these scientific
+item saves the scientific definition YAML, the resolved configuration, and
+the compiled Stats Models template. Contrasts-set membership is not part of these scientific
 records.
 
 **Manifests and completion.** Node manifests list maps, compact fits, design
 files, contributing records, and omissions. The fixed
 `_desc-contrasts_manifest.json` under `task-TASK/node-run/` collects the
 completion evidence for the work item. Deleting a declared output invalidates
-completion. Resumption checks the model, the configuration, and the selected
+completion. Resumption checks the definition, the configuration, and the selected
 run set as well as file freshness. During purge, artifacts from different
 variants or targets are kept apart by their complete entity-decorated filename
 prefix.
@@ -220,7 +222,7 @@ prefix.
 
 ## Stats Models execution
 
-The [first-level model compiler](../task-models.md) generates the Stats Models
+The [contrasts definition compiler](../contrasts-definitions.md) generates the Stats Models
 document used for fitting. The estimator implements a bounded subset of
 [BIDS Stats Models 1.0.0](https://bids-standard.github.io/stats-models/) and
 does not depend on FitLins. Unsupported task controls fail validation.

@@ -29,6 +29,7 @@ def test_create_has_only_generic_starters(tmp_path):
         configs=4,
         workflows=5,
         contrasts=0,
+        isc=0,
         froi=0,
         event_ids=0,
         event_tsvs=0,

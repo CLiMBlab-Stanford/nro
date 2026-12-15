@@ -24,6 +24,7 @@ DEFINITIONS/
 ├── workflows/ID_workflow.yml
 ├── contrasts/ANALYSIS/VARIANT.yml
 ├── froi/ANALYSIS/VARIANT.yml
+├── isc/NAME.yml
 ├── markup/ID_markup.yml
 ├── hardware/gradient_unwarping.yml
 ├── events/TASK/index.yml
@@ -38,8 +39,9 @@ DEFINITIONS/
 | --- | --- |
 | `site/site.yml` | The protected site document: shared storage, execution resources, and ingestion sources. See [protected site settings](#protected-site-settings). |
 | `configs/`, `workflows/` | [Configurations and workflows](configuration.md) that control processing. |
-| `contrasts/` | [Contrast definitions](task-models.md): the first-level models that define predictors and contrasts. Schema 9 and earlier stored them in `models/`. |
+| `contrasts/` | [Contrasts definitions](contrasts-definitions.md) that define predictors and contrasts. Schema 9 and earlier stored them in `models/`. |
 | `froi/` | [fROI definitions](modules/froi.md#definitions) that select and measure functional regions of interest. |
+| `isc/` | [Intersubject-correlation definitions](modules/isc.md#definitions) that name matched-stimulus tasks. Optional. |
 | `markup/` | [Source markup](#source-markup) that selects manual anatomical inputs and excludes known-bad BIDS paths. |
 | `hardware/` | [Gradient-unwarping hardware](#gradient-unwarping-hardware) policy. |
 | `events/` | [Event tables](event-files.md) that supply stimulus timing during bidsification. |
@@ -112,7 +114,7 @@ every definition, including unused variants, and reports:
 
 - malformed filenames and missing packaged defaults;
 - invalid configuration keys and broken workflow references;
-- invalid task models and invalid source markup;
+- invalid contrasts definitions and invalid source markup;
 - bad event tables and unindexed TSVs;
 - invalid ingestion profiles and an invalid protected site document, when one
   is present; and
@@ -133,7 +135,7 @@ support `--json` and exit nonzero on failure.
 ### Editing definitions
 
 Use [definition authoring](commands/authoring.md) for configurations,
-workflows, first-level models, and source markup. Use `nro site set` for
+workflows, contrasts definitions, and source markup. Use `nro site set` for
 protected site values.
 
 Event catalogs, ingestion profiles, hardware policy, and scan-plan parsers have
@@ -235,9 +237,9 @@ empty `account` is valid for Slurm sites that do not use accounts.
 ### Branch definitions stores
 
 A development branch may select a private definitions repository for
-configurations, workflows, models, markup, events, hardware policy, conversion
-profiles, and scan-plan parser code. A private repository must omit
-`site/site.yml`.
+configurations, workflows, contrasts definitions, markup, events, hardware
+policy, conversion profiles, and scan-plan parser code. A private repository
+must omit `site/site.yml`.
 
 Definitions resolve from the current branch first, then from each registered
 parent in order, and finally from the shared repository. A file in a nearer

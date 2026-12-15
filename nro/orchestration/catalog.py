@@ -42,6 +42,7 @@ from nro.modules.func.contract import final_resampling_contract, functional_outp
 from nro.modules.func.planning import plan_work_items as plan_func_work_items
 from nro.modules.isc.contract import isc_output_contract
 from nro.modules.isc.planning import plan_work_items as plan_isc_work_items
+from nro.modules.isc.planning import select_request_definitions as select_isc_definitions
 from nro.modules.microparcellation.contract import microparcellation_output_contract
 from nro.modules.microparcellation.planning import (
     plan_work_items as plan_microparcellation_work_items,
@@ -137,6 +138,8 @@ class ModuleDescriptor:
     run_selection: str = "none"
     select_definitions: Callable | None = None
     """Select this module's own definitions from ``froi`` and ``froi_sets`` selectors."""
+    select_isc_definitions: Callable | None = None
+    """Select this module's definitions from ``isc`` and ``isc_sets`` selectors."""
     definition_models: Callable | None = None
     """Return the `contrasts` model IDs that selected definitions read."""
     default_endpoint: bool = True
@@ -229,6 +232,8 @@ BUILTIN_MODULES = (
         plan=plan_microparcellation_work_items,
         processing_contract=_microparcellation_processing_contract,
         run_selection="input_filter",
+        # Useful only as a precursor to networks, which requests it when configured to.
+        default_endpoint=False,
     ),
     ModuleDescriptor(
         name="networks",
@@ -284,6 +289,7 @@ BUILTIN_MODULES = (
         "intersubject correlation",
         resource_class="large",
         plan=plan_isc_work_items,
+        select_isc_definitions=select_isc_definitions,
         processing_contract=_isc_processing_contract,
         run_selection="tasks",
         default_endpoint=False,

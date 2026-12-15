@@ -14,6 +14,7 @@ ISC_MANIFEST_FIELDS = {
     "smoothing_fwhm_mm": "integer",
     "representation": "string",
     "weighting": "string",
+    "definition": "string",
     "tasks": "string_list",
     "stimulus_columns": "string_list",
     "timing_resolution_seconds": "number",
@@ -75,6 +76,22 @@ ISC_RUN_FIELDS = {
 
 TEMPORAL_FACTOR_DESCRIPTION = "iscTemporal"
 COMPONENT_PREFIX = "component_"
+
+
+def isc_target_location(
+    module_root: Path, sub_id: str, definition: str, space: str, smoothing_mm: int
+) -> tuple[Path, str]:
+    """Return one target's output directory and public prefix.
+
+    Each definition has its own directory under the participant, because the
+    per-run temporal factors are named after their runs.
+    """
+
+    directory = Path(module_root) / sub_id / f"isc-{definition}"
+    prefix = (
+        f"{sub_id}_isc-{definition}_space-{space}_smoothing-{smoothing_entity_value(smoothing_mm)}"
+    )
+    return directory, prefix
 
 
 def isc_output_paths(directory: Path, prefix: str, domain: str) -> dict[str, Path]:

@@ -136,6 +136,7 @@ def plan_scope_key(
     memory_gb: int,
     max_memory_gb: int,
     froi_definitions: tuple[str, ...] = (),
+    isc_definitions: tuple[str, ...] = (),
 ) -> str:
     """Identify one user-visible participant-planning request."""
     return fingerprint(
@@ -150,6 +151,7 @@ def plan_scope_key(
             "memory_gb": memory_gb,
             "max_memory_gb": max_memory_gb,
             **({"froi_definitions": froi_definitions} if froi_definitions else {}),
+            **({"isc_definitions": isc_definitions} if isc_definitions else {}),
         }
     )
 

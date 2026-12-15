@@ -150,7 +150,7 @@ or branch installation.
 The `definitions` setting selects the site-owned repository. It defaults to
 `/juice6/u/nlp/climblab/nro-definitions` when lab storage is accessible and to
 `~/nro/definitions` otherwise. Setup creates a missing store from generic
-starters and validates an existing one. New stores have no first-level models,
+starters and validates an existing one. New stores have no contrasts definitions,
 event tables, or configured Flywheel servers.
 
 Each installation also has a generated TOML locator that contains only the

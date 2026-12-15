@@ -126,7 +126,8 @@ def _draft(store: ConfigStore, target: DefinitionTarget, args: argparse.Namespac
         validate_definition(store, source, text)
         if target.kind == "contrasts":
             value = parse_mapping(text, source=str(source.path))
-            value["model_set"] = []
+            value.pop("model_set", None)
+            value["contrasts_set"] = []
             return yaml.safe_dump(value, sort_keys=False)
         if target.kind == "froi":
             value = parse_mapping(text, source=str(source.path))
@@ -257,7 +258,10 @@ def build_parser(action: str, *, prog: str) -> argparse.ArgumentParser:
                 command.add_argument("-P", "--project", nargs="+", action="extend")
                 command.add_argument("-p", "--participant", nargs="+", action="extend")
                 command.add_argument(
-                    "--events", nargs="+", type=Path, help="Infer a model from these event files"
+                    "--events",
+                    nargs="+",
+                    type=Path,
+                    help="Infer a contrasts definition from these event files",
                 )
                 command.add_argument(
                     "--conditions", help="Event column to use as categorical conditions"

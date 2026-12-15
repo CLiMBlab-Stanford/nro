@@ -40,7 +40,7 @@ nro run -P nptl -p t20 -m networks -w main -s fsnative -S 2
 When `--module` is omitted, the request covers every endpoint of the selected
 workflow. For `main` the endpoints are `dynconn`, `networks`, and `contrasts`.
 Their shared dependencies are registered once. Participants without a matching
-first-level model still run the connectivity modules.
+contrasts definition still run the connectivity modules.
 
 An explicit `--module` restricts the endpoints. It does not add the modules
 downstream of the one you name. Naming an endpoint together with its
@@ -51,16 +51,16 @@ upstream module explicitly keeps demand for the remaining runs. This reduction
 applies within each project and workflow of one invocation. It does not cancel
 earlier requests.
 
-For contrasts, select first-level models independently of the workflow:
+For contrasts, select contrasts definitions independently of the workflow:
 
 ```bash
-nro run -m contrasts --analysis language --model-set main
+nro run -m contrasts --analysis language --contrasts-set main
 ```
 
-Contrasts requests use model set `main` unless you name a model or a set.
-Model sets affect which work a request selects. They do not affect whether an
-artifact is fresh, and removing a model from a set does not cancel its existing
-demand. See [first-level models](../task-models.md).
+Contrasts requests use contrasts set `main` unless you name contrasts or a set.
+Contrasts sets affect which work a request selects. They do not affect whether
+an artifact is fresh, and removing a definition from a set does not cancel its
+existing demand. See [contrasts definitions](../contrasts-definitions.md).
 
 Most selectors match everything when omitted. A new request is the exception
 for `--workflow`, which defaults to `main` so that a bare request does not
@@ -127,7 +127,7 @@ The first request for a participant and a scientific selection compiles the
 full dependency closure and saves it as a content-addressed planning entry.
 Later equivalent requests reuse that entry. A new entry is selected
 automatically after changes to any of these inputs: the source BIDS inventory or
-metadata, imaging headers, compiled definitions, first-level models, markup,
+metadata, imaging headers, compiled definitions, contrasts definitions, markup,
 protected site settings, or execution source. File timestamps can cause
 conservative replanning, but they never make a derivative stale. Freshness
 depends on artifact contracts and content evidence.

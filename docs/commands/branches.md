@@ -80,7 +80,7 @@ an access-control boundary.
 
 By default a branch reads the shared definitions store, and `nro def edit` and
 `nro def rm` cannot change it from a branch. To experiment with configurations,
-workflows, models, or events, clone the definitions repository to a separate
+workflows, contrasts definitions, or events, clone the definitions repository to a separate
 directory and select it:
 
 ```bash

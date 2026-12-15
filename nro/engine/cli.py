@@ -50,6 +50,8 @@ class CoreSelection:
     lineages: tuple[str, ...] = ()
     froi: tuple[str, ...] = ()
     froi_sets: tuple[str, ...] | None = None
+    isc: tuple[str, ...] = ()
+    isc_sets: tuple[str, ...] | None = None
 
     @property
     def work_item_entities(self) -> dict[str, tuple[str, ...] | None]:
@@ -75,6 +77,10 @@ class CoreSelection:
             entities["froi"] = tuple(
                 select_froi_definitions(froi=self.froi, froi_sets=self.froi_sets)
             )
+        if self.isc or self.isc_sets:
+            from nro.modules.isc.definitions import select_definitions as select_isc_definitions
+
+            entities["isc"] = tuple(select_isc_definitions(isc=self.isc, isc_sets=self.isc_sets))
         return entities
 
 
@@ -220,16 +226,26 @@ def add_core_selection_arguments(
         help="Select contrasts analysis labels",
     )
     parser.add_argument(
-        "--model",
+        "--contrasts",
+        dest="model",
         nargs="+",
         action="extend",
-        help="Select contrasts variants or ANALYSIS/VARIANT IDs",
+        metavar="VARIANT",
+        help="Select contrasts definitions by variant or ANALYSIS/VARIANT ID",
     )
     parser.add_argument(
-        "--model-set",
+        "--contrasts-set",
+        dest="model_set",
         nargs="+",
         action="extend",
-        help="Select contrasts model sets; requests default to main unless --model is given",
+        metavar="SET",
+        help="Select contrasts definition sets; requests default to main unless "
+        "--contrasts is given",
+    )
+    # Legacy spellings of --contrasts and --contrasts-set.
+    parser.add_argument("--model", dest="model", nargs="+", action="extend", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--model-set", dest="model_set", nargs="+", action="extend", help=argparse.SUPPRESS
     )
     parser.add_argument(
         "--froi",
@@ -243,6 +259,20 @@ def add_core_selection_arguments(
         nargs="+",
         action="extend",
         help="Select fROI definition sets; requests default to main unless --froi is given",
+    )
+    parser.add_argument(
+        "--isc",
+        nargs="+",
+        action="extend",
+        metavar="NAME",
+        help="Select isc definitions by name",
+    )
+    parser.add_argument(
+        "--isc-set",
+        nargs="+",
+        action="extend",
+        metavar="SET",
+        help="Select isc definition sets; requests default to main unless --isc is given",
     )
     if planner_defaults:
         parser.set_defaults(
@@ -330,10 +360,12 @@ def core_selection(
         runs["task"] = tasks
     reject_patterns(args.space or (), "--space")
     reject_patterns(getattr(args, "analysis", None) or (), "--analysis")
-    reject_patterns(getattr(args, "model", None) or (), "--model")
-    reject_patterns(getattr(args, "model_set", None) or (), "--model-set")
+    reject_patterns(getattr(args, "model", None) or (), "--contrasts")
+    reject_patterns(getattr(args, "model_set", None) or (), "--contrasts-set")
     reject_patterns(getattr(args, "froi", None) or (), "--froi")
     reject_patterns(getattr(args, "froi_set", None) or (), "--froi-set")
+    reject_patterns(getattr(args, "isc", None) or (), "--isc")
+    reject_patterns(getattr(args, "isc_set", None) or (), "--isc-set")
     reject_patterns(args.workflow or (), "--workflow")
     reject_patterns(args.lineage or (), "--lineage")
     projects, participants = resolve_identifier_patterns(
@@ -362,6 +394,8 @@ def core_selection(
         lineages=tuple(dict.fromkeys(args.lineage or ())),
         froi=tuple(dict.fromkeys(getattr(args, "froi", None) or ())),
         froi_sets=tuple(dict.fromkeys(args.froi_set)) if getattr(args, "froi_set", None) else None,
+        isc=tuple(dict.fromkeys(getattr(args, "isc", None) or ())),
+        isc_sets=tuple(dict.fromkeys(args.isc_set)) if getattr(args, "isc_set", None) else None,
     )
 
 

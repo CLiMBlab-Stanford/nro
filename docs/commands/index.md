@@ -33,7 +33,7 @@ command uses the BIDS root from the global site configuration.
 | [Request, inspect, and stop work](work.md) | `start`, `run`, `status`, `log`, `stop`, and the execution settings in `site` |
 | [Installation, cleanup, and publication](maintenance.md) | `./install`, `setup`, `site` and its aliases `paths`, `get`, and `set`, `doctor`, `purge`, `gc`, `freshen`, `project rename`, `migrate`, `hotfix`, `publish` |
 | [Viewing and quality control](viewing.md) | `scene`, `wb_view`, `viz`, `render`, `qc registration` |
-| [First-level model registration](models.md) | `models` |
+| [Contrasts registration](contrasts.md) | `contrasts` |
 | [Manage definitions](authoring.md) | `def edit`, `def init`, and other `def` subcommands |
 | [Bidsify](bidsify.md) | `bidsify`, `fw` |
 | [Configure scan plans](scanplans.md) | scan-plan parsers used by `bidsify` |
@@ -52,7 +52,7 @@ command uses the BIDS root from the global site configuration.
 work
 maintenance
 viewing
-models
+contrasts
 authoring
 bidsify
 scanplans
@@ -93,8 +93,8 @@ options, documented on its page.
 | `-S`, `--smoothing MM ...` | Smoothing FWHM in mm, as nonnegative integers. |
 | `--task TASK ...` | Source BIDS tasks. Combined with `--run task=...`, the two lists intersect. |
 | `--analysis ANALYSIS ...` | Contrasts analysis labels, the first part of `ANALYSIS/VARIANT`. |
-| `--model MODEL ...` | Contrasts variants, or qualified `ANALYSIS/VARIANT` IDs. |
-| `--model-set SET ...` | Model sets declared in first-level model YAML. |
+| `--contrasts ID ...` | Contrasts variants, or qualified `ANALYSIS/VARIANT` IDs. |
+| `--contrasts-set SET ...` | Contrasts sets declared in contrasts definition YAML. |
 
 In `-r`, different keys combine with AND and the values for one key combine
 with OR. Run selectors describe acquisitions, so `run=01` alone may match
@@ -132,7 +132,7 @@ Task and `-r` patterns are matched against each run's entities, both when
 `nro run` plans work and when other commands filter registered work.
 
 The other selectors, `--module`, `--workflow`, `--lineage`, `--space`,
-`--analysis`, `--model`, and `--model-set`, accept exact values only. `nro run`
+`--analysis`, `--contrasts`, and `--contrasts-set`, accept exact values only. `nro run`
 uses several of them to decide which work to create, so a pattern there is
 rejected.
 
@@ -145,10 +145,10 @@ new `nro run` request is the exception, because it applies planning defaults:
 * Workflow, space, and smoothing default to `main`, `fsnative`, and `2`.
 * Omitted participants and projects select every match.
 
-Contrasts requests that name no model or model set use model set `main`. An
-explicit `--model` bypasses that default, and explicit model and set filters
-intersect. Inspection and cleanup apply no default model set. See
-[first-level models](../task-models.md) for examples and freshness rules.
+Contrasts requests that name no contrasts or contrasts set use set `main`. An
+explicit `--contrasts` bypasses that default, and explicit contrasts and set
+filters intersect. Inspection and cleanup apply no default set. See
+[contrasts definitions](../contrasts-definitions.md) for examples and freshness rules.
 
 A bare `purge` covers every project owned by the current branch and excludes
 inherited outputs. A bare `gc` checks every public and private derivative

@@ -50,9 +50,9 @@ compiled, before planning. nro does not demand the source it did not choose,
 and the graph never changes shape at runtime.
 
 `contrasts` runs on `func` outputs and reads anatomy for geometry. It does not
-use `clean`. Each contrasts work item covers one participant, model, space, and
+use `clean`. Each contrasts work item covers one participant, contrasts definition, space, and
 smoothing level. It fits each run independently, then follows its
-[Stats Models](task-models.md) graph to publish within-subject summaries. It
+[Stats Models](contrasts-definitions.md) graph to publish within-subject summaries. It
 does not run population-level analyses.
 
 Both graphs are fixed before anything runs. The BIDS inputs and the resolved

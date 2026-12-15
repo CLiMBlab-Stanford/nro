@@ -1,5 +1,5 @@
 description: Sentences and nonwords, with within-participant summaries.
-model_set: main
+contrasts_set: main
 conditions: trial_type
 contrasts:
   S: {S: 1}

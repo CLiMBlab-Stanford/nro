@@ -41,7 +41,7 @@ orchestration
 commands/index
 configuration
 definitions
-task-models
+contrasts-definitions
 event-files
 stimulus-files
 ```

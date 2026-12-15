@@ -460,10 +460,12 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
             "--space": args.space,
             "--smoothing": args.smoothing,
             "--task": args.task,
-            "--model": args.model,
-            "--model-set": args.model_set,
+            "--contrasts": args.model,
+            "--contrasts-set": args.model_set,
             "--froi": args.froi,
             "--froi-set": args.froi_set,
+            "--isc": args.isc,
+            "--isc-set": args.isc_set,
         }
         supplied = [name for name, value in explicit_selections.items() if value is not None]
         if supplied:
@@ -592,9 +594,11 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
         and modules
         and "contrasts" not in modules
     ):
-        raise SystemExit("--analysis, --model, and --model-set require -m contrasts")
+        raise SystemExit("--analysis, --contrasts, and --contrasts-set require -m contrasts")
     if (selection.froi or selection.froi_sets) and "froi" not in modules:
         raise SystemExit("--froi and --froi-set require -m froi")
+    if (selection.isc or selection.isc_sets) and "isc" not in modules:
+        raise SystemExit("--isc and --isc-set require -m isc")
     if (
         modules
         and set(modules).issubset({"anat", "func"})
@@ -793,6 +797,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 lineage_ids=selection.lineages,
                 froi=selection.froi,
                 froi_sets=selection.froi_sets,
+                isc=selection.isc,
+                isc_sets=selection.isc_sets,
             )
     except StimulusAnnotationError as error:
         # Planning runs in a child process whose stderr becomes the user's
@@ -845,6 +851,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 "model_sets": list(selection.model_sets or (() if selection.models else ("main",))),
                 "froi": list(selection.froi),
                 "froi_sets": list(selection.froi_sets or (() if selection.froi else ("main",))),
+                "isc": list(selection.isc),
+                "isc_sets": list(selection.isc_sets or (() if selection.isc else ("main",))),
             },
             concurrency=args.concurrency,
             partition=args.partition,
@@ -898,6 +906,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                     ),
                     "froi": list(selection.froi),
                     "froi_sets": list(selection.froi_sets or (() if selection.froi else ("main",))),
+                    "isc": list(selection.isc),
+                    "isc_sets": list(selection.isc_sets or (() if selection.isc else ("main",))),
                 },
                 concurrency=args.concurrency,
                 partition=args.partition,
@@ -961,6 +971,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 "model_sets": list(selection.model_sets or (() if selection.models else ("main",))),
                 "froi": list(selection.froi),
                 "froi_sets": list(selection.froi_sets or (() if selection.froi else ("main",))),
+                "isc": list(selection.isc),
+                "isc_sets": list(selection.isc_sets or (() if selection.isc else ("main",))),
             },
             concurrency=args.concurrency,
             partition=args.partition,

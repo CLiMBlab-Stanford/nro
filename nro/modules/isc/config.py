@@ -11,6 +11,8 @@ from nro.definitions.schema import validate_parameters
 from nro.definitions.store import main_configuration_factory
 from nro.engine.targets import DEFAULT_SMOOTHING_MM
 
+from .definitions import DEFAULT_STIMULUS_COLUMNS, DEFAULT_TIMING_RESOLUTION_SECONDS
+
 isc_default = partial(main_configuration_factory, "isc")
 
 
@@ -87,26 +89,32 @@ class ModuleConfig:
 
     inputs: InputsConfig
     output: OutputConfig
+    definition: str
+    """The name of the isc definition that supplies the matched tasks."""
     tasks: tuple[str, ...]
     inclusion: InclusionConfig = field(default_factory=InclusionConfig)
     low_rank_options: LowRankConfig = field(default_factory=LowRankConfig)
     weighting: str = field(default_factory=isc_default("weighting"))
-    stimulus_columns: tuple[str, ...] = field(
-        default_factory=isc_default("stimulus_columns", converter=tuple)
-    )
-    timing_resolution_seconds: float = field(
-        default_factory=isc_default("timing_resolution_seconds")
-    )
+    stimulus_columns: tuple[str, ...] = DEFAULT_STIMULUS_COLUMNS
+    timing_resolution_seconds: float = DEFAULT_TIMING_RESOLUTION_SECONDS
 
 
-def scientific_parameters(cfg: ModuleConfig) -> dict[str, object]:
-    """Return the configured scientific values in schema form."""
+def method_parameters(cfg: ModuleConfig) -> dict[str, object]:
+    """Return the values that come from the ``isc`` configuration, in schema form."""
 
     return {
-        "tasks": list(cfg.tasks),
         "inclusion": asdict(cfg.inclusion),
         "weighting": cfg.weighting,
         "low_rank_options": asdict(cfg.low_rank_options),
+    }
+
+
+def scientific_parameters(cfg: ModuleConfig) -> dict[str, object]:
+    """Return the method settings and the definition values that change results."""
+
+    return {
+        **method_parameters(cfg),
+        "tasks": list(cfg.tasks),
         "stimulus_columns": list(cfg.stimulus_columns),
         "timing_resolution_seconds": cfg.timing_resolution_seconds,
     }
@@ -118,7 +126,7 @@ def validate_config(cfg: ModuleConfig) -> None:
     if cfg.inputs.domain not in {"surface", "volume"}:
         raise ValueError("inputs.domain must be 'surface' or 'volume'")
     if not cfg.tasks:
-        raise ValueError("isc needs at least one matched task in tasks")
+        raise ValueError(f"isc definition {cfg.definition} lists no matched tasks")
     if not cfg.inputs.functional:
         raise ValueError("At least one cleaned functional run is required")
     count = len(cfg.inputs.functional)
@@ -132,4 +140,6 @@ def validate_config(cfg: ModuleConfig) -> None:
         )
     ):
         raise ValueError("Each cleaned run needs one mask, stem, entity set, and events entry")
-    validate_parameters("isc", scientific_parameters(cfg))
+    if cfg.timing_resolution_seconds <= 0:
+        raise ValueError("timing_resolution_seconds must be positive")
+    validate_parameters("isc", method_parameters(cfg))
