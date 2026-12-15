@@ -299,6 +299,35 @@ def test_live_reload_waits_for_the_new_release(tmp_path, monkeypatch):
     assert info == {"source_digest": "new"}
 
 
+def test_live_reload_waits_through_a_busy_previous_release(tmp_path, monkeypatch):
+    from nro.orchestration import scheduler_client
+    from nro.orchestration.errors import SchedulerError
+    from nro.site import shared_installation
+
+    answers = iter(
+        [
+            SchedulerError("Central scheduler did not respond within 60 seconds"),
+            {"source_digest": "new"},
+        ]
+    )
+
+    def info(*_args, **_kwargs):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(scheduler_client, "reload_service", lambda *a, **k: {"reloading": True})
+    monkeypatch.setattr(scheduler_client, "service_info", info)
+    _activate(tmp_path)
+
+    result = shared_installation.reload_live_scheduler(
+        _Registry(tmp_path, 0), checkout=tmp_path, source_digest="new", poll_interval=0
+    )
+
+    assert result == {"source_digest": "new"}
+
+
 def test_live_reload_reports_a_rolled_back_release(tmp_path, monkeypatch):
     from nro.orchestration import scheduler_client
     from nro.site import shared_installation

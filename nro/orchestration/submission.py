@@ -32,7 +32,11 @@ def _write_worker_script(
 ) -> Path:
     from nro.orchestration.scheduler_implementation import capture_worker_implementation
 
-    source, site_path, python = capture_worker_implementation(registry.paths.control, bids_root)
+    # Workers run the binding's verified snapshot, so a checkout already moved
+    # for a live install does not change what they run and must not stop them.
+    source, site_path, python = capture_worker_implementation(
+        registry.paths.control, bids_root, check_checkout=False
+    )
     effective_idle_timeout = 0 if resource_class == GPU_RESOURCE_CLASS else idle_timeout
     profile_payload = json.dumps(
         {

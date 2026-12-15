@@ -529,8 +529,9 @@ def reload_live_scheduler(
 ) -> dict:
     """Reload the active scheduler into ``source_digest`` and wait for it to serve.
 
-    The wait has no deadline: it lasts while the reloading scheduler keeps its
-    lease fresh, however long a migration takes. Raises RuntimeError when the
+    The wait has no deadline: it lasts while the scheduler keeps its lease
+    fresh, however long its current work or a migration takes. A request that
+    times out while the lease is live counts as busy, not failed. Raises RuntimeError when the
     scheduler restores the previous release or stops; the caller then
     restores the previous binding.
     Once the reloaded scheduler has migrated the registry, the new binding
@@ -583,10 +584,12 @@ def _await_reload(
     poll_interval: float,
 ) -> dict:
     """Poll until the scheduler serves ``source_digest`` or reports a failure."""
+    from nro.orchestration.errors import SchedulerError
     from nro.orchestration.scheduler_bus import read_active, reloading
     from nro.orchestration.scheduler_client import service_info
 
     reported = None
+    busy_reported = False
     while True:
         time.sleep(poll_interval)
         if failure.is_file():
@@ -602,7 +605,16 @@ def _await_reload(
                 reported = phase["phase"]
                 print(f"  {reported}...", flush=True)
             continue
-        info = service_info(control, bids_root, checkout=checkout)
+        try:
+            info = service_info(control, bids_root, checkout=checkout)
+        except SchedulerError:
+            # The previous release finishes its current pass before it marks the
+            # lease as reloading, and a long pass outlasts one request. The live
+            # lease shows it is still working, so keep waiting.
+            if not busy_reported:
+                busy_reported = True
+                print("  Waiting for the scheduler to finish its current work...", flush=True)
+            continue
         if info.get("source_digest") == source_digest:
             print("The shared scheduler now runs the new release.", flush=True)
             return info
