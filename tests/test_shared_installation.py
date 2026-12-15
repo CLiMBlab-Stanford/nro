@@ -665,6 +665,63 @@ def test_schema_migration_records_the_stopped_pool_before_activation(tmp_path, m
     ]
 
 
+def test_schema_migration_cancels_orphaned_requests_only_after_migrating(tmp_path, monkeypatch):
+    # Draining a live scheduler must not open the registry before migration: this
+    # release cannot write the previous release's schema.
+    registry = Registry.for_project("", bids_root=tmp_path / "BIDS")
+    registry.initialize()
+    _mock_service(
+        monkeypatch,
+        tmp_path,
+        (
+            {"workers": 0, "submissions": 0, "attempts": 0, "ingestion": 0},
+            {
+                "workers": 0,
+                "submissions": 0,
+                "attempts": 0,
+                "ingestion": 0,
+                "action": "drain",
+                "done": True,
+                "stopped_jobs": [],
+                "failures": [],
+            },
+        ),
+    )
+    active_records = [{"token": "old"}]
+    monkeypatch.setattr(
+        "nro.orchestration.scheduler_bus.read_active",
+        lambda _control: active_records.pop() if active_records else None,
+    )
+    monkeypatch.setattr(
+        "nro.orchestration.scheduler_client.shutdown_service",
+        lambda *_args, **_kwargs: {"stopping": True},
+    )
+    events = []
+    current = registry.stored_schema_version()
+    monkeypatch.setattr(registry, "stored_schema_version", lambda: current - 1)
+    monkeypatch.setattr(
+        registry, "worker_pool_activity", lambda **_options: {"workers": [], "submissions": []}
+    )
+    monkeypatch.setattr(
+        registry, "migrate_schema", lambda: events.append("migrated") or tmp_path / "backup"
+    )
+    monkeypatch.setattr(
+        shared_installation,
+        "_cancel_orphaned_scheduler_requests",
+        lambda _registry: events.append("cancelled"),
+    )
+    monkeypatch.setattr(registry, "finish_repair_stop", lambda: None)
+
+    shared_installation.prepare_pool(
+        registry,
+        checkout=tmp_path / "main",
+        confirm=lambda _activity: "drain",
+        update_schema=True,
+    )
+
+    assert events == ["migrated", "cancelled"]
+
+
 def test_schema_migration_after_interrupted_maintenance_keeps_its_barrier(tmp_path, monkeypatch):
     registry = Registry.for_project("", bids_root=tmp_path / "BIDS")
     registry.initialize()
