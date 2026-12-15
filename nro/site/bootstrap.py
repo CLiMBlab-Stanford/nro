@@ -172,6 +172,23 @@ def check_workers(site: Path) -> None:
         )
 
 
+def check_live_maintenance(site: Path) -> None:
+    """Confirm that the shared scheduler is still live for a live upgrade.
+
+    A live upgrade leaves the registry with the running scheduler, which holds
+    it exclusively, so this check reads only the controller lease.
+    """
+    from nro.orchestration.scheduler_bus import read_active
+
+    values = settings(path=site)[0]
+    paths = ControlPaths(Path(values["registry"]))
+    paths.require_current_layout()
+    if read_active(paths.root) is None:
+        raise RuntimeError(
+            "The shared scheduler stopped during a live upgrade; rerun ./install --maintain"
+        )
+
+
 def check_installation_barrier(site: Path, checkout: Path) -> None:
     """Confirm that the outer installer owns the coordinated maintenance barrier."""
     values = settings(path=site)[0]
@@ -907,7 +924,11 @@ def _main(argv=None) -> None:
         )
         if mode != "branch":
             command += ["--maintain"]
-        if mode in {"shared", "personal"}:
+        if live_reload:
+            # A live upgrade sets no maintenance barrier: the scheduler keeps the
+            # registry, so the child confirms the live scheduler instead.
+            command += ["--live-maintenance"]
+        elif mode in {"shared", "personal"}:
             command += ["--prepared-maintenance"]
         if args.non_interactive:
             command += ["--non-interactive"]
