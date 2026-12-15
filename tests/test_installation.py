@@ -1146,6 +1146,113 @@ def test_shared_maintenance_drains_and_publishes_checked_out_release(tmp_path, m
     assert saved["application_digest"] == "a" * 64
 
 
+def test_live_shared_maintenance_skips_the_registry_barrier_check(tmp_path, monkeypatch):
+    root = tmp_path / "shared"
+    (root / ".nro-bootstrap/bin").mkdir(parents=True)
+    (root / ".nro-bootstrap/bin/uv").write_text("uv")
+    environment = root / ".nro-env"
+    site = root / "site.toml"
+    site.write_text(f'registry = "{tmp_path / "registry"}"\n')
+    record = {
+        "mode": "shared",
+        "checkout": str(root),
+        "environment": str(environment),
+        "site": str(site),
+        "ready": True,
+        "with_oslom": True,
+        "with_bidsify": False,
+        "dev": False,
+        "local": False,
+    }
+    (root / bootstrap.RECORD).write_text(json.dumps(record))
+    monkeypatch.setattr(bootstrap, "ROOT", root)
+    events = []
+    monkeypatch.setattr(
+        site_setup,
+        "migrate_site_configuration",
+        lambda path: events.append(("migrate", path)) or path,
+    )
+    monkeypatch.setattr("nro.orchestration.releases.tagged_source", lambda checkout: ())
+    monkeypatch.setattr(
+        shared_installation,
+        "prepare_pool",
+        lambda registry, **options: pytest.fail("A live upgrade does not drain"),
+    )
+    # The live scheduler holds the registry, so the setup child must not read the barrier.
+    monkeypatch.setattr(
+        shared_installation,
+        "live_upgrade_blocker",
+        lambda registry, **options: events.append(("live", options["checkout"])),
+    )
+    monkeypatch.setattr(bootstrap, "_refuse_live_definitions_migration", lambda site: None)
+    monkeypatch.setattr(
+        bootstrap,
+        "activate_managed_bootstrap",
+        lambda: events.append(("bootstrap", root)),
+    )
+
+    def publish(checkout, registry, *, installation, after_activate):
+        events.append(("publish", checkout))
+        bootstrap.write_record(checkout / bootstrap.RECORD, installation)
+
+    monkeypatch.setattr(shared_installation, "publish", publish)
+    dependencies = root / ".nro-environments" / ("dependencies-" + "d" * 64)
+    (dependencies / "bin").mkdir(parents=True)
+    (dependencies / "bin/python").write_text("python")
+    application_root = root / ".nro-environments/applications" / ("a" * 64)
+    (application_root / "nro/orchestration").mkdir(parents=True)
+    (application_root / "nro/orchestration/source_launcher.py").write_text("")
+    application = SimpleNamespace(
+        root=application_root,
+        digest="a" * 64,
+        command=lambda command, **options: (
+            command[0],
+            str(application_root / "nro/orchestration/source_launcher.py"),
+            "a" * 64,
+            str(site),
+            "site-digest",
+            *command[2:],
+        ),
+    )
+    monkeypatch.setattr(
+        installation_layers,
+        "prepare_dependencies",
+        lambda *args, **kwargs: events.append(("dependencies", root)) or (dependencies, "d" * 64),
+    )
+    monkeypatch.setattr(
+        installation_layers,
+        "capture_application",
+        lambda selected: events.append(("application", selected)) or application,
+    )
+    commands = []
+    monkeypatch.setattr(
+        bootstrap.subprocess,
+        "run",
+        lambda command, **options: commands.append(command),
+    )
+    monkeypatch.setattr(bootstrap, "connect_user", lambda *args, **options: None)
+
+    bootstrap.main(["--maintain", "--offline", "--live"])
+
+    assert events == [
+        ("migrate", site),
+        ("dependencies", root),
+        ("application", root),
+        ("live", root),
+        ("bootstrap", root),
+        ("publish", root),
+    ]
+    assert "nro.bin.setup" in commands[0]
+    assert "--live-maintenance" in commands[0]
+    assert "--prepared-maintenance" not in commands[0]
+    saved = json.loads((root / bootstrap.RECORD).read_text())
+    assert saved["ready"] is True
+    assert Path(saved["environment"]) == dependencies
+    assert saved["dependency_key"] == "d" * 64
+    assert Path(saved["application"]) == application_root
+    assert saved["application_digest"] == "a" * 64
+
+
 def test_failed_shared_candidate_keeps_the_active_installation(tmp_path, monkeypatch):
     root = tmp_path / "shared"
     (root / ".nro-bootstrap/bin").mkdir(parents=True)
@@ -1684,6 +1791,25 @@ def test_prepared_shared_setup_verifies_its_installation_barrier(tmp_path):
         )
     with pytest.raises(RuntimeError, match="not owned"):
         bootstrap.check_installation_barrier(config, checkout)
+
+
+def test_live_shared_setup_confirms_the_scheduler_lease(tmp_path, monkeypatch):
+    control = tmp_path / "registry"
+    (control / "shared/scheduler").mkdir(parents=True)
+    config = tmp_path / "site.toml"
+    save_settings(config, {"registry": str(control)})
+    leases = []
+    monkeypatch.setattr(
+        "nro.orchestration.scheduler_bus.read_active",
+        lambda path: leases.append(path) or {"token": "live"},
+    )
+
+    bootstrap.check_live_maintenance(config)
+
+    assert leases == [control.resolve()]
+    monkeypatch.setattr("nro.orchestration.scheduler_bus.read_active", lambda path: None)
+    with pytest.raises(RuntimeError, match="stopped during a live upgrade"):
+        bootstrap.check_live_maintenance(config)
 
 
 @pytest.mark.parametrize(
