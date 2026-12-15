@@ -59,6 +59,7 @@ belong to `nro.site`. They are set during site setup, not through `nro def`.
 | `networks` | networks | `networks` | [Networks](modules/networks.md) |
 | `fcgradients` | fcgradients | `fcgradients` | [Functional-connectivity gradients](modules/fcgradients.md) |
 | `contrasts` | contrasts | `contrasts` | [First-level models](modules/contrasts.md) |
+| `isc` | isc | `isc` | [Intersubject correlation](modules/isc.md) |
 
 [First-level models](task-models.md) are separate from contrasts
 configurations. Models define event predictors, contrasts, and HRFs. The
@@ -151,7 +152,7 @@ derivative stale.
 The execution-only fields are:
 
 - the `overwrite` setting of anat, func, clean, dynconn, contrasts,
-  microparcellation, networks, and fcgradients;
+  microparcellation, networks, fcgradients, and isc;
 - the `verbose` setting of anat, func, and clean, and func `io_chunk_vols`;
 - contrasts `spatial_block_size`;
 - microparcellation `connectivity.temporal_block_size`;

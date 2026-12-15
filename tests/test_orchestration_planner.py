@@ -469,6 +469,73 @@ def test_fcgradients_depend_on_dynconn_and_anatomy(tmp_path: Path, space: str) -
     }
 
 
+def test_isc_reads_cleaned_runs_of_its_matched_tasks(tmp_path: Path) -> None:
+    bids = tmp_path / "bids"
+    subject = bids / "demo" / "sub-01"
+    _write(subject / "anat" / "sub-01_T1w.nii.gz")
+    for task in ("movie", "rest"):
+        _write(subject / "func" / f"sub-01_task-{task}_run-1_bold.nii.gz")
+        _write(subject / "func" / f"sub-01_task-{task}_run-1_bold.json", "{}")
+    _write(subject / "func" / "sub-01_task-movie_run-1_events.tsv", "onset\tduration\n0\t1\n")
+    definitions = tmp_path / "definitions"
+    shutil.copytree(ConfigStore().root, definitions)
+    _write(definitions / "configs/isc/movie_isc.yml", "tasks: [movie]\n")
+    _write(definitions / "workflows/movie_workflow.yml", "isc: movie\n")
+    refresh_manifest(definitions)
+    workflow = ConfigStore(definitions).resolve("movie")
+    registry = Registry.for_project("demo", bids_root=bids)
+    registered = registry.register_workflow(workflow)
+
+    work_items = build_subject_work_items(
+        project="demo",
+        participant="01",
+        module="isc",
+        workflow=workflow,
+        registered=registered,
+        registry=registry,
+        bids_root=bids,
+        spaces=("fsnative",),
+        smoothing_levels=(2,),
+    )
+    by_module: dict[str, list] = {}
+    for item in work_items:
+        by_module.setdefault(item.module, []).append(item)
+
+    assert set(by_module) == {"anat", "func", "clean", "isc"}
+    assert [item.entities["task"] for item in by_module["clean"]] == ["movie"]
+    (isc,) = by_module["isc"]
+    assert isc.dependencies == tuple(item.key for item in by_module["clean"])
+    assert isc.entities == {"space": "fsnative", "smoothing": "2"}
+    assert "sub-01_task-movie_run-1_events.tsv" in {path.name for path in isc.input_paths}
+    assert not any("task-rest" in path.name for path in isc.input_paths)
+    assert {path.name for path in isc.expected_outputs} == {
+        "sub-01_space-fsnative_smoothing-2mm_desc-isc_manifest.yaml",
+        "sub-01_space-fsnative_smoothing-2mm_desc-iscIndex_manifest.json",
+    }
+    assert isc.command[2] == "nro.modules.isc"
+
+
+def test_isc_without_matched_tasks_is_rejected(tmp_path: Path) -> None:
+    bids = tmp_path / "bids"
+    subject = bids / "demo" / "sub-01"
+    _write(subject / "anat" / "sub-01_T1w.nii.gz")
+    _write(subject / "func" / "sub-01_task-movie_run-1_bold.nii.gz")
+    workflow = ConfigStore().resolve("main")
+    registry = Registry.for_project("demo", bids_root=bids)
+    registered = registry.register_workflow(workflow)
+
+    with pytest.raises(ValueError, match="names no matched tasks"):
+        build_subject_work_items(
+            project="demo",
+            participant="01",
+            module="isc",
+            workflow=workflow,
+            registered=registered,
+            registry=registry,
+            bids_root=bids,
+        )
+
+
 def test_planner_can_reproduce_one_exact_registered_target(branch_registry, tmp_path):
     complete = _plan_modules(branch_registry, tmp_path, ("clean",))
     target = next(

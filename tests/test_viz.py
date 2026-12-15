@@ -652,3 +652,129 @@ def test_viz_restarts_a_stale_server_before_printing_its_address(
     captured = capsys.readouterr()
     assert "restarting it" in captured.err
     assert "ssh -N -L 1:h:1 user@login" in captured.out
+
+
+def _isc_row(tmp_path: Path, participant: str, rng, fingerprint: str = "story") -> dict:
+    """Write one participant's isc outputs with exact factors and return its registry row."""
+    import yaml
+
+    root = tmp_path / "isc" / "main-abc" / f"sub-{participant}"
+    root.mkdir(parents=True)
+    prefix = f"sub-{participant}_space-fsnative_smoothing-0mm"
+    spatial = rng.normal(size=(_columns(), 4))
+    spatial_path = _cifti(
+        root / f"{prefix}_desc-iscSpatial_bold.dtseries.nii",
+        spatial.T,
+        nib.cifti2.SeriesAxis(0, 1, 4),
+    )
+    stem = f"sub-{participant}_task-story_run-1"
+    table = root / f"{stem}_space-fsnative_smoothing-0mm_desc-iscTemporal_timeseries.tsv"
+    factor = rng.normal(size=(12, 4))
+    lines = ["retained\t" + "\t".join(f"component_{index:03d}" for index in range(4))]
+    lines += ["1\t" + "\t".join(repr(float(value)) for value in row) for row in factor]
+    table.write_text("\n".join(lines) + "\n")
+    sidecar = table.with_suffix(".json")
+    sidecar.write_text(
+        json.dumps(
+            {
+                "RunStem": stem,
+                "RepetitionTime": 2.0,
+                "EventsFingerprint": fingerprint,
+                "EventsOffsetSeconds": 0.0,
+            }
+        )
+    )
+    (root / f"{prefix}_desc-isc_manifest.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "outputs": {"spatial_factor": str(spatial_path), "temporal_factors": [str(table)]},
+                "functional_runs": {
+                    "included": [
+                        {"temporal_factor": str(table), "temporal_factor_sidecar": str(sidecar)}
+                    ]
+                },
+            }
+        )
+    )
+    return {
+        "module": "isc",
+        "project": "demo",
+        "participant": participant,
+        "status": "Success",
+        "output_root": str(root),
+        "output_prefix": prefix,
+        "entities_json": json.dumps({"space": "fsnative", "smoothing": "0"}),
+    }
+
+
+def test_catalog_marks_isc_spatial_factors_as_intersubject(tmp_path: Path) -> None:
+    row = _isc_row(tmp_path, "01", np.random.default_rng(1))
+
+    (layer,) = Catalog([row]).view("demo", "01").layers
+
+    assert (layer.module, layer.kind, layer.intersubject) == ("isc", "connectivity", True)
+    assert layer.public()["intersubject"] is True
+    assert "path" not in json.dumps(layer.public())
+    series = _cifti(
+        tmp_path / "sub-01_space-fsnative_desc-dynamicConnectivity_bold.dtseries.nii",
+        np.ones((4, _columns())),
+        nib.cifti2.SeriesAxis(0, 1, 4),
+    )
+    (plain,) = build_layers([("dynconn", series, "fsnative")], "01")
+    assert plain.intersubject is False
+
+
+def test_intersubject_endpoint_returns_the_engine_map_and_pairing(tmp_path: Path) -> None:
+    from nro.engine.intersubject import intersubject_map, manifest_temporal_runs
+    from nro.engine.scenes import read_manifest
+
+    rng = np.random.default_rng(2)
+    rows = [_isc_row(tmp_path, "01", rng), _isc_row(tmp_path, "02", rng)]
+    unmatched = _isc_row(tmp_path, "03", rng, fingerprint="other")
+    catalogs = Catalogs(lambda branch: [*rows, unmatched])
+    source, target, lonely = (
+        catalogs.get("").view("demo", participant).layers[0] for participant in ("01", "02", "03")
+    )
+    server = make_server(catalogs, host="127.0.0.1", port=0, token="secret")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+        opener.open(f"{base}/?token=secret").read()
+        url = f"{base}/api/intersubject?source={source.id}&target={target.id}&hemi=L&vertex=3"
+        with opener.open(url) as response:
+            counts = json.loads(response.headers["X-Counts"])
+            pairing = json.loads(response.headers["X-Pairing"])
+            values = np.frombuffer(response.read(), dtype="<f4")
+        url = f"{base}/api/intersubject?source={source.id}&target={lonely.id}&hemi=L&vertex=3"
+        with opener.open(url) as response:
+            unpaired = json.loads(response.headers["X-Pairing"])
+            assert np.isnan(np.frombuffer(response.read(), dtype="<f4")).all()
+        status, body = _error(
+            opener, f"{base}/api/intersubject?source={source.id}&target={target.id}&hemi=L&vertex=2"
+        )
+        assert status == 400 and "no data" in body["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    def factors(layer):
+        manifest = layer.paths["LR"].with_name(
+            layer.paths["LR"].name.replace(
+                "_desc-iscSpatial_bold.dtseries.nii", "_desc-isc_manifest.yaml"
+            )
+        )
+        spatial = np.asarray(nib.load(str(layer.paths["LR"])).get_fdata(), dtype=np.float64).T
+        return spatial, manifest_temporal_runs(read_manifest(manifest), manifest)
+
+    spatial_a, runs_a = factors(source)
+    spatial_b, runs_b = factors(target)
+    expected, _report = intersubject_map(runs_a, spatial_a[2], runs_b, spatial_b)
+    assert counts == VERTICES
+    left = int(MASKS["L"].sum())
+    np.testing.assert_allclose(values[:6][MASKS["L"]], expected[:left], atol=1e-5)
+    assert np.isnan(values[2])
+    assert (pairing["paired_runs"], pairing["shared_frames"]) == (1, 12)
+    assert (unpaired["paired_runs"], unpaired["shared_frames"]) == (0, 0)
+    assert unpaired["skipped"][0]["reason"] == "no target run with matching events"

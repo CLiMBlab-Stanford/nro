@@ -28,6 +28,8 @@ contains these modules:
   dynamic-connectivity time series.
 - `contrasts` estimates task effects from `func` outputs using registered task
   models.
+- `isc` publishes low-rank factors of cleaned matched-stimulus runs for
+  intersubject correlation.
 
 The arrows show dependencies:
 

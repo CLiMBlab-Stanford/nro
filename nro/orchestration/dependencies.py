@@ -14,6 +14,7 @@ _PRIMARY_DEPENDENCIES: dict[str, str | None] = {
     "fcgradients": "dynconn",
     "contrasts": "func",
     "froi": "contrasts",
+    "isc": "clean",
 }
 
 _DIRECT_DEPENDENCIES: dict[str, tuple[str, ...]] = {
@@ -26,6 +27,7 @@ _DIRECT_DEPENDENCIES: dict[str, tuple[str, ...]] = {
     "fcgradients": ("dynconn", "anat"),
     "contrasts": ("func", "anat"),
     "froi": ("contrasts", "networks", "anat"),
+    "isc": ("clean",),
 }
 
 

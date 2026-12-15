@@ -16,6 +16,7 @@ networks
 fcgradients
 contrasts
 froi
+isc
 ```
 
 ## How the modules fit together
@@ -40,6 +41,11 @@ and its run, session, and subject results go in separate output directories.
 locations within each participant, measures evaluation contrasts in them, and
 tests the values across participants at `node-dataset`.
 
+`isc` reads the cleaned runs of the tasks its configuration declares matched.
+It fits one low-rank factorization per participant, space, and smoothing level
+and publishes spatial and per-run temporal factors for intersubject
+correlation.
+
 ## Defaults and outputs
 
 Each page includes the packaged starter YAML for its module, so the defaults
@@ -52,7 +58,7 @@ derives this label from the selected configuration and its upstream lineage.
 The label is not the workflow ID. The WORK directory uses the same layout for
 private files.
 
-All nine processing modules are packages under `nro.modules`, so each one can be run
+All ten processing modules are packages under `nro.modules`, so each one can be run
 directly with `python -m nro.modules.NAME`. Read
 [configuration](../configuration.md) and [the API](../api.md) before you add or
 change a module.
