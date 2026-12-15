@@ -314,6 +314,7 @@ def apply_assessment(
     the original selection. Caller authorization and validator selection precede
     this operation; neither a snapshot nor its fingerprint grants write access.
     """
+    from nro.orchestration.contract_migrations import retired_input
     from nro.orchestration.registry import utcnow
 
     report = AssessmentReport.from_dict(report.as_dict())
@@ -330,11 +331,20 @@ def apply_assessment(
             original = json.loads(by_id[update["id"]]["artifact_contract_json"])
 
             def fixed(contract):
-                return {
+                result = {
                     key: value
                     for key, value in contract.items()
                     if key not in {"configuration", "contract_schema", "processing"}
                 }
+                # A contract migration may retire inputs that now enter the
+                # contract by another identity, so their removal is allowed.
+                if isinstance(result.get("inputs"), list):
+                    result["inputs"] = [
+                        path
+                        for path in result["inputs"]
+                        if not retired_input(str(contract.get("module")), path)
+                    ]
+                return result
 
             if fixed(original) != fixed(update["contract"]):
                 raise ValueError(
