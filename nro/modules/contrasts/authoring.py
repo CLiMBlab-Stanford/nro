@@ -167,7 +167,7 @@ def model_draft(
     for label in sorted(counts):
         if any(char in label for char in "*?["):
             raise ValueError(
-                f"Condition label {label!r} contains selector wildcards; write a model explicitly"
+                f"Condition label {label!r} contains selector wildcards; write the definition explicitly"
             )
         name = re.sub(r"[^A-Za-z0-9._-]+", "-", label).lstrip("._-") or "condition"
         unique = name
@@ -190,7 +190,7 @@ def model_draft(
         "Other event columns were not added as predictors. Review comparisons, baseline, and HRF before saving."
     )
     model = {
-        "model_set": [],
+        "contrasts_set": [],
         **({"annotation": annotation} if annotation is not None else {}),
         **({"tasks": list(dict.fromkeys(source_tasks))} if source_tasks else {}),
         "conditions": conditions,
@@ -200,6 +200,6 @@ def model_draft(
     return (
         "# Draft inferred from event tables. Review the scientific design before saving.\n"
         "# Each contrast estimates one condition against the implicit baseline.\n"
-        "# Add model_set: main only when this model should enter default requests.\n"
+        "# Add contrasts_set: main only when these contrasts should enter default requests.\n"
         + yaml.safe_dump(model, sort_keys=False, default_flow_style=None)
     )

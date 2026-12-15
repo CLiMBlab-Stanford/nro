@@ -11,7 +11,7 @@ the internals for developers.
 
 A request names the work you want with selectors. Selectors narrow projects,
 participants, modules, workflows, runs, spaces, smoothing levels, tasks, and
-models. An omitted selector means all applicable values, with one exception:
+contrasts. An omitted selector means all applicable values, with one exception:
 when a new `nro run` request omits the workflow, nro selects `main`. A bare
 request therefore does not run every defined workflow.
 
@@ -23,8 +23,8 @@ nro compiles the requested terminal work items and everything they depend on.
 Selecting an endpoint together with one of its upstream modules does not
 create duplicate demand. A request that names no module takes its endpoints
 from each selected workflow. In `main`, the endpoints are `dynconn`,
-`networks`, and `contrasts`. Contrasts uses model set `main` unless the request
-selects another model or model set. The networks configuration chooses
+`networks`, and `contrasts`. Contrasts uses contrasts set `main` unless the
+request selects other contrasts or another set. The networks configuration chooses
 `dynconn` or `microparcellation` as its source, and that choice is fixed before
 planning.
 
@@ -66,7 +66,7 @@ each declared step and writes the completion record.
 
 Planning a participant can take time, so nro caches each participant's plan.
 The cache key covers the compiled workflow and module lineages, the relevant
-first-level models and markup, protected site definitions, the execution
+contrasts definitions and markup, protected site definitions, the execution
 source, and the participant's source-BIDS inventory and metadata. Repeating an
 equivalent request recovers the compiled dependency graph instead of
 rebuilding every module plan. Later requests also see cache entries and

@@ -462,6 +462,7 @@ def participant_steps(
             "smoothing_fwhm_mm": cfg.inputs.smoothing_mm,
             "representation": "low_rank",
             "weighting": cfg.weighting,
+            "definition": cfg.definition,
             "tasks": list(cfg.tasks),
             "stimulus_columns": list(cfg.stimulus_columns),
             "timing_resolution_seconds": cfg.timing_resolution_seconds,

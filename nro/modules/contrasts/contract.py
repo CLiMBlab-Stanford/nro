@@ -175,8 +175,8 @@ def validate_public_definition(manifest: dict, processing: dict) -> tuple[bool, 
     except (ValueError, TypeError, KeyError):
         matches = False
     if not matches:
-        return False, "Public contrasts model differs from the current definition"
-    return True, "First-level model matches"
+        return False, "Public contrasts definition differs from the current one"
+    return True, "Contrasts definition matches"
 
 
 def completion_manifest_path(

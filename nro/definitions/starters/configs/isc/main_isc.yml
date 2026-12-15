@@ -1,6 +1,5 @@
 markup: main
 overwrite: false
-tasks: []
 weighting: equal
 low_rank_options:
   dimensions: 1000
@@ -14,7 +13,3 @@ inclusion:
   maximum_dominant_temporal_variance_fraction: 0.5
   minimum_usable_runs: 1
   minimum_aggregate_retained_frames: 100
-stimulus_columns:
-  - trial_type
-  - stim_file
-timing_resolution_seconds: 0.01

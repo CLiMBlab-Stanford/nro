@@ -33,8 +33,8 @@ selections that it excludes because they are unusable. Exclusions based on run
 quality happen later and are recorded in artifact metadata.
 
 `contrasts` takes a separate path from `func` and does not use `clean`. It fits
-first-level models to each run and summarizes the effects within each
-participant. Its work items are distinguished by model, space, and smoothing,
+GLMs to each run and summarizes the effects within each
+participant. Its work items are distinguished by contrasts definition, space, and smoothing,
 and its run, session, and subject results go in separate output directories.
 
 `froi` reads published `contrasts` statmaps and `networks` maps. It selects

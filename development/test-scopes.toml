@@ -66,8 +66,8 @@ paths = ["nro/modules/fcgradients/**", "tests/graph_golden.py", "tests/fixtures/
 tests = ["tests/test_fcgradients_module.py", "tests/test_fcgradients_graph_golden.py"]
 
 [scope.isc]
-paths = ["nro/modules/isc/**", "nro/engine/low_rank.py", "tests/graph_golden.py", "tests/fixtures/graphs/isc_*.json", "tests/test_isc_module.py", "tests/test_isc_graph_golden.py", "nro/engine/intersubject.py", "tests/test_intersubject.py"]
-tests = ["tests/test_isc_module.py", "tests/test_isc_graph_golden.py", "tests/test_intersubject.py"]
+paths = ["nro/modules/isc/**", "nro/engine/low_rank.py", "tests/graph_golden.py", "tests/fixtures/graphs/isc_*.json", "tests/test_isc_module.py", "tests/test_isc_graph_golden.py", "tests/test_isc_definitions.py", "nro/engine/intersubject.py", "tests/test_intersubject.py"]
+tests = ["tests/test_isc_module.py", "tests/test_isc_graph_golden.py", "tests/test_isc_definitions.py", "tests/test_intersubject.py"]
 boundaries = ["tests/test_dynconn_module.py", "tests/test_dynconn_graph_golden.py", "tests/test_orchestration_planner.py"]
 
 [scope.microparcellation]

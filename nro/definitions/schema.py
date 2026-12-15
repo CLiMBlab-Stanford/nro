@@ -412,7 +412,6 @@ SCHEMAS = {
     "isc": {
         "markup": OPTIONAL_TEXT,
         "overwrite": EXEC_BOOL,
-        "tasks": STRINGS,
         "weighting": enum("precision", "equal"),
         "low_rank_options": {
             "dimensions": COUNT,
@@ -428,8 +427,6 @@ SCHEMAS = {
             "minimum_usable_runs": COUNT,
             "minimum_aggregate_retained_frames": Field("int", minimum=2),
         },
-        "stimulus_columns": STRINGS,
-        "timing_resolution_seconds": POSITIVE,
     },
     "fcgradients": {
         "markup": OPTIONAL_TEXT,

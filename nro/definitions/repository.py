@@ -26,6 +26,7 @@ CATEGORIES = (
     "workflows",
     "contrasts",
     "froi",
+    "isc",
     "events",
     "markup",
     "hardware",
@@ -71,6 +72,7 @@ def validate_store(
         workflows=0,
         contrasts=0,
         froi=0,
+        isc=0,
         event_ids=0,
         event_tsvs=0,
         markup=0,
@@ -93,7 +95,7 @@ def validate_store(
         directory = root / category
         # Markup and scan-plan parsing are optional site capabilities. Missing
         # directories preserve the default behavior for either capability.
-        optional = {"markup", "hardware", "scanplans", "stimuli"}
+        optional = {"markup", "hardware", "scanplans", "stimuli", "isc"}
         if not require_site:
             optional.add("site")
         if not directory.is_dir() and category not in optional:
@@ -197,6 +199,15 @@ def validate_store(
         identifier = f"{path.parent.name}/{path.stem}"
         check(path, lambda identifier=identifier: load_definition(identifier, root / "froi"))
         counts["froi"] += 1
+
+    from nro.modules.isc.definitions import load_definition as load_isc_definition
+
+    for path in files["isc"]:
+        if path.parent != root / "isc" or path.suffix != ".yml":
+            errors.append(f"Expected isc/NAME.yml: {path}")
+            continue
+        check(path, lambda name=path.stem: load_isc_definition(name, root / "isc"))
+        counts["isc"] += 1
 
     from nro.definitions.markup import MarkupStore
 
@@ -406,7 +417,7 @@ def create_store(
                 (directory / ".gitkeep").touch()
         for category in CATEGORIES:
             (staged / category).mkdir(exist_ok=True)
-        for category in ("contrasts", "froi", "events"):
+        for category in ("contrasts", "froi", "isc", "events"):
             (staged / category / ".gitkeep").touch()
         if not include_site:
             for category in ("workflows", "markup", "hardware", "bidsify", "scanplans"):

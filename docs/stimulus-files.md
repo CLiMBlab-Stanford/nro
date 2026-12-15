@@ -3,9 +3,9 @@
 A stimulus such as a story is often presented in several projects. Its
 annotations, such as word or phoneme timings, are stored once in the
 definitions store and copied into each project whose events name the stimulus.
-First-level models then read the project copy. See
-[models from stimulus annotations](task-models.md#models-from-stimulus-annotations)
-for how a model uses one.
+Contrasts definitions then read the project copy. See
+[definitions from stimulus annotations](contrasts-definitions.md#definitions-from-stimulus-annotations)
+for how a definition uses one.
 
 The layout follows the draft BIDS stimuli extension (BEP044), which is not part
 of a released BIDS version.

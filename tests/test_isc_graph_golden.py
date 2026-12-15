@@ -46,10 +46,12 @@ def test_isc_graph_matches_golden_contract(tmp_path, monkeypatch, case):
             smoothing_mm=2,
         ),
         output=OutputConfig(
-            directory=paths.output_project("demo") / "derivatives/nro/isc/main/sub-01",
-            work_directory=paths.private_project("demo") / "derivatives/nro/isc/main/sub-01",
-            prefix=f"sub-01_space-{space}_smoothing-2mm",
+            directory=paths.output_project("demo") / "derivatives/nro/isc/main/sub-01/isc-movie",
+            work_directory=paths.private_project("demo")
+            / "derivatives/nro/isc/main/sub-01/isc-movie",
+            prefix=f"sub-01_isc-movie_space-{space}_smoothing-2mm",
         ),
+        definition="movie",
         tasks=("movie",),
     )
 

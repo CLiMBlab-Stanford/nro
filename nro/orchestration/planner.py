@@ -217,6 +217,8 @@ class Planner:
         lineage_ids: Sequence[str] = (),
         froi: Sequence[str] = (),
         froi_sets: Sequence[str] | None = None,
+        isc: Sequence[str] = (),
+        isc_sets: Sequence[str] | None = None,
     ) -> PlanningResult:
         from nro.site.configuration import definitions_root, settings
 
@@ -261,6 +263,8 @@ class Planner:
                                 analyses=analyses,
                                 froi=froi,
                                 froi_sets=froi_sets,
+                                isc=isc,
+                                isc_sets=isc_sets,
                             )
                         except ParticipantUnavailableError as error:
                             unavailable.append(
@@ -401,6 +405,7 @@ class Planner:
                 (f"{entities['task']}/{entities['model']}",) if target.module == "contrasts" else ()
             )
             froi = (entities["froi"],) if target.module == "froi" else ()
+            isc = (entities["isc"],) if target.module == "isc" and "isc" in entities else ()
             selected_memory = target.memory_gb if target.memory_gb is not None else memory_gb
             selected_max_memory = (
                 target.max_memory_gb if target.max_memory_gb is not None else max_memory_gb
@@ -420,6 +425,7 @@ class Planner:
                 smoothing,
                 models,
                 froi,
+                isc,
                 selected_memory,
                 selected_max_memory,
             )
@@ -439,6 +445,8 @@ class Planner:
                         model_sets=(),
                         froi=froi,
                         froi_sets=(),
+                        isc=isc,
+                        isc_sets=None if target.module == "isc" and not isc else (),
                         memory_gb=selected_memory,
                         max_memory_gb=selected_max_memory,
                     )
@@ -565,6 +573,8 @@ class Planner:
         analyses: Sequence[str] = (),
         froi: Sequence[str] = (),
         froi_sets: Sequence[str] | None = None,
+        isc: Sequence[str] = (),
+        isc_sets: Sequence[str] | None = None,
     ) -> tuple[WorkItemSpec, ...]:
         """Build the requested logical work-item graph for one participant."""
         target = normalize_module(module)
@@ -604,6 +614,9 @@ class Planner:
                 if model_ids
                 else {}
             )
+        isc_definitions = None
+        if target_descriptor.select_isc_definitions is not None:
+            isc_definitions = target_descriptor.select_isc_definitions(isc, isc_sets)
         descriptors = modules_through(target, workflow)
         module_runs = _module_runs(
             descriptors,
@@ -613,6 +626,7 @@ class Planner:
             selectors=selectors,
             analysis_models=analysis_models,
             participant=participant,
+            isc_definitions=isc_definitions,
         )
         runs = module_runs[target]
         if target_descriptor.run_selection == "none" and target != "anat":
@@ -658,6 +672,7 @@ class Planner:
             target_pairs=target_pairs,
             analysis_models=tuple(sorted(analysis_models or ())),
             froi_definitions=tuple(sorted(froi_definitions or ())),
+            isc_definitions=tuple(sorted(isc_definitions or ())),
             memory_gb=memory_gb,
             max_memory_gb=max_memory_gb,
         )
@@ -674,6 +689,7 @@ class Planner:
                 },
                 "analysis_models": analysis_models,
                 "froi_definitions": froi_definitions,
+                "isc_definitions": isc_definitions,
                 "markup": source_markup.as_dict() if source_markup else None,
             },
         )
@@ -703,6 +719,7 @@ class Planner:
             gradient_coefficients_root=Path(self._site_values["gradient_coefficients"]),
             analysis_models=analysis_models,
             froi_definitions=froi_definitions,
+            isc_definitions=isc_definitions,
             source_markup=source_markup,
         )
         planned: dict[str, tuple[WorkItemSpec, ...]] = {}
@@ -736,6 +753,7 @@ class Planner:
                 context.target_pairs,
                 fingerprint(context.analysis_models or {}),
                 fingerprint(context.froi_definitions or {}),
+                fingerprint(context.isc_definitions or {}),
                 fingerprint(context.source_markup.as_dict() if context.source_markup else {}),
                 context.memory_gb,
                 context.max_memory_gb,
@@ -773,6 +791,7 @@ def _module_runs(
     selectors,
     analysis_models,
     participant: str,
+    isc_definitions=None,
 ) -> dict[str, tuple]:
     """Resolve each module's own run set from its ``run_selection`` rule.
 
@@ -796,12 +815,12 @@ def _module_runs(
                 run for run in runs if matches_filter(run.entities, run_filter)
             )
         elif rule == "tasks":
-            tasks = set(values[descriptor.name].get("tasks") or ())
-            if not tasks:
-                raise ValueError(
-                    f"The {descriptor.name} configuration names no matched tasks; "
-                    "list them in its tasks setting"
-                )
+            # The selected definitions name the matched tasks.
+            tasks = {
+                task
+                for definition in (isc_definitions or {}).values()
+                for task in definition["tasks"]
+            }
             selected[descriptor.name] = tuple(
                 run for run in runs if run.entities.get("task") in tasks
             )
@@ -860,6 +879,8 @@ def build_subject_work_items(
     analyses: Sequence[str] = (),
     froi: Sequence[str] = (),
     froi_sets: Sequence[str] | None = None,
+    isc: Sequence[str] = (),
+    isc_sets: Sequence[str] | None = None,
 ) -> tuple[WorkItemSpec, ...]:
     """Convenience entry point for planning one participant."""
     return Planner(registry, bids_root=bids_root).plan_subject(
@@ -878,4 +899,6 @@ def build_subject_work_items(
         analyses=analyses,
         froi=froi,
         froi_sets=froi_sets,
+        isc=isc,
+        isc_sets=isc_sets,
     )

@@ -7,6 +7,7 @@ mode can be added beside it in `main`.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import time
 from pathlib import Path
@@ -22,7 +23,6 @@ from nro.engine.targets import (
     DEFAULT_SMOOTHING_MM,
     DEFAULT_SPACE,
     supported_output_spaces,
-    target_output_names,
 )
 from nro.orchestration.execution_context import ExecutionContext
 from nro.orchestration.runner import Runner
@@ -35,7 +35,8 @@ from nro.orchestration.runtime import (
 from nro.site.paths import bids_path
 
 from .config import InclusionConfig, InputsConfig, LowRankConfig, ModuleConfig, OutputConfig
-from .contract import isc_output_paths
+from .contract import isc_output_paths, isc_target_location
+from .definitions import load_definition, scientific_definition
 from .module import build_module
 from .planning import run_events
 
@@ -48,6 +49,8 @@ def make_target_config(
     isc_id: str,
     config: dict,
     *,
+    definition_name: str,
+    definition: dict,
     runs: tuple[BidsRun, ...],
     events: tuple[Path | None, ...],
     clean_target: CleanTarget,
@@ -60,7 +63,9 @@ def make_target_config(
     output_base, work_base = module_output_roots(
         "isc", isc_id, project=project, execution_context=execution_context
     )
-    _, prefix = target_output_names(sub_id, clean_target.space, clean_target.smoothing_mm)
+    directory, prefix = isc_target_location(
+        output_base, sub_id, definition_name, clean_target.space, clean_target.smoothing_mm
+    )
     return ModuleConfig(
         inputs=InputsConfig(
             functional=clean_target.functional,
@@ -73,10 +78,10 @@ def make_target_config(
             smoothing_mm=clean_target.smoothing_mm,
         ),
         output=OutputConfig(
-            directory=output_base / sub_id,
+            directory=directory,
             work_directory=work_item_work_dir(
                 "isc",
-                work_base,
+                work_base / f"isc-{definition_name}",
                 sub_id=sub_id,
                 space=clean_target.space,
                 smoothing_mm=clean_target.smoothing_mm,
@@ -84,12 +89,13 @@ def make_target_config(
             prefix=prefix,
             overwrite=config["overwrite"] if overwrite is None else overwrite,
         ),
-        tasks=tuple(config["tasks"]),
+        definition=definition_name,
+        tasks=tuple(definition["tasks"]),
         inclusion=InclusionConfig(**config["inclusion"]),
         low_rank_options=LowRankConfig(**config["low_rank_options"]),
         weighting=config["weighting"],
-        stimulus_columns=tuple(config["stimulus_columns"]),
-        timing_resolution_seconds=float(config["timing_resolution_seconds"]),
+        stimulus_columns=tuple(definition["stimulus_columns"]),
+        timing_resolution_seconds=float(definition["timing_resolution_seconds"]),
     )
 
 
@@ -102,6 +108,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-s", "--space", default=DEFAULT_SPACE)
     parser.add_argument("-S", "--smoothing", type=int, default=DEFAULT_SMOOTHING_MM, metavar="MM")
     parser.add_argument("-w", "--workflow", default="main")
+    parser.add_argument("--isc", required=True, metavar="NAME", help="isc definition name")
+    # Orchestration passes the planned definition so execution does not reread the store.
+    parser.add_argument("--definition", help=argparse.SUPPRESS)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument(
         "--log-level", default="INFO", choices=("DEBUG", "INFO", "WARNING", "ERROR")
@@ -122,9 +131,12 @@ def participant_runner(
         execution_context=execution_context,
     )
     isc_id, config = load_runtime_configuration(runtime_config, "isc")
-    tasks = set(config["tasks"])
-    if not tasks:
-        raise SystemExit("The isc configuration names no matched tasks; set its tasks list")
+    definition = (
+        scientific_definition(json.loads(args.definition))
+        if args.definition
+        else scientific_definition(load_definition(args.isc))
+    )
+    tasks = set(definition["tasks"])
     snapshot = load_runtime_workflow_snapshot(runtime_config)
     source_subject = (
         Path(bids_path() if execution_context is None else execution_context.paths.bids)
@@ -159,6 +171,8 @@ def participant_runner(
         participant,
         isc_id,
         config,
+        definition_name=args.isc,
+        definition=definition,
         runs=runs,
         events=tuple(run_events(run, markup) for run in runs),
         clean_target=target,
@@ -187,6 +201,7 @@ def participant_runner(
             "domain": target.domain,
             "space": target.space,
             "smoothing_fwhm_mm": target.smoothing_mm,
+            "definition": args.isc,
             "tasks": sorted(tasks),
             "source_runs": [run.stem for run in runs],
             "target_manifest": str(result["manifest"]),

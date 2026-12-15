@@ -126,8 +126,8 @@ computes it from the recorded contracts and never stores it.
 
 Modules may normalize their processing specification before comparison. For
 example, `contrasts` uses a
-[canonical compiled model definition](task-models.md#model-edits-and-freshness),
-so equivalent ways of writing a model share one contract. The same
+[canonical compiled contrasts definition](contrasts-definitions.md#definition-edits-and-freshness),
+so equivalent ways of writing a definition share one contract. The same
 normalization applies to recorded contracts and to database completion records.
 It never hides changes to dependencies, output requirements, or resolved
 scientific configuration. The

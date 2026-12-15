@@ -19,7 +19,7 @@ def model_path(identifier: str, root: Path | None = None) -> Path:
     """Resolve a registered ANALYSIS/VARIANT identifier to its YAML definition."""
     parts = identifier.split("/")
     if len(parts) != 2 or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", p) for p in parts):
-        raise ValueError("Model ID must be ANALYSIS/VARIANT using letters, digits and hyphens")
+        raise ValueError("Contrasts ID must be ANALYSIS/VARIANT using letters, digits and hyphens")
     directories = (
         (Path(root),)
         if root is not None
@@ -28,7 +28,7 @@ def model_path(identifier: str, root: Path | None = None) -> Path:
     paths = [directory / parts[0] / f"{parts[1]}.yml" for directory in directories]
     for directory, path in zip(directories, paths, strict=True):
         if not path.resolve().is_relative_to(directory.resolve()):
-            raise ValueError(f"Model escapes the model directory: {path}")
+            raise ValueError(f"Contrasts definition escapes the contrasts directory: {path}")
         if path.is_file():
             return path
     return paths[0]
@@ -39,10 +39,11 @@ def validate_task_model(value: dict) -> dict:
     from .compiler import task_node
 
     if not isinstance(value, dict):
-        raise ValueError("First-level model must be a YAML mapping")
+        raise ValueError("Contrasts definition must be a YAML mapping")
     result = deepcopy(value)
     allowed = {
         "description",
+        "contrasts_set",
         "model_set",
         "tasks",
         "annotation",
@@ -56,8 +57,9 @@ def validate_task_model(value: dict) -> dict:
     }
     unknown = set(result) - allowed
     if unknown:
-        raise ValueError(f"Unsupported first-level model fields: {sorted(unknown)}")
+        raise ValueError(f"Unsupported contrasts definition fields: {sorted(unknown)}")
     result["model_set"] = list(model_memberships(result))
+    result.pop("contrasts_set", None)
     if "tasks" in result:
         result["tasks"] = list(source_tasks(result))
     if "description" in result and not isinstance(result["description"], str):
@@ -69,13 +71,16 @@ def validate_task_model(value: dict) -> dict:
 def model_memberships(model: dict) -> tuple[str, ...]:
     """Read validated execution membership without interpreting scientific fields."""
     if not isinstance(model, dict):
-        raise ValueError("First-level model must be a YAML mapping")
-    sets = model.get("model_set", [])
+        raise ValueError("Contrasts definition must be a YAML mapping")
+    # ``model_set`` is the legacy spelling of ``contrasts_set``.
+    if "contrasts_set" in model and "model_set" in model:
+        raise ValueError("Use contrasts_set or its legacy spelling model_set, not both")
+    sets = model.get("contrasts_set", model.get("model_set", []))
     sets = [sets] if isinstance(sets, str) else sets
     if not isinstance(sets, list) or any(
         not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", v) for v in sets
     ):
-        raise ValueError("model_set must be a name or list of names")
+        raise ValueError("contrasts_set must be a name or list of names")
     return tuple(dict.fromkeys(sets))
 
 
@@ -84,7 +89,7 @@ def source_tasks(model: dict, identifier: str | None = None) -> tuple[str, ...]:
     tasks = model.get("tasks")
     if tasks is None:
         if identifier is None:
-            raise ValueError("Model tasks require an identifier when tasks is omitted")
+            raise ValueError("Contrasts tasks require an identifier when tasks is omitted")
         tasks = [identifier.split("/", 1)[0]]
     tasks = [tasks] if isinstance(tasks, str) else tasks
     if (
@@ -113,9 +118,11 @@ def scientific_model(model: dict) -> dict:
     avoids recompiling repeated snapshots; callers receive independent copies.
     """
     if not isinstance(model, dict):
-        raise ValueError("First-level model must be a YAML mapping")
+        raise ValueError("Contrasts definition must be a YAML mapping")
     scientific = {
-        key: value for key, value in model.items() if key not in {"model_set", "description"}
+        key: value
+        for key, value in model.items()
+        if key not in {"contrasts_set", "model_set", "description"}
     }
     return deepcopy(_canonical_model(json.dumps(scientific, sort_keys=True)))
 

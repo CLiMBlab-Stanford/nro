@@ -4,12 +4,12 @@ The event catalog holds reusable events TSVs for bidsification. When you
 review a task BOLD run in `nro bidsify`, you can pick a catalog entry instead
 of supplying a file. The catalog lives in `DEFINITIONS/events` in the selected
 [definitions store](definitions.md). Its files describe stimulus timing and
-condition labels. They do not define contrasts models or request processing.
+condition labels. They do not define contrasts or request processing.
 
 Fine-grained timing within a stimulus, such as word onsets in a story, can
 instead live in stimulus annotation files in the project's `stimuli/`
 directory. The run events then mark only when each stimulus started. See
-[models from stimulus annotations](task-models.md#models-from-stimulus-annotations).
+[definitions from stimulus annotations](contrasts-definitions.md#definitions-from-stimulus-annotations).
 Those annotations have their own [catalog](stimulus-files.md).
 
 ## Catalog layout

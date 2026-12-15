@@ -23,7 +23,7 @@ The arguments depend on the kind of definition:
 
 * Analysis definitions take `MODULE ANALYSIS [VARIANT]`, and the variant
   defaults to `main`. A module with analysis definitions runs a library of
-  them: `contrasts` runs [contrast definitions](../task-models.md), and `froi`
+  them: `contrasts` runs [contrasts definitions](../contrasts-definitions.md), and `froi`
   runs [fROI definitions](../modules/froi.md).
 * Module configurations take `module MODULE ID`. They set how a module runs,
   and workflows select them by ID. Every module has one, including `contrasts`
@@ -92,8 +92,8 @@ and one contrast per condition against the implicit baseline. Review the
 design before fitting it. Event discovery cannot tell whether a design is
 scientifically suitable or estimable.
 
-New contrast definitions, whether inferred or copied with `--from`, have
-`model_set: []`. Add `model_set: main` if the definition should be included in
+New contrasts definitions, whether inferred or copied with `--from`, have
+`contrasts_set: []`. Add `contrasts_set: main` if the definition should be included in
 default requests.
 
 ### fROI definitions

@@ -186,7 +186,7 @@ def test_create_model_draft_and_register_local_file(store, tmp_path):
     with pytest.raises(SystemExit):
         edit(["contrasts", "newtask", "--from", "other"])
     edit(["contrasts", "newtask", "--file", str(output)])
-    assert yaml.safe_load(target.read_text())["model_set"] == []
+    assert yaml.safe_load(target.read_text())["contrasts_set"] == []
 
 
 def test_create_multitask_model_draft_uses_analysis_namespace(store, tmp_path):
@@ -259,7 +259,7 @@ def test_markup_edit_does_not_revalidate_unrelated_event_catalog(store, tmp_path
 def test_copy_model_removes_execution_membership(store, tmp_path):
     output = tmp_path / "draft.yml"
     edit(["contrasts", "langlocSN", "dev", "--from", "langlocSN", "main", "--output", str(output)])
-    assert yaml.safe_load(output.read_text())["model_set"] == []
+    assert yaml.safe_load(output.read_text())["contrasts_set"] == []
 
 
 @pytest.mark.parametrize(
@@ -587,7 +587,7 @@ def test_delete_model_then_recreate_from_event_defaults(store, tmp_path, capsys)
     edit(["contrasts", "newtask", "--events", str(events), "--output", str(draft)])
     edit(["contrasts", "newtask", "--file", str(draft)])
     model = yaml.safe_load(target.read_text())
-    assert model["model_set"] == []
+    assert model["contrasts_set"] == []
     assert model["contrasts"] == {"A": {"A": 1}, "B": {"B": 1}}
 
 

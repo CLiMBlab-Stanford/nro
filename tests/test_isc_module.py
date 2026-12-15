@@ -226,6 +226,7 @@ def test_surface_module_publishes_factors_that_reconstruct_each_run(tmp_path: Pa
             smoothing_mm=2,
         ),
         OutputConfig(tmp_path / "out", tmp_path / "work", "sub-01_space-fsnative_smoothing-2mm"),
+        definition="movie",
         tasks=("movie",),
         inclusion=InclusionConfig(2, 0.5, 0, 0.0, 1.0, 2, 4),
         low_rank_options=LowRankConfig(6, 4, 1),
@@ -313,6 +314,7 @@ def test_volume_module_publishes_a_nifti_spatial_factor(tmp_path: Path) -> None:
         OutputConfig(
             tmp_path / "out", tmp_path / "work", "sub-01_space-MNI152NLin6Asym_smoothing-0mm"
         ),
+        definition="movie",
         tasks=("movie",),
         inclusion=InclusionConfig(2, 0.5, 0, 0.0, 1.0, 2, 4),
         low_rank_options=LowRankConfig(3, 2, 0),
@@ -332,6 +334,7 @@ def test_module_rejects_an_empty_task_list(tmp_path: Path) -> None:
     cfg = ModuleConfig(
         InputsConfig((), (), (), (), (), "surface", "fsnative", 2),
         OutputConfig(tmp_path / "out", tmp_path / "work", "sub-01"),
+        definition="movie",
         tasks=(),
     )
     runner = Runner(module_name="isc", container=None, binds=(), logger=logging.getLogger())
