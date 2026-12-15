@@ -322,6 +322,14 @@ step is an ordinary run, so its dependents run as well. Changed private
 intermediates that still exist, changed direct inputs, changed upstream
 generations, and missing or changed products all count as freshness evidence.
 
+A directory step, such as TOPUP, declares only a manifest, but later steps read
+files inside its directory. The runner treats those files as produced by the
+directory step: a step that must run and reads one makes the directory step
+run, a rerun of the directory step reruns its readers, and pruning keeps the
+directory until its readers have finished. These links are not dependency
+edges in the stored step contract, so adding them changed no existing
+contract.
+
 The runner identifies intermediates by location: any declared output under the
 attempt's private `WORK/PROJECT/derivatives/` root. Without an execution
 context, as in a direct module invocation, every output is treated as public.
