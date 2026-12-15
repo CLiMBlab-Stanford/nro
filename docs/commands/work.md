@@ -147,7 +147,7 @@ option is unavailable until branch execution is activated.
 
 Use `--resume` when you cannot easily reconstruct the original sequence of
 requests. A bare `nro run --resume` selects registered work with status
-`Queued`, `Waiting`, `Stopped`, `Timeout`, or `Error`. It also selects work in
+`Queued`, `Waiting`, `Stopped`, `Held`, `Timeout`, or `Error`. It also selects work in
 `Missing`, `Stale`, or `Blocked` that still has demand. Those three states do
 not create demand on their own.
 
@@ -282,6 +282,7 @@ Both reporting modes use the same states:
 | `Timeout` | The work item reached its own execution limit. |
 | `Stopping` | Cancellation is waiting for the worker to confirm. |
 | `Stopped` | A user cancelled the demand for the latest attempt. |
+| `Held` | Demand from a request planned by an earlier release, waiting for its plan check. |
 | `Missing` | Required outputs or completion evidence are absent. |
 | `Stale` | The result needs updating, for example because its contract or an upstream dependency changed. |
 | `Corrupt` | Files exist but contradict their own artifact contract or completion evidence. |
@@ -302,6 +303,57 @@ of the work item. `Stopped` is not an execution failure, and a new matching
 Read the `reason` field and the upstream and downstream error summaries before
 drawing conclusions about the filesystem. The submission state alone does not
 tell you which files exist.
+
+### Work held after a release
+
+When a scheduler starts on a new release, it checks active work before it
+grants any claim:
+
+1. It assesses every work item with active demand or an active attempt using
+   the new release. An item whose contract changed becomes `Stale` with its new
+   contract. Its queued or running attempt is cancelled, and so is any attempt
+   that read it.
+2. It holds the demand of each `main` request that an earlier release planned,
+   then plans the request again with its original `nro run` arguments, once with
+   the original release and once with the new one. Demand for work items that
+   only the original release plans is cancelled, because they would publish
+   outputs the new release would not produce. The rest of the demand is active
+   again. Work items that only the new release plans are added by the next
+   `nro run`.
+
+Status shows `Held` while a check is pending, with the reason in `held_reason`.
+A check that cannot finish, for example because the original release is no
+longer cached, leaves the demand held with an explanation. `nro run --resume`
+replans held work with the current release, and the new request replaces the
+held demand. Running attempts are not interrupted by a hold.
+
+The scheduler runs both steps once per release. Requests admitted from a
+development checkout run that checkout's code and are not checked.
+
+### Scheduler and worker pool
+
+The installation runs at most one shared scheduler, under whichever user's
+request started it. `nro status --scheduler` reports that scheduler and its
+worker pool instead of derivatives:
+
+```bash
+nro status --scheduler
+nro status --scheduler --json
+```
+
+The report shows whether a scheduler is live, with its owner, Slurm job, host,
+process ID, and allocation. A table lists active workers with their user,
+state, Slurm job, host, process ID, resource class, memory, and running attempt
+count. A second table lists submissions that Slurm has accepted but that have
+not yet registered as workers, with each one's Slurm state and pending reason.
+
+The command reads the controller lease, the worker rows of the last published
+snapshot, and the live Slurm queue. It does not open the registry or start a
+scheduler, so it is safe to run while another user's scheduler is active.
+A scheduler is live when its lease heartbeat is less than 30 seconds old. When
+Slurm cannot be queried, the report says so and omits the Slurm columns.
+Derivative selectors do not apply, and `--scheduler` cannot be combined with
+`--update`, `--study`, or `--show-lineages`.
 
 ## `nro log`
 

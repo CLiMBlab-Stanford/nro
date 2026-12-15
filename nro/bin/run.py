@@ -40,7 +40,7 @@ from nro.site.slurm_arguments import (
     scheduler_options,
 )
 
-_RESUMABLE_STATUSES = frozenset({"Queued", "Waiting", "Stopped", "Timeout", "Error"})
+_RESUMABLE_STATUSES = frozenset({"Queued", "Waiting", "Stopped", "Held", "Timeout", "Error"})
 _DEMAND_GATED_RESUME_STATUSES = frozenset({"Missing", "Stale", "Corrupt", "Blocked"})
 
 

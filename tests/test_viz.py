@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.cookiejar import CookieJar
@@ -324,6 +325,10 @@ def test_server_keeps_branch_catalogs_separate_and_refreshes_one() -> None:
         request = urllib.request.Request(f"{base}/api/restart", data=b"", method="POST")
         with opener.open(request) as response:
             assert json.loads(response.read()) == {"restarting": True}
+        # The server answers before it calls restart(), so wait for the call.
+        deadline = time.monotonic() + 5
+        while not restarts and time.monotonic() < deadline:
+            time.sleep(0.01)
         assert restarts == [1]
     finally:
         server.shutdown()

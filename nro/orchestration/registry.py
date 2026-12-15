@@ -1074,14 +1074,19 @@ class Registry(WorkflowRegistry):
         with self._repair_connection() as connection:
             return int(connection.execute("PRAGMA user_version").fetchone()[0])
 
-    def migrate_schema(self) -> Path | None:
-        """Atomically migrate supported scheduler state while its maintenance lock is held."""
+    def migrate_schema(self, *, validate=None) -> Path | None:
+        """Atomically migrate supported scheduler state while its maintenance lock is held.
+
+        ``validate(before, after)`` receives read-only connections to the
+        pre-migration snapshot and the migrated copy before the copy replaces
+        the registry. Raising from it leaves the registry unchanged.
+        """
         self._prepare_directories()
         with self._lock():
             if not self.paths.database.is_file():
                 self._initialize_locked()
                 return None
-            return migrate_database(self.paths.database, SCHEMA_DEFINITION)
+            return migrate_database(self.paths.database, SCHEMA_DEFINITION, validate=validate)
 
     def finish_repair_stop(self) -> None:
         """Release the repair barrier after an in-place scheduler migration."""
@@ -3155,7 +3160,7 @@ class Registry(WorkflowRegistry):
                 WHERE state='active' AND NOT EXISTS (
                     SELECT 1 FROM request_work_items rt JOIN work_items t ON t.id=rt.work_item_id
                     WHERE rt.request_id=requests.id AND rt.role='target'
-                      AND rt.demand_state='active' AND t.artifact_state!='fresh'
+                      AND rt.demand_state IN ('active','held') AND t.artifact_state!='fresh'
                 )
                 """,
                 (utcnow(),),

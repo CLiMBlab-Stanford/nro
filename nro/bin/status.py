@@ -44,6 +44,7 @@ _STATUS_COLORS = {
     "Running": _CYAN,
     "Stopping": _YELLOW,
     "Stopped": _GRAY,
+    "Held": _MAGENTA,
     "Queued": _BLUE,
     "Waiting": _BLUE,
     "Blocked": _YELLOW,
@@ -365,6 +366,15 @@ def build_parser(*, prog: str = "nro.bin.status") -> argparse.ArgumentParser:
     )
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
+        "--scheduler",
+        action="store_true",
+        help=(
+            "Report the shared scheduler and worker pool instead of derivatives: "
+            "whether a scheduler is live, and the owner, Slurm job, host, PID, and "
+            "resources of each worker and pending submission"
+        ),
+    )
+    parser.add_argument(
         "--show-lineages",
         action="store_true",
         help="Append configured routes and their workflow associations",
@@ -377,6 +387,24 @@ def build_parser(*, prog: str = "nro.bin.status") -> argparse.ArgumentParser:
     return parser
 
 
+def _report_scheduler(args: argparse.Namespace) -> None:
+    """Print the scheduler and worker-pool report; derivative selectors do not apply."""
+    if args.update or args.study or args.show_lineages:
+        raise SystemExit(
+            "--scheduler cannot be combined with --update, --study, or --show-lineages"
+        )
+    from nro.orchestration.scheduler_report import render, report
+    from nro.site import configuration as site
+
+    value = report(Path(site.settings()[0]["registry"]))
+    if args.json:
+        print(json.dumps(value, indent=2, sort_keys=True))
+    elif args.no_pager:
+        print(render(value), end="")
+    else:
+        page_text(render(value))
+
+
 def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None:
     """Report saved or reassessed work-item status for the selected scope.
 
@@ -384,6 +412,9 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
     prog controls help/error labels. Invalid arguments raise SystemExit.
     """
     args = build_parser(prog=prog).parse_args(argv)
+    if args.scheduler:
+        _report_scheduler(args)
+        return
     try:
         selection = core_selection(args)
     except ValueError as error:

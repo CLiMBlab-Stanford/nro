@@ -197,6 +197,13 @@ def test_scheduler_dispatches_planning_in_its_allocation(tmp_path, monkeypatch):
             calls.append(("supply", request_ids, options, keywords)) or {"submitted_workers": []}
         ),
     )
+    from nro.orchestration import release_plan_check
+
+    monkeypatch.setattr(
+        release_plan_check,
+        "record_planning",
+        lambda _registry, request_ids, **keywords: calls.append(("record", request_ids, keywords)),
+    )
     registry = SimpleNamespace(
         paths=SimpleNamespace(control=tmp_path / "control", bids_root=tmp_path / "BIDS")
     )
@@ -222,7 +229,9 @@ def test_scheduler_dispatches_planning_in_its_allocation(tmp_path, monkeypatch):
     )
 
     assert result["requests"] == ["request-1"]
-    assert [call[0] for call in calls] == ["command", "execute", "admit", "supply"]
+    assert [call[0] for call in calls] == ["command", "execute", "admit", "record", "supply"]
+    # Installed-release requests record how they were planned for release plan checks.
+    assert calls[3][1:] == (["request-1"], {"argv": ["-P", "demo"], "checkout": checkout})
     assert calls[1][1]["source"] == {"root": str(source.root), "digest": "digest"}
     assert calls[1][2] is scheduler_service._PLANNING_STOP
     assert calls[1][3] == 2

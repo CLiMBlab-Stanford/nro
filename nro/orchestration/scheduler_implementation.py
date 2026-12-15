@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 
 from nro.engine.io import atomic_write_json, atomic_write_text
@@ -102,8 +103,12 @@ def activate(
     installation_maintenance: bool = False,
     installation: dict | None = None,
     installation_path: Path | None = None,
+    live: bool = False,
 ) -> dict:
     """Designate a recorded main installation while site execution is quiescent.
+
+    With ``live``, a running scheduler owns the registry and will reload into
+    this binding, so the registry is neither opened nor checked for activity.
 
     Installation maintenance may preserve inactive demand behind its global
     barrier. This changes neither Git refs nor the user's command launcher.
@@ -125,7 +130,7 @@ def activate(
         raise ValueError("Scheduler installation belongs to another site")
     if not python.is_file():
         raise ValueError("Scheduler interpreter is unavailable")
-    if installation_path is not None and not installation_maintenance:
+    if installation_path is not None and not (installation_maintenance or live):
         raise ValueError("Installation publication requires installation maintenance")
     with cache_lock(registry.paths.control):
         release = ReleaseStore(BranchStore(registry.paths.control)).require_approved(checkout)
@@ -138,8 +143,10 @@ def activate(
             else None
         )
         try:
-            with registry.connection(write=installation_maintenance) as db:
-                if installation_maintenance:
+            with (
+                nullcontext() if live else registry.connection(write=installation_maintenance)
+            ) as db:
+                if db is not None and installation_maintenance:
                     owner = db.execute(
                         "SELECT value FROM metadata WHERE key='installation_checkout'"
                     ).fetchone()
@@ -147,7 +154,7 @@ def activate(
                         raise ValueError(
                             "Scheduler activation does not own installation maintenance"
                         )
-                busy = _busy(
+                busy = db is not None and _busy(
                     registry,
                     db,
                     preserve_demand=installation_maintenance,
@@ -181,7 +188,7 @@ def activate(
                 atomic_write_json(path, record, mode=0o664, durable=True)
                 if installation_path is not None:
                     atomic_write_json(installation_path, installation, mode=0o644, durable=True)
-                if installation_maintenance:
+                if db is not None and installation_maintenance:
                     db.execute(
                         "DELETE FROM metadata WHERE "
                         "(key='maintenance_mode' AND value='installation') "

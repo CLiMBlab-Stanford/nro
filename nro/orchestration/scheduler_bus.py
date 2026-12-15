@@ -194,13 +194,20 @@ def read_active(control: Path) -> dict[str, Any] | None:
         "port",
         "heartbeat",
     }
-    if set(value) != required or value["protocol"] != PROTOCOL:
+    if not required <= set(value) <= required | {"reloading"} or value["protocol"] != PROTOCOL:
         return None
     try:
         port = int(value["port"])
         if not 0 < port < 65536 or not str(value["host"]):
             return None
-        if time.time() - float(value["heartbeat"]) > LEASE_SECONDS:
+        fresh = time.time() - float(value["heartbeat"]) <= LEASE_SECONDS
+        if "reloading" in value:
+            # A reload has no overall deadline. The re-executed process keeps
+            # the heartbeat fresh while it migrates and replans; only the gap
+            # before its first heartbeat is covered by a fixed grace period.
+            if not fresh and time.time() >= float(value["reloading"]["grace_until"]):
+                return None
+        elif not fresh:
             return None
     except (TypeError, ValueError):
         return None
@@ -237,6 +244,45 @@ def publish_active(
         durable=True,
     )
     return record
+
+
+RELOAD_STARTUP_GRACE_SECONDS = 120.0
+
+
+def publish_reloading(
+    control: Path, *, token: str, phase: str, grace: float = 0.0
+) -> dict[str, Any]:
+    """Mark this controller's lease as reloading and renew its heartbeat.
+
+    Clients that understand the field treat the controller as live but busy
+    while its heartbeat is fresh: they retry instead of submitting a
+    replacement or running a one-shot update. ``grace`` keeps the lease live
+    without a heartbeat for that many seconds, which covers the exec into a
+    new release before the new process can heartbeat. Older clients reject the
+    extended record and wait on the launch claim, which the controller keeps
+    through the reload. The reloaded process clears the field when it
+    activates.
+    """
+    path = ControlPaths(control).service_active
+    record = read_json(path)
+    if record.get("token") != token:
+        raise RuntimeError("Only the active controller can reload")
+    now = time.time()
+    previous = record.get("reloading") or {}
+    record["heartbeat"] = now
+    record["reloading"] = {
+        "phase": str(phase),
+        "since": float(previous.get("since", now)),
+        "grace_until": now + float(grace) if grace else float(previous.get("grace_until", now)),
+    }
+    atomic_write_json(path, record, sort_keys=True, mode=0o664, durable=True)
+    return record
+
+
+def reloading(control: Path) -> dict[str, Any] | None:
+    """Return the live controller's reload phase and start time, if reloading."""
+    active = read_active(control)
+    return None if active is None else active.get("reloading")
 
 
 def read_launch(control: Path) -> dict[str, Any] | None:
