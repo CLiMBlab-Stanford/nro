@@ -887,7 +887,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
             register_requests,
             request_projects,
         )
-        from nro.orchestration.scheduler_client import cancel_requests, supply
+        from nro.orchestration.scheduler_client import cancel_requests, join_pool, supply
 
         control = Path(values["registry"])
         projects_by_request = request_projects(plan)
@@ -926,6 +926,10 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 interrupted.requests,
             )
         requests = tuple(zip(projects_by_request, request_ids, strict=True))
+        if not args.no_submit and not args.local:
+            # A user who runs work lends their fairshare to the shared pool,
+            # including after `nro stop --user`.
+            join_pool(control, bids_root)
         try:
             result = supply(
                 control,

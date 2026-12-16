@@ -3,7 +3,6 @@
 import hashlib
 import json
 import shlex
-import subprocess
 from pathlib import Path
 
 from nro.engine.execution import thread_environment
@@ -119,9 +118,11 @@ def _submit_workers(
     minimum_memory_gb: int = 0,
 ) -> list[str]:
     from nro.orchestration.scheduler_implementation import validate_worker_script
+    from nro.orchestration.submission_agents import AwaitingAgent, SubmissionRejected, submit
 
     validate_worker_script(registry.paths.control, script)
     submitted: list[str] = []
+    awaiting = False
     registry.reconcile_scheduler_submissions()
     for submission_id, _token in registry.reserve_worker_submissions(
         request_id=request_id,
@@ -130,24 +131,34 @@ def _submit_workers(
         minimum_memory_gb=minimum_memory_gb,
     ):
         try:
-            result = subprocess.run(
-                ["sbatch", "--parsable", str(script)],
-                check=True,
-                text=True,
-                capture_output=True,
-            )
-            job_id = result.stdout.strip().split(";", 1)[0]
-            if not job_id:
-                raise RuntimeError(f"sbatch returned no job ID: {result.stdout!r}")
+            job_id = submit(script)
             registry.update_submission(submission_id, state="submitted", slurm_job_id=job_id)
             submitted.append(job_id)
+        except AwaitingAgent:
+            # Release every reservation; the capacity lane retries them once
+            # an agent joins.
+            registry.update_submission(submission_id, state="error")
+            if not awaiting:
+                _retry_when_agent_joins(registry, script)
+            awaiting = True
         except BaseException as error:
             registry.update_submission(submission_id, state="error")
-            if isinstance(error, subprocess.CalledProcessError):
-                detail = (error.stderr or error.stdout or "").strip()
-                message = f"Slurm rejected worker submission for {script}"
-                if detail:
-                    message += f": {detail}"
-                raise RuntimeError(message) from error
+            if isinstance(error, SubmissionRejected):
+                raise RuntimeError(
+                    f"Slurm rejected worker submission for {script}: {error}"
+                ) from error
             raise
     return submitted
+
+
+def _retry_when_agent_joins(registry: Registry, script: Path) -> None:
+    """Queue a capacity request that the scheduler fulfills when an agent joins."""
+    import time
+
+    from nro.orchestration.scheduler_service import _queue_pool_expansion
+
+    profile = script.stem.rsplit("-", 1)[-1] if script.stem.count("-") >= 3 else None
+    _queue_pool_expansion(
+        registry,
+        {"profile": profile, "worker_id": "awaiting-agent", "sequence": time.time_ns()},
+    )

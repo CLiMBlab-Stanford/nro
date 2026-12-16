@@ -30,6 +30,20 @@ def build_parser(*, prog: str = "nro.bin.stop") -> argparse.ArgumentParser:
         help="Stop all workers and their active work, then stop the scheduler",
     )
     parser.add_argument(
+        "--user",
+        action="store_true",
+        help=(
+            "Remove your fairshare from the shared pool: stop your submission agent and "
+            "your workers, and hand the scheduler to another user if you own it. "
+            "Your next `nro run` adds you back"
+        ),
+    )
+    parser.add_argument(
+        "--now",
+        action="store_true",
+        help="With --user, cancel your workers' active attempts instead of letting them finish",
+    )
+    parser.add_argument(
         "-f",
         "--force",
         action="store_true",
@@ -70,7 +84,11 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.stop") -> None:
         site.installation_record().get("mode") in {"personal", "shared", "branch"}
         or implementation_path(Path(values["registry"])).is_file()
     )
-    pool_control = args.worker or args.scheduler
+    if args.now and not args.user:
+        raise SystemExit("--now requires --user")
+    pool_control = args.worker or args.scheduler or args.user
+    if args.user and (args.worker or args.scheduler):
+        raise SystemExit("--user cannot be combined with --worker or --scheduler")
     if pool_control and (
         selection.projects
         or selection.participants
@@ -87,8 +105,13 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.stop") -> None:
         or args.force
     ):
         raise SystemExit(
-            "--worker and --scheduler control the global pool and cannot use selectors"
+            "--worker, --scheduler, and --user control the global pool and cannot use selectors"
         )
+    if args.user:
+        if not branch_execution:
+            raise SystemExit("--user requires a scheduler-managed installation")
+        _stop_user(Path(values["registry"]), bids_root, checkout=site.CHECKOUT, now=args.now)
+        return
     if branch_execution and not pool_control:
         from nro.orchestration.scheduler_client import stop
 
@@ -179,6 +202,37 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.stop") -> None:
         f"across {total['requests']} request(s); "
         f"signalled {total['attempts']} running attempt(s)."
     )
+
+
+def _stop_user(control: Path, bids_root: Path, *, checkout: Path, now: bool) -> None:
+    from nro.orchestration.scheduler_client import stop_user
+
+    result = stop_user(control, bids_root, checkout=checkout, now=now)
+    user = result["user"]
+    if result["agent_job"]:
+        print(f"Stopped the submission agent for {user} (Slurm job {result['agent_job']}).")
+    if not result["scheduler_active"]:
+        print("No scheduler is running.")
+    else:
+        verb = "Cancelled" if now else "Cancelled queued"
+        print(
+            f"{verb} {len(result['cancelled_jobs'])} of your worker job(s). "
+            + (
+                "Their active attempts return to the queue."
+                if now
+                else "Your running workers finish their current attempts and then exit."
+            )
+        )
+        if result["handoff_user"]:
+            print(f"The scheduler is moving to {result['handoff_user']}.")
+        elif result["retiring"]:
+            print(
+                "No other user is in the pool, so the scheduler stops once the remaining "
+                "workers exit. Demand is kept; the next `nro run` resumes it."
+            )
+    for failure in result["failures"]:
+        print(f"WARNING: could not cancel Slurm job {failure}")
+    print("Your next `nro run` adds you back to the pool.")
 
 
 if __name__ == "__main__":

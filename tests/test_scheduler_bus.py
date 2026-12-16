@@ -600,7 +600,7 @@ def _capture_worker_scripts(tmp_path, monkeypatch) -> list[dict]:
     monkeypatch.setattr(
         scheduler_service,
         "_submit_reserved",
-        lambda _registry, submission_id, _script, dependency=None: f"job-{submission_id}",
+        lambda _registry, submission_id, _script, **_options: f"job-{submission_id}",
     )
     return written
 

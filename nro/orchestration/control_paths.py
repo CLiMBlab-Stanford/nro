@@ -53,6 +53,16 @@ class ControlPaths:
         return self.service / "launch"
 
     @property
+    def service_agents(self) -> Path:
+        """Return the per-user submission agent election records."""
+        return self.service / "agents"
+
+    @property
+    def service_handoff(self) -> Path:
+        """Return the record naming a replacement controller during a handoff."""
+        return self.service / "handoff.json"
+
+    @property
     def service_snapshot(self) -> Path:
         """Return the atomic cached scheduler read model."""
         return self.service / "status.json"

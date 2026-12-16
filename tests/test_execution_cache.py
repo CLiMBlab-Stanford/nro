@@ -133,7 +133,7 @@ def test_worker_exit_automatically_collects_unused_cache(cache, monkeypatch):
 
 
 def test_submission_rejects_cache_removed_after_script_preparation(cache, monkeypatch):
-    from nro.orchestration import submission
+    from nro.orchestration import submission, submission_agents
 
     registry, _, _ = cache
     script = submission._write_worker_script(
@@ -147,14 +147,14 @@ def test_submission_rejects_cache_removed_after_script_preparation(cache, monkey
     )
     collect_cache(registry)
     monkeypatch.setattr(
-        submission.subprocess, "run", lambda *_a, **_kw: pytest.fail("No sbatch expected")
+        submission_agents.subprocess, "run", lambda *_a, **_kw: pytest.fail("No sbatch expected")
     )
     with pytest.raises(FileNotFoundError):
         submission._submit_workers(registry, None, script, 4)
 
 
 def test_worker_submission_reports_slurm_rejection(cache, monkeypatch):
-    from nro.orchestration import scheduler_implementation, submission
+    from nro.orchestration import scheduler_implementation, submission, submission_agents
 
     registry, _, _ = cache
     script = registry.paths.workers / "worker.sbatch"
@@ -174,7 +174,7 @@ def test_worker_submission_reports_slurm_rejection(cache, monkeypatch):
         lambda submission_id, **values: updates.append((submission_id, values)),
     )
     monkeypatch.setattr(
-        submission.subprocess,
+        submission_agents.subprocess,
         "run",
         lambda command, **_options: (_ for _ in ()).throw(
             subprocess.CalledProcessError(

@@ -119,6 +119,35 @@ generations. nro rejects completion if the work-item contract, its generation,
 or those captured dependencies changed while the work ran on either the CPU or
 the GPU.
 
+## Shared submission
+
+Slurm charges fairshare to the user who submits a job. So that one user's
+priority does not limit the whole pool, each user who runs work lends their
+fairshare to it. `nro run` starts a small Slurm job for you, called a
+submission agent, unless one is already queued or running. The agent asks
+the scheduler for work, submits worker jobs as you, and reports their job IDs.
+
+The scheduler spreads new workers across the live agents in proportion to each
+user's Slurm fairshare factor, which it reads from `sshare` and caches for a
+minute. Your fairshare can therefore pay for other users' work, and theirs for
+yours. A replacement worker that must wait for an earlier one goes to the
+earlier worker's owner when that user has an agent. Otherwise it is submitted
+without the dependency, because Slurm may refuse dependencies between users.
+When no agent is live, the scheduler submits workers as its own user.
+
+An agent requests one CPU and 2 GB for the scheduler's wall time, on the
+scheduler's partition and account. Before its time limit it submits its own
+replacement. It exits after an hour with no active scheduler.
+
+`nro stop --user` takes you out of the pool, as described under
+[`nro stop`](commands/work.md#nro-stop). If you own the scheduler, the
+scheduler asks another user's agent to submit a replacement controller and
+keeps serving until the replacement is running. It then hands over its launch
+claim and exits, so no third controller can start in between. If the
+replacement has not started after 30 minutes, or you passed `--now`, the old
+scheduler hands over without waiting, and commands and workers wait for the
+replacement.
+
 ## Configuration and freshness
 
 Workflows select one configuration ID per configuration class from the external
@@ -187,6 +216,7 @@ The configured private control root has this layout:
 CONTROL/
   shared/scheduler/registry.sqlite3
   shared/scheduler/service/{progress,status.json,status-static-*,status-dynamic-*}
+  shared/scheduler/service/agents/<user>.json
   branches/<branch-id>/registry.sqlite3
 ```
 
