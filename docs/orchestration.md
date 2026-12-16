@@ -135,6 +135,23 @@ earlier worker's owner when that user has an agent. Otherwise it is submitted
 without the dependency, because Slurm may refuse dependencies between users.
 When no agent is live, the scheduler submits workers as its own user.
 
+Workers that were submitted before a higher-priority user joined can stay
+queued behind other work. Every five minutes the scheduler checks workers
+that have been pending for at least ten minutes because of priority or
+resources. Using the parts of each job's Slurm priority reported by `sprio`, it
+estimates the priority the job would have if another user with an agent
+submitted it now. A resubmitted job loses the age priority it has accrued, so
+the estimate subtracts the job's age and fairshare parts and adds the other
+user's fairshare part. The job moves only when the estimate beats its current
+priority by at least 10% and by at least 5% of the cluster's fairshare weight.
+A long wait raises a job's age priority, so it becomes less likely to move.
+
+To move a job, the scheduler cancels it only if it is still pending, confirms
+that it is gone, and submits the same script through the other user's agent.
+The new job takes over the old job's worker slot, so concurrency limits are
+never exceeded. Each worker moves at most once an hour, and a pass moves at
+most ten workers. Moves are written to the scheduler log.
+
 An agent requests one CPU and 2 GB for the scheduler's wall time, on the
 scheduler's partition and account. Before its time limit it submits its own
 replacement. It exits after an hour with no active scheduler.

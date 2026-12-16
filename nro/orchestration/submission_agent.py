@@ -258,7 +258,7 @@ def execute_task(control: Path, task: dict[str, Any]) -> dict[str, Any]:
             return {"job_id": run_sbatch(script, dependency=dependency)}
         if kind == "scancel":
             ids = [valid_job_id(job_id) for job_id in task.get("job_ids", ())]
-            return {"errors": run_scancel(ids)}
+            return {"errors": run_scancel(ids, pending_only=bool(task.get("pending_only")))}
     except (SubmissionRejected, ValueError, OSError) as error:
         return {"error": str(error)}
     return {"error": f"Unknown agent task kind: {kind!r}"}
