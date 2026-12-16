@@ -721,9 +721,17 @@ def supply(
     )
     if not preflight["needed"]:
         return {"submitted_workers": []}
+    import getpass
+
     result = exchange(
         endpoint,
-        dict(operation="supply", checkout=str(checkout), request_ids=request_ids, options=options),
+        dict(
+            operation="supply",
+            checkout=str(checkout),
+            request_ids=request_ids,
+            options=options,
+            user=getpass.getuser(),
+        ),
         timeout=None if options["local"] else DEFAULT_RPC_TIMEOUT_SECONDS,
         require_service=True,
         start_epoch=True,
@@ -731,6 +739,79 @@ def supply(
     )
     if options["local"]:
         _wait_for_local_workers(Path(control), result["submitted_workers"])
+    return result
+
+
+def join_pool(control: Path, bids_root: Path) -> str | None:
+    """Start the calling user's submission agent so their fairshare joins the pool.
+
+    Returns the agent's Slurm job ID, or ``None`` when no agent applies. A
+    failure to start the agent does not stop the run; the scheduler falls back
+    to other agents or to its own user.
+    """
+    from nro.orchestration.submission_agent import ensure_agent
+    from nro.site.configuration import settings
+
+    endpoint = _endpoint(control, bids_root)
+    try:
+        return ensure_agent(
+            endpoint.control,
+            source=endpoint.source,
+            site=endpoint.site,
+            python=endpoint.python,
+            values=settings(path=endpoint.site)[0],
+        )
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"WARNING: could not start a submission agent: {error}", file=sys.stderr)
+        return None
+
+
+def stop_user(control: Path, bids_root: Path, *, checkout: Path, now: bool) -> dict:
+    """Remove the calling user from the pool and stop their nro jobs.
+
+    The scheduler stops routing to the user's agent, drains or stops the
+    user's workers, and hands off or retires the scheduler if the user owns
+    it. This process then cancels the user's own Slurm jobs, which only the
+    user may do.
+    """
+    import getpass
+
+    from nro.orchestration.scheduler_bus import read_active
+    from nro.orchestration.submission_agent import stop_agent
+    from nro.orchestration.submission_agents import job_owners, run_scancel
+
+    user = getpass.getuser()
+    result = {
+        "user": user,
+        "scheduler_active": False,
+        "handoff_user": None,
+        "retiring": False,
+        "cancelled_jobs": [],
+        "failures": [],
+        "agent_job": None,
+    }
+    if read_active(control) is not None:
+        reply = exchange(
+            _endpoint(control, bids_root, allow_changed_checkout=True),
+            {"operation": "stop_user", "checkout": str(checkout), "user": user, "now": now},
+            timeout=CONTROL_RPC_TIMEOUT_SECONDS,
+            durable=False,
+        )
+        result.update(
+            scheduler_active=True,
+            handoff_user=reply.get("handoff_user"),
+            retiring=bool(reply.get("retiring")),
+            scheduler_user=reply.get("scheduler_user"),
+        )
+        candidates = list(reply.get("job_ids", ())) + list(reply.get("queued_job_ids", ()))
+        owners = job_owners(dict.fromkeys(candidates))
+        own = [job_id for job_id in dict.fromkeys(candidates) if owners.get(job_id) == user]
+        for job_id, error in run_scancel(own).items():
+            if error is None:
+                result["cancelled_jobs"].append(job_id)
+            else:
+                result["failures"].append(f"{job_id}: {error}")
+    result["agent_job"] = stop_agent(control)
     return result
 
 

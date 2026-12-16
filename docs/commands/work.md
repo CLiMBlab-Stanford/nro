@@ -387,6 +387,15 @@ and `--scheduler` is the same as `--scheduler`. These controls do not accept
 selectors, `--only`, or `--force`, and they do not remove demand or completed
 outputs. They affect every user, so coordinate before using them.
 
+`--user` removes your fairshare from the shared pool: it stops your submission
+agent and cancels your queued workers. Your running workers finish their
+current attempts and then exit. With `--now`, your running workers are
+cancelled as well, and their attempts return to the queue. If you own the
+scheduler, it moves to the user in the pool with the highest fairshare. If no
+other user is in the pool, the scheduler stops once the remaining workers exit.
+Demand is kept, and your next `nro run` adds you back to the pool. See
+[Shared submission](../orchestration.md#shared-submission).
+
 ## Site execution policy
 
 The site stores durable concurrency limits for the shared worker pool:

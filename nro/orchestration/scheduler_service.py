@@ -9,7 +9,6 @@ import queue
 import signal
 import socket
 import sqlite3
-import subprocess
 import sys
 import threading
 import time
@@ -65,6 +64,9 @@ from nro.site.configuration import protected_site_fingerprint
 
 _STOP = False
 _PLANNING_STOP = threading.Event()
+# Set when this scheduler hands its launch claim to a replacement controller.
+_HANDOFF_TARGET: dict | None = None
+_HANDOFF = None
 # Set by a reload request: the serve loop stops, keeps its launch claim and
 # replaces this process with the installed release under the same token.
 _RELOAD: dict | None = None
@@ -285,6 +287,121 @@ def _request_stop(_signum, _frame) -> None:
     global _STOP
     _STOP = True
     _PLANNING_STOP.set()
+
+
+def _request_handoff(target: dict | None) -> None:
+    """Stop serving so teardown can transfer the launch claim to ``target``."""
+    global _STOP, _HANDOFF_TARGET
+    _HANDOFF_TARGET = target
+    _STOP = True
+    _PLANNING_STOP.set()
+
+
+def _rejoin_pool(user: str | None) -> None:
+    """Return a running user to the pool and stop any retirement.
+
+    If the scheduler's own user has left, the scheduler stays up and moves to
+    the first agent that joins.
+    """
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is None:
+        return
+    if user:
+        broker.rejoin(str(user))
+    if broker.retiring:
+        broker.retiring = False
+        if _HANDOFF is not None:
+            _HANDOFF.retire_deadline = None
+        print("A new run arrived; the scheduler stopped retiring", flush=True)
+    _resume_handoff()
+
+
+def _resume_handoff() -> None:
+    """Hand off to a live agent if the scheduler's user left the pool."""
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    handoff = _HANDOFF
+    if (
+        broker is None
+        or handoff is None
+        or broker.retiring
+        or handoff.target is not None
+        or not broker.is_drained(broker.owner)
+        or not broker.ranked(exclude={broker.owner})
+    ):
+        return
+    threading.Thread(
+        target=handoff.start,
+        kwargs={"departing": broker.owner, "now": False},
+        name="scheduler-handoff-start",
+        daemon=True,
+    ).start()
+
+
+def _retirement_complete(registry) -> bool:
+    """Return whether a retiring scheduler may exit."""
+    from nro.orchestration.submission_agents import current_broker
+    from nro.orchestration.worker_control import active_pool_members
+
+    broker = current_broker()
+    if broker is None or not broker.retiring:
+        return False
+    deadline = _HANDOFF.retire_deadline if _HANDOFF is not None else None
+    if deadline is not None and time.monotonic() >= deadline:
+        return True
+    workers, jobs = active_pool_members(registry.worker_pool_activity())
+    return not workers and not jobs
+
+
+def _install_submission_broker(registry, control: Path, token: str, values: dict) -> None:
+    """Create this process's agent broker and handoff controller."""
+    global _HANDOFF
+    from nro.orchestration.scheduler_handoff import Handoff, scheduler_user
+    from nro.orchestration.submission_agents import (
+        SubmissionBroker,
+        install_broker,
+        load_drained_users,
+        save_drained_users,
+    )
+
+    broker = SubmissionBroker(
+        drained=load_drained_users(registry),
+        persist_drained=lambda users: save_drained_users(registry, users),
+        owner=scheduler_user(),
+    )
+    install_broker(broker)
+
+    def write_controller(new_token: str) -> Path:
+        from nro.orchestration.scheduler_bus import write_controller_script
+        from nro.orchestration.scheduler_implementation import capture_worker_implementation
+
+        source, site, python = capture_worker_implementation(
+            control, registry.paths.bids_root, check_checkout=False
+        )
+        return write_controller_script(
+            control,
+            bids_root=registry.paths.bids_root,
+            token=new_token,
+            source=source,
+            site=site,
+            python=python,
+            partition=str(values["partition"]),
+            account=values.get("account") or None,
+            time_hours=int(values["scheduler_time"]),
+            memory_gb=int(values["scheduler_memory"]),
+            cpus=int(values["scheduler_cpus"]),
+        )
+
+    _HANDOFF = Handoff(
+        control=control,
+        token=token,
+        broker=broker,
+        write_controller=write_controller,
+        request_stop=_request_handoff,
+    )
 
 
 @contextmanager
@@ -990,6 +1107,7 @@ def _submit_current(
     memory_gb: int,
     profile: str | None,
     dependency: str | None = None,
+    dependency_owner: str | None = None,
 ) -> list[str]:
     """Write a current worker script and submit each reserved intent with it."""
     from nro.orchestration.execution_cache import cache_lock
@@ -1003,37 +1121,52 @@ def _submit_current(
             for submission_id in submission_ids:
                 registry.update_submission(submission_id, state="error")
             raise
-        return [
-            _submit_reserved(registry, submission_id, script, dependency=dependency)
-            for submission_id in submission_ids
-        ]
+        submitted = []
+        for index, submission_id in enumerate(submission_ids):
+            try:
+                submitted.append(
+                    _submit_reserved(
+                        registry,
+                        submission_id,
+                        script,
+                        dependency=dependency,
+                        dependency_owner=dependency_owner,
+                    )
+                )
+            except BaseException:
+                # Unsubmitted reservations would otherwise hold slots until
+                # the next scheduler abandons them.
+                for remaining in submission_ids[index + 1 :]:
+                    registry.update_submission(remaining, state="error")
+                raise
+        return submitted
 
 
 def _submit_reserved(
-    registry, submission_id: int, script: Path, *, dependency: str | None = None
+    registry,
+    submission_id: int,
+    script: Path,
+    *,
+    dependency: str | None = None,
+    dependency_owner: str | None = None,
 ) -> str:
-    """Run sbatch outside a registry transaction and finalize its reserved intent."""
-    from nro.orchestration.scheduler_implementation import validate_worker_script
+    """Submit outside a registry transaction and finalize its reserved intent.
 
-    command = ["sbatch", "--parsable"]
-    if dependency:
-        command.append(f"--dependency=afterany:{dependency}")
-    command.append(str(script))
+    The submission runs on a user's agent when agents are live, and as the
+    scheduler's user otherwise.
+    """
+    from nro.orchestration.scheduler_implementation import validate_worker_script
+    from nro.orchestration.submission_agents import SubmissionRejected, submit
+
     try:
         validate_worker_script(registry.paths.control, script)
-        result = subprocess.run(command, check=True, text=True, capture_output=True)
-        job_id = result.stdout.strip().split(";", 1)[0]
-        if not job_id:
-            raise RuntimeError(f"sbatch returned no worker job ID: {result.stdout!r}")
+        job_id = submit(script, dependency=dependency, dependency_owner=dependency_owner)
         registry.update_submission(submission_id, state="submitted", slurm_job_id=job_id)
         return job_id
     except BaseException as error:
         registry.update_submission(submission_id, state="error")
-        if isinstance(error, subprocess.CalledProcessError):
-            detail = (error.stderr or error.stdout or "").strip()
-            raise RuntimeError(
-                f"Slurm rejected worker submission for {script}" + (f": {detail}" if detail else "")
-            ) from error
+        if isinstance(error, SubmissionRejected):
+            raise RuntimeError(f"Slurm rejected worker submission for {script}: {error}") from error
         raise
 
 
@@ -1107,6 +1240,12 @@ def _supply_requested_pool(registry, payload: dict) -> list[str]:
 
 def _drain_pool_expansions(registry) -> int:
     """Fulfill coalesced expansion intents without losing concurrent revisions."""
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is not None and broker.retiring:
+        # Keep the intents; a scheduler started by the next run fulfills them.
+        return 0
     handled = 0
     while rows := _pending_pool_expansions(registry):
         for key, value, payload in rows:
@@ -1122,6 +1261,48 @@ def _drain_pool_expansions(registry) -> int:
                 db.execute("DELETE FROM metadata WHERE key=? AND value=?", (key, value))
             handled += 1
     return handled
+
+
+def _worker_drained(registry, worker_id: str, *, idle_only: bool = False) -> bool:
+    """Return whether a worker belongs to a user who left the pool.
+
+    With ``idle_only``, a worker that reports itself busy is not drained yet,
+    so an ingestion stage that polls for shutdown can finish.
+    """
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is None:
+        return False
+    if not broker.retiring and not broker.drained_users():
+        return False
+    with registry.connection() as db:
+        row = db.execute("SELECT user_name,state FROM workers WHERE id=?", (worker_id,)).fetchone()
+    if idle_only and (row is None or row[1] != "idle"):
+        return False
+    return broker.is_drained(row[0] if row else None)
+
+
+def agent_operation(registry, message: dict) -> object:
+    """Serve one submission agent poll or task report."""
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is None:
+        raise RuntimeError("This scheduler does not accept submission agents")
+    if message["action"] == "poll":
+        return broker.poll(
+            user=str(message["user"]), token=str(message["token"]), job_id=str(message["job_id"])
+        )
+    if message["action"] == "report":
+        broker.report(
+            user=str(message["user"]),
+            token=str(message["token"]),
+            task_id=str(message["task_id"]),
+            result=dict(message["result"]),
+        )
+        return None
+    raise ValueError("Unknown agent operation")
 
 
 def worker_operation(registry, message: dict) -> object:
@@ -1188,6 +1369,12 @@ def _apply_worker_operation(registry, message: dict) -> object:
     version = int(message.get("worker_protocol") or 0)
     if not accepted(version):
         raise ValueError(f"Unsupported worker protocol {version}; the worker must be restarted")
+    if action in CLAIM_ACTIONS and _worker_drained(registry, worker_id):
+        # The worker's user left the pool: finish the current attempt, claim
+        # nothing new, and exit at the next idle check.
+        return None
+    if action == "shutdown_requested" and _worker_drained(registry, worker_id, idle_only=True):
+        return True
     if action in CLAIM_ACTIONS:
         upgrade = _worker_upgrade(registry, message)
         if upgrade is not None:
@@ -1323,6 +1510,8 @@ def _apply_worker_operation(registry, message: dict) -> object:
         kind = message["kind"]
         resource_class = str(message["resource_class"])
         if kind == "successor":
+            if _worker_drained(registry, worker_id):
+                return None
             reservation = registry.reserve_worker_successor(
                 worker_id=worker_id, resource_class=resource_class, memory_gb=memory
             )
@@ -1330,7 +1519,7 @@ def _apply_worker_operation(registry, message: dict) -> object:
                 return None
             with registry.connection() as db:
                 row = db.execute(
-                    "SELECT slurm_job_id FROM workers WHERE id=?", (worker_id,)
+                    "SELECT slurm_job_id,user_name FROM workers WHERE id=?", (worker_id,)
                 ).fetchone()
             return _submit_current(
                 registry,
@@ -1339,6 +1528,7 @@ def _apply_worker_operation(registry, message: dict) -> object:
                 memory_gb=memory,
                 profile=message.get("profile"),
                 dependency=row[0] if row else None,
+                dependency_owner=row[1] if row else None,
             )[0]
         if kind == "adaptive":
             reservation = registry.reserve_adaptive_worker(
@@ -1401,6 +1591,20 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
         result = {"stopping": True}
     elif message["operation"] == "worker":
         result = worker_operation(registry, message)
+    elif message["operation"] == "agent":
+        result = agent_operation(registry, message)
+    elif message["operation"] == "stop_user":
+        from nro.orchestration.scheduler_handoff import scheduler_user, stop_user
+
+        if _HANDOFF is None:
+            raise RuntimeError("This scheduler cannot remove users from the pool")
+        result = stop_user(
+            registry,
+            user=str(message["user"]),
+            now=bool(message.get("now")),
+            handoff=_HANDOFF,
+            scheduler_user=scheduler_user(),
+        )
     elif message["operation"] == "admit":
         request_id = admit(
             registry,
@@ -1539,6 +1743,7 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
             resumed=planned["resumed"],
         )
     elif message["operation"] == "supply":
+        _rejoin_pool(message.get("user"))
         result = supply(
             registry,
             message["request_ids"],
@@ -1936,6 +2141,8 @@ def _message_response(record: dict, *, values: dict) -> dict:
 
 def _quiet_message(record: dict) -> bool:
     payload = record["payload"]
+    if payload.get("operation") == "agent" and payload.get("action") == "poll":
+        return True
     return payload.get("operation") == "worker" and payload.get("action") in {
         "check_in",
         "heartbeat",
@@ -2377,13 +2584,21 @@ def serve(
     from nro.orchestration.scheduler_requests import RequestCoordinator, prepare
     from nro.site.configuration import settings
 
-    global _STOP, _RELOAD
+    global _STOP, _RELOAD, _HANDOFF_TARGET
     _STOP = False
     _RELOAD = None
+    _HANDOFF_TARGET = None
     _PLANNING_STOP.clear()
     _install_diagnostics()
     values = settings()[0]
     control = Path(values["registry"])
+    from nro.orchestration.scheduler_handoff import await_handoff
+
+    await_handoff(
+        control,
+        launch_token,
+        progress=lambda phase: publish_startup_progress(control, launch_token, phase),
+    )
     publish_startup_progress(control, launch_token, "Validating scheduler implementation")
     require_worker_source(control)
     publish_startup_progress(control, launch_token, "Opening scheduler registry")
@@ -2449,6 +2664,7 @@ def serve(
         raise
     os.environ.pop(RELOAD_PREVIOUS_ENV, None)
     os.environ.pop(RELOAD_RESTORING_ENV, None)
+    _install_submission_broker(registry, control, launch_token, values)
     os.environ["NRO_SCHEDULER_TOKEN"] = launch_token
     os.environ["NRO_SCHEDULER_GENERATION"] = str(generation)
     signal.signal(signal.SIGTERM, _request_stop)
@@ -2497,6 +2713,16 @@ def serve(
     changed_event = _ActivitySignal()
     capacity_event = _ActivitySignal()
     request_activity = _ActivitySignal()
+
+    def note_agent_join(_user: str) -> None:
+        # Capacity deferred while no agent was live can now be supplied.
+        capacity_event.set()
+        _resume_handoff()
+
+    from nro.orchestration.submission_agents import current_broker
+
+    if current_broker() is not None:
+        current_broker().on_join = note_agent_join
     listener_stop = threading.Event()
     coordinator = RequestCoordinator(
         registry,
@@ -2582,6 +2808,7 @@ def serve(
     )
     watchdog = _StallWatchdog(getattr(registry, "session_mutex", lambda: None)())
     idle_since = None
+    last_retirement_check = time.monotonic()
     capacity_future = None
     maintenance_future = None
     reconciliation_future = None
@@ -2677,6 +2904,11 @@ def serve(
                 publish_status_snapshot(registry, generation=generation, active=True)
                 last_snapshot = time.monotonic()
                 snapshot_pending = False
+            if now - last_retirement_check >= 10.0:
+                last_retirement_check = now
+                if _retirement_complete(registry):
+                    print("The worker pool is empty; the retiring scheduler exits", flush=True)
+                    break
             if handled_direct or _registry_busy(registry):
                 idle_since = None
             elif idle_since is None:
@@ -2729,12 +2961,40 @@ def serve(
             executor.shutdown(wait=True, cancel_futures=False)
         try:
             if not reloading:
-                deactivate(control, launch_token)
+                _release_or_hand_off(control, launch_token)
         finally:
+            from nro.orchestration.submission_agents import install_broker
+
+            install_broker(None)
             if registry_session_open:
                 registry_session.__exit__(*sys.exc_info())
             if not reloading:
                 _RELOAD = None
+
+
+def _release_or_hand_off(control: Path, launch_token: str) -> None:
+    """Release the launch claim, or give it to a pending replacement controller."""
+    from nro.orchestration.scheduler_bus import deactivate
+    from nro.orchestration.scheduler_handoff import transfer_launch
+
+    target = _HANDOFF_TARGET
+    if target is not None:
+        try:
+            transfer_launch(
+                control,
+                from_token=launch_token,
+                to_token=str(target["token"]),
+                job_id=str(target["job_id"]),
+            )
+            return
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"Scheduler handoff failed: {error}", flush=True)
+    # A replacement still waiting for this scheduler sees the handoff record
+    # disappear and exits instead of waiting for its timeout.
+    from nro.orchestration.scheduler_handoff import abandon_handoff
+
+    abandon_handoff(control, launch_token)
+    deactivate(control, launch_token)
 
 
 class _ReloadHeartbeat:

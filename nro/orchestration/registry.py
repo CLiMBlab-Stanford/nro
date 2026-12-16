@@ -3936,6 +3936,20 @@ class Registry(WorkflowRegistry):
                 ]
             return dict(request), [dict(row) for row in work_items]
 
+    def queued_worker_jobs(self) -> list[str]:
+        """Return Slurm jobs for worker submissions that have not started."""
+        with self.connection() as db:
+            return [
+                str(row["slurm_job_id"])
+                for row in db.execute(
+                    """
+                    SELECT slurm_job_id FROM scheduler_submissions
+                    WHERE state='submitted' AND slurm_job_id IS NOT NULL
+                    ORDER BY id
+                    """
+                )
+            ]
+
     def unused_queued_worker_jobs(self) -> list[tuple[int, str]]:
         """Return queued pool jobs only when the project has no active demand."""
         with self.connection() as db:
