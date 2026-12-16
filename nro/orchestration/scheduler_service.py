@@ -362,6 +362,7 @@ def _install_submission_broker(registry, control: Path, token: str, values: dict
     from nro.orchestration.scheduler_handoff import Handoff, scheduler_user
     from nro.orchestration.submission_agents import (
         SubmissionBroker,
+        fairshare_score,
         install_broker,
         load_drained_users,
         save_drained_users,
@@ -371,6 +372,8 @@ def _install_submission_broker(registry, control: Path, token: str, values: dict
         drained=load_drained_users(registry),
         persist_drained=lambda users: save_drained_users(registry, users),
         owner=scheduler_user(),
+        # Workers are submitted under the site account, so its fairshare counts.
+        score=lambda user: fairshare_score(user, values.get("account") or None),
     )
     install_broker(broker)
 
@@ -2754,6 +2757,18 @@ def serve(
             )
         changed_event.set()
 
+    def note_rebalance_completion(future) -> None:
+        try:
+            moved = int(future.result())
+        except BaseException as error:
+            print(
+                f"WARNING: worker rebalancing failed: {type(error).__name__}: {error}",
+                flush=True,
+            )
+            return
+        if moved:
+            changed_event.set()
+
     def note_reconciliation_completion(future) -> None:
         try:
             released = int(future.result())
@@ -2809,6 +2824,15 @@ def serve(
     watchdog = _StallWatchdog(getattr(registry, "session_mutex", lambda: None)())
     idle_since = None
     last_retirement_check = time.monotonic()
+    from nro.orchestration.submission_rebalance import REBALANCE_INTERVAL_SECONDS, Rebalancer
+
+    rebalancer = (
+        Rebalancer(registry, current_broker(), control=control)
+        if current_broker() is not None
+        else None
+    )
+    last_rebalance = time.monotonic()
+    rebalance_future = None
     capacity_future = None
     maintenance_future = None
     reconciliation_future = None
@@ -2904,6 +2928,16 @@ def serve(
                 publish_status_snapshot(registry, generation=generation, active=True)
                 last_snapshot = time.monotonic()
                 snapshot_pending = False
+            if (
+                rebalancer is not None
+                and now - last_rebalance >= REBALANCE_INTERVAL_SECONDS
+                and (capacity_future is None or capacity_future.done())
+                and (rebalance_future is None or rebalance_future.done())
+            ):
+                # The capacity lane serializes moves with new reservations.
+                last_rebalance = now
+                rebalance_future = executors["capacity"].submit(rebalancer.run_pass)
+                rebalance_future.add_done_callback(note_rebalance_completion)
             if now - last_retirement_check >= 10.0:
                 last_retirement_check = now
                 if _retirement_complete(registry):

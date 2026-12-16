@@ -106,13 +106,20 @@ def run_sbatch(script: Path | str, *, dependency: str | None = None) -> str:
     return parse_sbatch_output(result.stdout)
 
 
-def run_scancel(job_ids: Iterable[str]) -> dict[str, str | None]:
-    """Cancel jobs as the current user; map each job to an error or ``None``."""
+def run_scancel(job_ids: Iterable[str], *, pending_only: bool = False) -> dict[str, str | None]:
+    """Cancel jobs as the current user; map each job to an error or ``None``.
+
+    With ``pending_only``, a job that has already started is left running.
+    """
     outcome: dict[str, str | None] = {}
+    state = ["--state=PENDING"] if pending_only else []
     for job_id in job_ids:
         try:
             result = subprocess.run(
-                ["scancel", valid_job_id(job_id)], text=True, capture_output=True, timeout=30
+                ["scancel", *state, valid_job_id(job_id)],
+                text=True,
+                capture_output=True,
+                timeout=30,
             )
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             outcome[str(job_id)] = str(error)
@@ -125,11 +132,25 @@ def run_scancel(job_ids: Iterable[str]) -> dict[str, str | None]:
     return outcome
 
 
-def fairshare_score(user: str) -> float | None:
-    """Return the user's highest Slurm fairshare factor, or ``None`` if unknown."""
+def fairshare_score(user: str, account: str | None = None) -> float | None:
+    """Return the user's Slurm fairshare factor, or ``None`` if unknown.
+
+    A user has one factor per Slurm account. Workers are submitted under the
+    site account, so its factor is the one that sets their priority. Without
+    an account, the user's highest factor is returned.
+    """
     try:
         result = subprocess.run(
-            ["sshare", "--noheader", "--parsable2", "--users", user, "--format", "User,FairShare"],
+            [
+                "sshare",
+                "--noheader",
+                "--parsable2",
+                "--Users",
+                "--users",
+                user,
+                "--format",
+                "Account,User,FairShare",
+            ],
             text=True,
             capture_output=True,
             timeout=15,
@@ -140,11 +161,13 @@ def fairshare_score(user: str) -> float | None:
         return None
     values = []
     for line in result.stdout.splitlines():
-        name, _, value = line.partition("|")
-        if name.strip() != user:
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) != 3 or parts[1] != user:
+            continue
+        if account and parts[0] != account:
             continue
         try:
-            values.append(float(value))
+            values.append(float(parts[2]))
         except ValueError:
             continue
     return max(values) if values else None
@@ -224,7 +247,7 @@ class SubmissionBroker:
         self._drained = set(drained)
         self._persist_drained = persist_drained
         self._score = score
-        self._scores: dict[str, tuple[float, float]] = {}
+        self._scores: dict[str, tuple[float | None, float]] = {}
         self._clock = clock
         self._rng = rng or random.Random()
         self.retiring = False
@@ -330,17 +353,22 @@ class SubmissionBroker:
 
     # Routing ------------------------------------------------------------
 
-    def score(self, user: str) -> float:
-        """Return the cached routing score for one user."""
+    def factor(self, user: str) -> float | None:
+        """Return the user's cached Slurm fairshare factor, or ``None`` if unknown."""
         now = self._clock()
         cached = self._scores.get(user)
         if cached is not None and now - cached[1] <= SCORE_TTL_SECONDS:
             return cached[0]
         value = self._score(user)
+        factor = None if value is None else float(value)
+        self._scores[user] = (factor, now)
+        return factor
+
+    def score(self, user: str) -> float:
+        """Return the routing score for one user."""
+        factor = self.factor(user)
         # Without sshare data every user counts equally.
-        score = 1.0 if value is None else max(float(value), MINIMUM_SCORE)
-        self._scores[user] = (score, now)
-        return score
+        return 1.0 if factor is None else max(factor, MINIMUM_SCORE)
 
     def ranked(self, *, exclude: Iterable[str] = ()) -> list[str]:
         """Return live users, highest score first."""

@@ -448,13 +448,17 @@ def test_stop_parser_accepts_user_and_now() -> None:
 
 
 def test_sshare_output_is_parsed_per_user(monkeypatch) -> None:
-    output = "alice|0.25\nalice|0.5\nbob|0.9\n"
+    output = "  default|alice|0.9\n  nlp|alice|0.02\n  nlp|bob|0.5\n  nlp||0.3\n"
+    calls = []
     monkeypatch.setattr(
         agents.subprocess,
         "run",
-        lambda *a, **k: SimpleNamespace(returncode=0, stdout=output),
+        lambda command, **k: calls.append(command) or SimpleNamespace(returncode=0, stdout=output),
     )
-    assert agents.fairshare_score("alice") == 0.5
+    assert agents.fairshare_score("alice", "nlp") == 0.02
+    assert agents.fairshare_score("alice") == 0.9
+    assert agents.fairshare_score("carol", "nlp") is None
+    assert "--Users" in calls[0]
 
     def missing(*_a, **_k):
         raise subprocess.TimeoutExpired("sshare", 15)
