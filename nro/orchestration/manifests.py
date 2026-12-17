@@ -594,7 +594,6 @@ def _assess_direct_inputs(
                     t2w=t2w,
                     parameters=module_config["msmall"],
                     surface_engine=str(module_config["surface_reconstruction_engine"]),
-                    selection_strategy=str(module_config["selection_strategy"]),
                 )
                 if t1w
                 else None
@@ -680,7 +679,7 @@ def _assess_direct_inputs(
 
     multirun_error: str | None = None
     if (
-        row["module"] in {"dynconn", "microparcellation", "isc"}
+        row["module"] in {"dynconn", "microparcellation", "isc", "tsnr"}
         or descriptor.select_runs is not None
     ):
         try:

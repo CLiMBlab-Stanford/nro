@@ -780,6 +780,18 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.run") -> None:
                 max_memory_gb=args.worker_max_memory,
             )
         else:
+            from nro.orchestration.anatomical_pins import pin_unique_anatomicals
+
+            # Pins precede planning so the plan's source digest already
+            # includes them.
+            for pin in pin_unique_anatomicals(
+                bids_root=bids_root,
+                projects=projects,
+                participants=selection.participants,
+                workflows=workflows,
+                modules=modules,
+            ):
+                print(f"Pinned anatomical selection in markup: {pin}", file=sys.stderr)
             plan = planner.plan(
                 projects=projects,
                 requested_participants=selection.participants,

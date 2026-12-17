@@ -10,14 +10,12 @@ import nibabel as nib
 import numpy as np
 import pandas as pd
 import yaml
-from scipy.ndimage import gaussian_filter
 
 from nro.definitions.schema import scientific_values
 from nro.engine.bids import BidsRun, bids_dataset_root, resolve_bids_table
 from nro.engine.container import ContainerSettings, build_container
 from nro.engine.image_paths import sidecar_json_path
 from nro.engine.io import (
-    atomic_output_path,
     atomic_write_json,
     atomic_write_text,
     read_public_json,
@@ -25,6 +23,7 @@ from nro.engine.io import (
 )
 from nro.engine.paths import module_artifact_root, work_item_work_dir
 from nro.engine.references import portable_public_payload
+from nro.engine.smoothing import create_smoothing_step
 from nro.engine.stimuli import annotation_inputs, expand_presentations
 from nro.engine.targets import is_surface_space
 from nro.engine.templates import find_fsaverage_surface
@@ -470,53 +469,6 @@ def create_meta_step(
             },
         ),
         force=bool(config["overwrite"]),
-    )
-
-
-def create_smoothing_step(
-    source: Path,
-    output: Path,
-    *,
-    smoothing: int,
-    surface: Path | None,
-    wb_command: str,
-    run_command,
-    overwrite: bool,
-) -> Step:
-    """Declare Euclidean volume or Workbench geodesic surface smoothing."""
-
-    def action() -> None:
-        with atomic_output_path(output) as staged:
-            if surface is not None:
-                run_command(
-                    [
-                        wb_command,
-                        "-metric-smoothing",
-                        str(surface),
-                        str(source),
-                        str(smoothing),
-                        str(staged),
-                        "-fwhm",
-                    ]
-                )
-            else:
-                image = nib.load(str(source))
-                axes = image.affine[:3, :3]
-                spacing = np.linalg.norm(axes, axis=0)
-                if not np.allclose((axes / spacing).T @ (axes / spacing), np.eye(3), atol=1e-4):
-                    raise ValueError("Euclidean smoothing requires an orthogonal voxel grid")
-                sigma = smoothing / np.sqrt(8 * np.log(2)) / spacing
-                values = gaussian_filter(
-                    np.asarray(image.dataobj, dtype=np.float32), (*sigma, 0), mode="constant"
-                )
-                nib.save(nib.Nifti1Image(values, image.affine, image.header), staged)
-
-    return Step.python(
-        name=f"Smooth {source.name}",
-        inputs=(source, *((surface,) if surface else ())),
-        outputs=(output,),
-        action=action,
-        force=overwrite,
     )
 
 

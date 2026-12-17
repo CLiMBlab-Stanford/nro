@@ -49,6 +49,8 @@ from nro.modules.microparcellation.planning import (
 )
 from nro.modules.networks.contract import networks_output_contract
 from nro.modules.networks.planning import plan_work_items as plan_networks_work_items
+from nro.modules.tsnr.contract import tsnr_output_contract
+from nro.modules.tsnr.planning import plan_work_items as plan_tsnr_work_items
 from nro.orchestration.dependencies import direct_dependencies
 
 if TYPE_CHECKING:
@@ -114,6 +116,10 @@ def _froi_processing_contract() -> Mapping[str, object]:
 
 def _isc_processing_contract() -> Mapping[str, object]:
     return {"output_metadata": isc_output_contract()}
+
+
+def _tsnr_processing_contract() -> Mapping[str, object]:
+    return {"output_metadata": tsnr_output_contract()}
 
 
 @dataclass(frozen=True)
@@ -292,6 +298,16 @@ BUILTIN_MODULES = (
         select_isc_definitions=select_isc_definitions,
         processing_contract=_isc_processing_contract,
         run_selection="tasks",
+        default_endpoint=False,
+    ),
+    ModuleDescriptor(
+        name="tsnr",
+        scope="subject",
+        output_format="Run and subject temporal signal-to-noise maps and metadata",
+        resource_class="small",
+        plan=plan_tsnr_work_items,
+        processing_contract=_tsnr_processing_contract,
+        run_selection="input_filter",
         default_endpoint=False,
     ),
 )

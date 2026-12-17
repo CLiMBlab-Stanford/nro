@@ -1,0 +1,19 @@
+markup: main
+input_filter: {}
+temporal_mask_regex: '.*outlier.*'
+detrend_order: 2
+minimum_retained_frames: 20
+overwrite: false
+container:
+  image: site:qunex
+  engine: site:runtime
+  cleanenv: true
+  bind: site:binds
+  home: null
+  inner_setup: >-
+    set +e; source /opt/qunex/env/qunex_environment.sh >/dev/null 2>&1;
+    qx_setup_rc=$?; set -e; if [ "$qx_setup_rc" -ne 0 ]; then
+    echo "QuNex environment setup failed with status $qx_setup_rc" >&2;
+    exit "$qx_setup_rc"; fi
+  no_container: false
+wb_command: wb_command

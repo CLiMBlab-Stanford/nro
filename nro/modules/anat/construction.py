@@ -30,6 +30,7 @@ from nro.modules.anat import work_layout
 from nro.modules.anat.contract import anatomical_output_contract, validate_anatomical_manifest
 from nro.modules.anat.inputs import AnatImage
 from nro.modules.anat.layout import AnatLayout
+from nro.modules.anat.selection import selection_strategy
 from nro.orchestration.runner import write_completion_breadcrumb
 from nro.orchestration.runner_graph import StagePlan, Step
 from nro.orchestration.runtime import selected_configuration_fingerprint
@@ -402,10 +403,12 @@ def plan_subject_selection(
     subj_t2_selected = (
         layout.reference_file(f"{inputs.sub_id}_desc-selected_T2w.nii.gz") if copied_t2 else None
     )
+    t1_strategy = selection_strategy([item.image for item in inputs.t1w])
+    t2_strategy = selection_strategy([item.image for item in inputs.t2w])
     t1_meta: dict[str, object] = {
         "modality": "T1w",
         "sources": [],
-        "strategy": opts.selection_strategy,
+        "strategy": t1_strategy,
     }
     lesion_bias_corrected_t1_selected: Optional[Path] = None
     lesion_raw_t1_selected: Optional[Path] = None
@@ -422,7 +425,7 @@ def plan_subject_selection(
                 env=env,
                 images=gradient_corrected_t1,
                 modality="T1w",
-                strategy=opts.selection_strategy,
+                strategy=t1_strategy,
                 out_img=lesion_raw_t1_selected,
                 force=opts.overwrite,
             )
@@ -476,7 +479,7 @@ def plan_subject_selection(
                 env=env,
                 images=copied_t1,
                 modality="T1w",
-                strategy=opts.selection_strategy,
+                strategy=t1_strategy,
                 out_img=subj_t1_selected,
                 force=opts.overwrite,
             )
@@ -484,14 +487,14 @@ def plan_subject_selection(
     t2_meta: dict[str, object] = {
         "modality": "T2w",
         "sources": [],
-        "strategy": opts.selection_strategy,
+        "strategy": t2_strategy,
     }
     if subj_t2_selected is not None:
         t2_step, t2_meta = _create_copy_or_average_step(
             env=env,
             images=copied_t2,
             modality="T2w",
-            strategy=opts.selection_strategy,
+            strategy=t2_strategy,
             out_img=subj_t2_selected,
             force=opts.overwrite,
         )
@@ -848,7 +851,7 @@ def plan_reference_outputs(
                 path=subj_t2.with_suffix("").with_suffix(".json"),
                 payload={
                     "Sources": t2_meta["sources"],
-                    "SelectionStrategy": opts.selection_strategy,
+                    "SelectionStrategy": t2_meta["strategy"],
                     "BiasCorrection": "N4BiasFieldCorrection",
                     "SpatialReference": "T1w",
                     "TransformToT1w": str(t2w_to_t1w)

@@ -126,40 +126,42 @@ def test_missing_markup_fields_retain_automatic_discovery(tmp_path: Path) -> Non
     assert not markup.is_excluded(automatic_t1)
 
 
-def test_anatomical_contract_omits_exclusions_that_cannot_change_selection(tmp_path: Path) -> None:
+def test_anatomical_contract_omits_exclusions_that_remove_no_candidate(tmp_path: Path) -> None:
     subject = tmp_path / "BIDS/nptl/sub-t20"
     selected_t1 = _write(subject / "ses-selected/anat/sub-t20_ses-selected_T1w.nii.gz")
-    selected_t2 = _write(subject / "ses-selected/anat/sub-t20_ses-selected_T2w.nii.gz")
-    _write(subject / "ses-bad/anat/sub-t20_ses-bad_T1w.nii.gz")
+    _write(subject / "ses-bad/func/sub-t20_ses-bad_task-rest_bold.nii.gz")
     excluded = subject / "ses-bad"
-    markup = SubjectMarkup(
-        "main",
-        "nptl",
-        subject,
-        t1w=(selected_t1,),
-        t2w=(selected_t2,),
-        excluded=(excluded,),
-    )
+    markup = SubjectMarkup("main", "nptl", subject, t1w=(selected_t1,), excluded=(excluded,))
 
-    assert _effective_markup_contract(subject, markup)["exclude"] == []
+    assert _effective_markup_contract(subject, markup, (selected_t1,))["exclude"] == []
 
 
-def test_anatomical_contract_retains_exclusions_that_filter_automatic_inputs(
-    tmp_path: Path,
-) -> None:
+def test_anatomical_contract_retains_exclusions_that_remove_candidates(tmp_path: Path) -> None:
     subject = tmp_path / "BIDS/nptl/sub-t20"
     selected_t1 = _write(subject / "ses-selected/anat/sub-t20_ses-selected_T1w.nii.gz")
     _write(subject / "ses-bad/anat/sub-t20_ses-bad_T2w.nii.gz")
     excluded = subject / "ses-bad"
-    markup = SubjectMarkup(
-        "main",
-        "nptl",
-        subject,
-        t1w=(selected_t1,),
-        excluded=(excluded,),
+    markup = SubjectMarkup("main", "nptl", subject, t1w=(selected_t1,), excluded=(excluded,))
+
+    assert _effective_markup_contract(subject, markup, (selected_t1,))["exclude"] == [str(excluded)]
+
+
+def test_anatomical_contract_is_unchanged_by_pinning_a_unique_candidate(tmp_path: Path) -> None:
+    subject = tmp_path / "BIDS/nptl/sub-t20"
+    t1w = _write(subject / "ses-a/anat/sub-t20_ses-a_T1w.nii.gz")
+    t2w = _write(subject / "ses-a/anat/sub-t20_ses-a_T2w.nii.gz")
+    unmarked = SubjectMarkup("main", "nptl", subject)
+    pinned = SubjectMarkup("main", "nptl", subject, t1w=(t1w,), t2w=(t2w,))
+
+    unmarked_contract = _effective_markup_contract(
+        subject, unmarked, raw_anatomical_images(subject, unmarked)
     )
 
-    assert _effective_markup_contract(subject, markup)["exclude"] == [str(excluded)]
+    assert unmarked_contract == _effective_markup_contract(
+        subject, pinned, raw_anatomical_images(subject, pinned)
+    )
+    assert unmarked_contract["T1w"] == [str(t1w)]
+    assert SubjectMarkup.from_dict(unmarked_contract).t2w == (t2w,)
 
 
 def test_anatomical_discovery_deduplicates_session_aliases(tmp_path: Path) -> None:

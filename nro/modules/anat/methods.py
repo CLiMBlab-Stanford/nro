@@ -20,7 +20,6 @@ FSAVERAGE_VERTICES = {
 CONTEXT_FIELDS = {
     "observed": "boolean",
     "participants": "integer",
-    "selection_strategy": "string",
     "t1w_fallback": "string",
     "engine": "string",
     "fsaverage_template": "string",
@@ -39,7 +38,6 @@ CONTEXT_FIELDS = {
 }
 
 CONFIGURATION_FIELDS = {
-    "selection_strategy": "selection_strategy",
     "t1w_fallback": "t1w_fallback",
     "surface_reconstruction_engine": "engine",
     "fsaverage_template": "fsaverage_template",
@@ -87,7 +85,7 @@ def methods(
         entities = {name: record.entities.get(name, "") for name in ("project", "participant")}
         t1w = lookup(data, "inputs.t1w", []) or []
         t2w = lookup(data, "inputs.t2w", []) or []
-        counts["multiple_t1w"] += len(t1w) > 1
+        counts["multiple_t1w"] += len(t1w) > 1 and data.get("selection_strategy") != "first"
         counts["t2w"] += bool(t2w)
         synthetic = isinstance(data.get("t1w_synthesis"), Mapping)
         lesion = lookup(data, "lesion.enabled", False) is True
@@ -122,7 +120,6 @@ def methods(
     context = {
         "observed": bool(manifests),
         "participants": len(manifests),
-        "selection_strategy": str(configuration["selection_strategy"]),
         "t1w_fallback": str(configuration["t1w_fallback"]),
         "engine": configured_engine,
         "fsaverage_template": template,

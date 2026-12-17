@@ -15,6 +15,11 @@ from nro.modules.anat.contract import anatomical_output_contract
 from nro.modules.anat.lesion_policy import lesion_reconstruction_contract
 from nro.modules.anat.msmall import resolve_msmall_calibration
 from nro.modules.anat.policy import surface_reconstruction_contract, t1w_synthesis_contract
+from nro.modules.anat.selection import (
+    MODALITIES,
+    anatomical_candidates,
+    select_anatomicals,
+)
 from nro.orchestration.contracts import WorkItemSpec
 from nro.orchestration.planning_context import (
     ParticipantUnavailableError,
@@ -26,51 +31,11 @@ if TYPE_CHECKING:
     from nro.orchestration.catalog import ModuleDescriptor
 
 
-def _canonical_images(paths: list[Path] | tuple[Path, ...]) -> tuple[Path, ...]:
-    """Retain each physical image once under a path that keeps its BIDS name.
-
-    A regular file is preferred over a symlink to it. When only a symlink
-    exists, as in git-annex datasets, the symlink path is kept because the
-    resolved target name lacks the BIDS suffix.
-    """
-    unique: dict[Path, Path] = {}
-    for path in paths:
-        target = path.resolve()
-        kept = unique.get(target)
-        if kept is None or (kept.is_symlink() and not path.is_symlink()):
-            unique[target] = path
-    return tuple(unique.values())
-
-
 def raw_anatomical_images(
     subject_dir: Path, markup: SubjectMarkup | None = None
 ) -> tuple[Path, ...]:
     """Return selected T1w and T2w images before adding metadata sources."""
-    automatic = []
-    for pattern in (
-        "anat/*_T1w.nii*",
-        "anat/*_T2w.nii*",
-        "ses-*/anat/*_T1w.nii*",
-        "ses-*/anat/*_T2w.nii*",
-    ):
-        automatic.extend(sorted(subject_dir.glob(pattern)))
-    if markup is None:
-        return _canonical_images(automatic)
-    automatic = list(markup.filter(automatic))
-    by_modality = {
-        "T1w": [path for path in automatic if path.name.endswith(("_T1w.nii", "_T1w.nii.gz"))],
-        "T2w": [path for path in automatic if path.name.endswith(("_T2w.nii", "_T2w.nii.gz"))],
-    }
-    selected = []
-    for modality, marked in (("T1w", markup.t1w), ("T2w", markup.t2w)):
-        paths = markup.filter(marked) if marked else tuple(by_modality[modality])
-        for path in paths:
-            if not path.is_file():
-                raise FileNotFoundError(f"Marked {modality} image does not exist: {path}")
-            if not path.name.endswith((f"_{modality}.nii", f"_{modality}.nii.gz")):
-                raise ValueError(f"Marked {modality} path has the wrong BIDS suffix: {path}")
-        selected.extend(paths)
-    return _canonical_images(selected)
+    return select_anatomicals(subject_dir, markup).images
 
 
 def raw_anatomical_inputs(
@@ -83,29 +48,32 @@ def raw_anatomical_inputs(
     return tuple(dict.fromkeys(result))
 
 
-def _effective_markup_contract(subject_dir: Path, markup: SubjectMarkup) -> dict[str, object]:
-    """Capture only exclusions that can alter automatic anatomical selection."""
-    candidates = []
-    for pattern in (
-        "anat/*_T1w.nii*",
-        "anat/*_T2w.nii*",
-        "ses-*/anat/*_T1w.nii*",
-        "ses-*/anat/*_T2w.nii*",
-    ):
-        candidates.extend(subject_dir.glob(pattern))
-    automatic = [
-        path
-        for path in candidates
-        if (path.name.endswith(("_T1w.nii", "_T1w.nii.gz")) and not markup.t1w)
-        or (path.name.endswith(("_T2w.nii", "_T2w.nii.gz")) and not markup.t2w)
+def _effective_markup_contract(
+    subject_dir: Path, markup: SubjectMarkup, selected: tuple[Path, ...]
+) -> dict[str, object]:
+    """Capture the markup that determines this participant's anatomy.
+
+    The T1w and T2w fields name the selected images whether or not markup
+    pinned them, so pinning a unique candidate leaves the contract unchanged.
+    Workers restore their markup from this record and therefore select the
+    same images. Exclusions are kept only when they remove a candidate image.
+    """
+    candidates = [
+        path for modality in MODALITIES for path in anatomical_candidates(subject_dir, modality)
     ]
     value = markup.as_dict()
+    value["T1w"] = [str(path) for path in selected if _is_modality(path, "T1w")]
+    value["T2w"] = [str(path) for path in selected if _is_modality(path, "T2w")]
     value["exclude"] = [
         str(root)
         for root in markup.excluded
-        if any(path == root or path.is_relative_to(root) for path in automatic)
+        if any(path == root or path.is_relative_to(root) for path in candidates)
     ]
     return value
+
+
+def _is_modality(path: Path, modality: str) -> bool:
+    return path.name.endswith((f"_{modality}.nii", f"_{modality}.nii.gz"))
 
 
 def plan_work_items(
@@ -146,7 +114,6 @@ def plan_work_items(
                 t2w=t2w,
                 parameters=config["msmall"],
                 surface_engine=surface_engine,
-                selection_strategy=str(config["selection_strategy"]),
             )
             if t1w
             else None
@@ -172,7 +139,9 @@ def plan_work_items(
             msmall=calibration is not None,
             synthetic_t1w=synthetic_t1w,
         ),
-        "source_markup": _effective_markup_contract(context.subject_dir, context.source_markup),
+        "source_markup": _effective_markup_contract(
+            context.subject_dir, context.source_markup, anatomical_images
+        ),
         "source_metadata": semantic_metadata_snapshot(
             anatomical_images,
             module="anat",

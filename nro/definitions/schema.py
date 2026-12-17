@@ -154,7 +154,6 @@ SCHEMAS = {
         "fsaverage_template": enum("fsaverage", "fsaverage6"),
         "container": CONTAINER,
         **EXECUTION_CONTROLS,
-        "selection_strategy": enum("first", "robust_average"),
         "t1w_fallback": enum("synthesize_from_t2w", "skip"),
         "surface_reconstruction_engine": enum("freesurfer", "fastsurfer"),
         "mni_template": TEXT,
@@ -446,6 +445,16 @@ SCHEMAS = {
         },
         "wb_command": Field("str", nonempty=True, execution=True),
     },
+    "tsnr": {
+        "markup": OPTIONAL_TEXT,
+        "input_filter": Field("filter"),
+        "temporal_mask_regex": OPTIONAL_TEXT,
+        "detrend_order": NONNEGATIVE_INT,
+        "minimum_retained_frames": Field("int", minimum=3),
+        "overwrite": EXEC_BOOL,
+        "container": CONTAINER,
+        "wb_command": TEXT,
+    },
 }
 
 RUNTIME_FIELDS = {
@@ -462,6 +471,7 @@ RUNTIME_FIELDS = {
     "fcgradients": {"anat_directory": TEXT, "dynconn_directory": TEXT},
     "froi": {"anat_directory": TEXT, "contrasts_directory": TEXT, "networks_directory": TEXT},
     "isc": {"anat_directory": TEXT, "clean_directory": TEXT},
+    "tsnr": {"func_directory": TEXT, "anat_directory": TEXT},
 }
 
 

@@ -11,4 +11,5 @@ MODULE_NAMES: tuple[str, ...] = (
     "contrasts",
     "froi",
     "isc",
+    "tsnr",
 )

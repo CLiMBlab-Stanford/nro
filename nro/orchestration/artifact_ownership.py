@@ -184,7 +184,7 @@ def work_item_paths(
             derivative_paths.extend(
                 isc_run_owned_paths(output_root, sub_id, entities, inventories=inventories)
             )
-        elif module == "contrasts":
+        elif module in {"contrasts", "tsnr"}:
             derivative_paths.extend(
                 path
                 for path in output_root.rglob(f"{output_prefix}_*")

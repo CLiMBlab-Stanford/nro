@@ -17,6 +17,7 @@ fcgradients
 contrasts
 froi
 isc
+tsnr
 ```
 
 ## How the modules fit together
@@ -45,6 +46,10 @@ tests the values across participants at `node-dataset`.
 It fits one low-rank factorization per participant, space, and smoothing level
 and publishes spatial and per-run temporal factors for intersubject
 correlation.
+
+`tsnr` also reads `func` directly. It maps temporal signal-to-noise ratio
+for each selected run and averages the run maps within each participant, for
+one space and smoothing level per work item.
 
 ## Defaults and outputs
 

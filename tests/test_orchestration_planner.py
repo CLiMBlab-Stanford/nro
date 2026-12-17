@@ -1124,6 +1124,50 @@ def test_equivalent_work_item_admission_does_not_rewrite_row(tmp_path: Path) -> 
     assert current == original
 
 
+@pytest.mark.parametrize("space", ["fsnative", "T1w"])
+def test_tsnr_depends_on_every_selected_func_run_and_anatomy(tmp_path: Path, space: str) -> None:
+    bids = tmp_path / "bids"
+    subject = bids / "demo" / "sub-01"
+    _write(subject / "anat" / "sub-01_T1w.nii.gz")
+    for run in (1, 2):
+        _write(subject / "func" / f"sub-01_task-rest_run-{run}_bold.nii.gz")
+        _write(subject / "func" / f"sub-01_task-rest_run-{run}_bold.json", "{}")
+    workflow = ConfigStore().resolve("main")
+    registry = Registry.for_project("demo", bids_root=bids)
+    registered = registry.register_workflow(workflow)
+
+    work_items = build_subject_work_items(
+        project="demo",
+        participant="01",
+        module="tsnr",
+        workflow=workflow,
+        registered=registered,
+        registry=registry,
+        bids_root=bids,
+        spaces=(space,),
+        smoothing_levels=(0, 4),
+    )
+    by_module: dict[str, list] = {}
+    for item in work_items:
+        by_module.setdefault(item.module, []).append(item)
+
+    assert set(by_module) == {"anat", "func", "tsnr"}
+    assert len(by_module["func"]) == 2
+    assert [item.entities for item in by_module["tsnr"]] == [
+        {"space": space, "smoothing": "0"},
+        {"space": space, "smoothing": "4"},
+    ]
+    for item in by_module["tsnr"]:
+        assert item.dependencies == (
+            *(func.key for func in by_module["func"]),
+            by_module["anat"][0].key,
+        )
+    assert {path.name for path in by_module["tsnr"][1].expected_outputs} == {
+        f"sub-01_space-{space}_smoothing-4mm_desc-tsnr_manifest.yaml",
+        f"sub-01_space-{space}_smoothing-4mm_desc-tsnrIndex_manifest.json",
+    }
+
+
 def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatch) -> None:
     bids = tmp_path / "bids"
     subject = bids / "demo" / "sub-01"
@@ -1190,7 +1234,7 @@ def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatc
         "id": "main",
         "project": "demo",
         "subject_dir": str(subject),
-        "T1w": [],
+        "T1w": [str(subject / "anat/sub-01_T1w.nii.gz")],
         "T2w": [],
         "exclude": [],
         "lesion": False,

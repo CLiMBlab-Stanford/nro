@@ -536,6 +536,18 @@ class Runner:
                     )
                     mark_dirty(producer)
                     changed = True
+                # An explicit predecessor may supply files that its dependent
+                # reads without declaring them, such as configuration passed
+                # as a command argument.
+                for producer in by_id[step_id].after:
+                    if producer not in absent or producer in reasons:
+                        continue
+                    reasons[producer] = (
+                        "Regenerating missing intermediate outputs needed by "
+                        f"{by_id[step_id].name}: {absent[producer][len(_ABSENT_PREFIX) :]}"
+                    )
+                    mark_dirty(producer)
+                    changed = True
 
         decisions: dict[str, tuple[bool, str]] = {}
         for step in ordered:

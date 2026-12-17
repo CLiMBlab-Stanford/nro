@@ -94,7 +94,6 @@ def test_msmall_calibration_resolves_fixed_runs_and_fieldmaps(tmp_path: Path) ->
         t2w=(t2w,),
         parameters=PARAMETERS,
         surface_engine="freesurfer",
-        selection_strategy="first",
     )
 
     assert calibration is not None
@@ -118,23 +117,21 @@ def test_msmall_calibration_is_absent_without_explicit_markup(tmp_path: Path) ->
             t2w=(),
             parameters=PARAMETERS,
             surface_engine="freesurfer",
-            selection_strategy="first",
         )
         is None
     )
 
 
-def test_msmall_anatomy_follows_selection_strategy(tmp_path: Path) -> None:
+def test_msmall_anatomy_averages_several_selected_images(tmp_path: Path) -> None:
     subject, t1w, t2w, _, _, _, markup = _calibration_subject(tmp_path)
     second_t1w = _image(subject / "ses-b/anat/sub-01_ses-b_T1w.nii.gz", {})
 
-    first = resolve_msmall_calibration(
+    single = resolve_msmall_calibration(
         markup=markup,
-        t1w=(t1w, second_t1w),
+        t1w=(t1w,),
         t2w=(t2w,),
         parameters=PARAMETERS,
         surface_engine="freesurfer",
-        selection_strategy="first",
     )
     averaged = resolve_msmall_calibration(
         markup=markup,
@@ -142,11 +139,11 @@ def test_msmall_anatomy_follows_selection_strategy(tmp_path: Path) -> None:
         t2w=(t2w,),
         parameters=PARAMETERS,
         surface_engine="freesurfer",
-        selection_strategy="robust_average",
     )
 
-    assert first is not None and first.t1w == (t1w,)
+    assert single is not None and single.selection_strategy == "first"
     assert averaged is not None and averaged.t1w == (t1w, second_t1w)
+    assert averaged.selection_strategy == "robust_average"
 
 
 def test_msmall_rejects_lesion_and_fastsurfer_routes(tmp_path: Path) -> None:
@@ -164,7 +161,6 @@ def test_msmall_rejects_lesion_and_fastsurfer_routes(tmp_path: Path) -> None:
             t2w=(t2w,),
             parameters=PARAMETERS,
             surface_engine="freesurfer",
-            selection_strategy="first",
         )
     with pytest.raises(ValueError, match="requires FreeSurfer"):
         resolve_msmall_calibration(
@@ -173,7 +169,6 @@ def test_msmall_rejects_lesion_and_fastsurfer_routes(tmp_path: Path) -> None:
             t2w=(t2w,),
             parameters=PARAMETERS,
             surface_engine="fastsurfer",
-            selection_strategy="first",
         )
 
 
@@ -185,7 +180,6 @@ def test_msmall_plan_declares_runner_stages_and_publication(tmp_path: Path, monk
         t2w=(t2w,),
         parameters=PARAMETERS,
         surface_engine="freesurfer",
-        selection_strategy="first",
     )
     assert calibration is not None
     license_path = tmp_path / "license.txt"

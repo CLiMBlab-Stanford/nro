@@ -392,6 +392,7 @@ class Planner:
                 "fcgradients",
                 "froi",
                 "isc",
+                "tsnr",
             }:
                 selectors = None
             elif target.module == "contrasts":
@@ -579,7 +580,8 @@ class Planner:
         """Build the requested logical work-item graph for one participant."""
         target = normalize_module(module)
         if (
-            target in {"dynconn", "microparcellation", "networks", "fcgradients", "froi", "isc"}
+            target
+            in {"dynconn", "microparcellation", "networks", "fcgradients", "froi", "isc", "tsnr"}
             and selectors
         ) or (target == "contrasts" and set(selectors or {}) - {"task"}):
             raise ValueError(

@@ -421,7 +421,7 @@ def test_anatomical_graph_matches_golden_contract(context, tmp_path, monkeypatch
         base / "code/freesurfer",
         "sub-1",
         "fsaverage6",
-        "first" if lesion else "average",
+        "first" if lesion else "robust_average",
         "off",
         tmp_path / "gradient.sif",
         "singularity",

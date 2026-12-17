@@ -399,7 +399,7 @@
     "outputs": [
      "$NRO_WORK/nro/anat/main/sub-1/reference-t1w/sub-1_desc-selected_T1w.nii.gz"
     ],
-    "scientific_signature": "{\"selection_strategy\":\"average\"}"
+    "scientific_signature": "{\"selection_strategy\":\"robust_average\"}"
    },
    "name": "Construct Subject T1w Robust Template",
    "resource_class": null

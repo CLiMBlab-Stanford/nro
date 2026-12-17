@@ -508,3 +508,19 @@ def test_schema_ten_adds_analysis_directories_without_models(tmp_path):
 
     assert (root / "contrasts").is_dir()
     assert (root / "froi").is_dir()
+
+
+def test_schema_eleven_retires_anatomical_selection_strategy(tmp_path):
+    root = create_store(tmp_path / "definitions")
+    config = root / "configs/anat/main_anat.yml"
+    starter = Path(__file__).parents[1] / "nro/definitions/starters/configs/anat/main_anat.yml"
+    text = MANAGED_NOTICE + starter.read_text()
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(text + "# Selection now lives in markup.\nselection_strategy: first\n")
+    (root / MANIFEST).write_text(_manifest_text(root, 10))
+
+    assert migrate_store(
+        root, validate=lambda candidate: validate_store(candidate, require_site=True)
+    )
+
+    assert config.read_text() == text + "# Selection now lives in markup.\n"
