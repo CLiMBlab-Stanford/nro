@@ -38,8 +38,8 @@ tests = ["tests/test_methods.py"]
 boundaries = ["tests/test_architecture_boundaries.py", "tests/test_cli.py"]
 
 [scope.anat]
-paths = ["nro/modules/anat/**", "tests/graph_golden.py", "tests/fixtures/graphs/anat_*.json", "nro/orchestration/hotfixes/*msmall*", "nro/engine/pose.py", "tests/test_anat_*.py", "tests/test_synthstroke_adapter.py", "tests/test_pose.py", "tests/test_branch_anatomical_execution.py", "tests/test_gradient_unwarping.py"]
-tests = ["tests/test_anat_session_sources.py", "tests/test_anat_lesions.py", "tests/test_anat_fastsurfer.py", "tests/test_anat_msmall.py", "tests/test_anat_reconstruction.py", "tests/test_synthstroke_adapter.py", "tests/test_branch_anatomical_execution.py", "tests/test_gradient_unwarping.py", "tests/test_hotfixes.py", "tests/test_pose.py"]
+paths = ["nro/modules/anat/**", "tests/graph_golden.py", "tests/fixtures/graphs/anat_*.json", "nro/orchestration/hotfixes/*msmall*", "nro/engine/pose.py", "tests/test_anat_*.py", "tests/test_synthstroke_adapter.py", "tests/test_pose.py", "tests/test_branch_anatomical_execution.py", "tests/test_gradient_unwarping.py", "tests/test_anatomical_adoption_hotfix.py"]
+tests = ["tests/test_anat_session_sources.py", "tests/test_anat_lesions.py", "tests/test_anat_fastsurfer.py", "tests/test_anat_msmall.py", "tests/test_anat_reconstruction.py", "tests/test_synthstroke_adapter.py", "tests/test_branch_anatomical_execution.py", "tests/test_gradient_unwarping.py", "tests/test_hotfixes.py", "tests/test_pose.py", "tests/test_anat_selection.py", "tests/test_anatomical_adoption_hotfix.py"]
 boundaries = ["tests/test_branch_functional_execution.py", "tests/test_scene.py"]
 downstream = ["func", "clean", "dynconn", "microparcellation", "networks", "fcgradients", "contrasts", "froi", "isc", "tsnr"]
 
