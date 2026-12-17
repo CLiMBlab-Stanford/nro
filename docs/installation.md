@@ -483,6 +483,11 @@ Maintenance is an explicit step:
 ./install --maintain
 ```
 
+When a scheduler is running, maintenance upgrades it live by default (see
+[Live upgrades](#live-upgrades)). The rest of this section describes maintenance
+with a quiet pool: with `--drain`, when no scheduler is running, or after a
+live upgrade is refused.
+
 The installer works through the active scheduler or a fenced one-shot update
 process. Maintenance does not start a scheduler, request a Slurm allocation, or
 wait for capacity in the scientific partition. Shared setup verifies container
@@ -506,12 +511,15 @@ queue. This covers a scheduler and workers that were cancelled outside nro.
 Installation continues once the
 pool is quiet. Pressing Ctrl-C after choosing an action leaves the maintenance
 barrier and the chosen action in place. Repeat `./install --maintain` to
-resume. Noninteractive maintenance refuses an active pool unless `--drain`
-authorizes a graceful drain.
+resume. `--drain` chooses the action without the prompt: `--drain` or
+`--drain wait` drains gracefully, and `--drain stop` stops running work
+immediately. Noninteractive maintenance refuses an active pool without
+`--drain`.
 
 ### Live upgrades
 
-`./install --maintain --live` installs a new release without draining the pool.
+`./install --maintain` installs a new release without draining the pool when a
+scheduler is running.
 The running scheduler reloads into the new release in its existing allocation,
 and idle workers re-execute into it before their next claim. Running work
 continues under the release it started with. Until the scheduler reloads, it
@@ -529,11 +537,12 @@ before it replaces the registry, and the previous release resumes. Install such
 a release with a drain.
 
 A live upgrade is possible when the release changes only code or the scheduler
-registry schema. The installer refuses `--live`, and leaves everything
+registry schema. The installer refuses the live upgrade, and leaves everything
 unchanged, when the release changes the definitions or scientific registry
-schema, or when the running scheduler predates live upgrades. Run plain
-`./install --maintain` in those cases. When no scheduler is running, `--live`
-installs normally. The previous release's dependency environment is kept after
+schema, or when the running scheduler predates live upgrades. The refusal names
+the reason; install such a release with `./install --maintain --drain`, which
+lets running work finish first, or `--drain stop`, which stops it. When no
+scheduler is running, maintenance installs normally. The previous release's dependency environment is kept after
 a live upgrade, because old worker shells may still use it; the next
 installation removes it.
 
@@ -543,8 +552,8 @@ To see which path a release needs before installing it, rehearse the upgrade:
 ./install --rehearse-upgrade
 ```
 
-The report ends with the upgrade class. `code` and `schema` can be installed
-with `--live`; `drain` needs a drained installation.
+The report ends with the upgrade class. `code` and `schema` install live;
+`drain` needs `--drain`.
 
 ### Upgrading to a new release
 

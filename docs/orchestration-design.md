@@ -210,7 +210,7 @@ they start offline maintenance.
 
 ### Live reloads
 
-`./install --maintain --live` replaces the controller's code without stopping
+`./install --maintain` replaces a running controller's code without stopping
 the pool. The installer writes the new scheduler binding and sends a
 `server_reload` request. The controller finishes the requests it is running,
 marks its lease as reloading, closes the registry, and execs the installed

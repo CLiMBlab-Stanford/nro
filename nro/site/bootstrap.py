@@ -469,14 +469,17 @@ def _main(argv=None) -> None:
     parser.add_argument("--maintain", action="store_true")
     parser.add_argument(
         "--drain",
-        action="store_true",
-        help="Authorize a noninteractive shared setup to drain active workers",
+        nargs="?",
+        const="wait",
+        choices=("wait", "stop"),
+        help=(
+            "skip the live upgrade and quiet the shared pool first: wait (the default) "
+            "lets running work finish, stop ends it without waiting"
+        ),
     )
-    parser.add_argument(
-        "--live",
-        action="store_true",
-        help="Reload the running shared scheduler into the new release instead of draining",
-    )
+    # Live upgrades are the default for shared maintenance; --live is kept so
+    # existing commands keep working.
+    parser.add_argument("--live", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--site", type=Path)
     parser.add_argument("--bin-dir", type=Path)
     parser.add_argument(
@@ -684,6 +687,13 @@ def _main(argv=None) -> None:
         parser.error("--live and --drain are mutually exclusive")
     if args.drain and mode not in {"shared", "personal"}:
         parser.error("--drain applies only to shared installation maintenance")
+    # Shared maintenance upgrades live unless --drain asks for a quiet pool.
+    live = (
+        mode in {"shared", "personal"}
+        and args.maintain
+        and not args.drain
+        and not args.adopt_definitions
+    )
     shared_registry = None
     live_reload = False
     prepare_shared_site = None
@@ -714,7 +724,7 @@ def _main(argv=None) -> None:
                     )
                     if not site.exists():
                         raise RuntimeError("Path setup was cancelled")
-            if args.live:
+            if live:
                 _refuse_live_definitions_migration(site)
             if migrate:
                 # Migrate protected definitions before importing application-layer
@@ -736,16 +746,18 @@ def _main(argv=None) -> None:
                 registry_path=values["registry"],
                 installation_maintenance=True,
             )
-            if args.live:
+            if live:
                 blocker = live_upgrade_blocker(shared_registry, checkout=ROOT)
                 if blocker is None:
                     live_reload = True
                     return
                 if blocker != "no scheduler is active":
-                    raise SystemExit(f"Cannot upgrade live: {blocker}. Run without --live.")
+                    raise SystemExit(_live_refusal(blocker))
                 print("No scheduler is active; installing without a live reload.", flush=True)
 
             def confirm_drain(activity: dict) -> str | None:
+                if args.drain == "stop":
+                    return "stop"
                 if args.drain:
                     return "drain"
                 if args.non_interactive or not sys.stdin.isatty():
@@ -1038,7 +1050,16 @@ def _refuse_live_definitions_migration(site: Path) -> None:
     with Path(site).open("rb") as stream:
         definitions = tomllib.load(stream).get("definitions")
     if definitions and store_schema(Path(definitions)) != SCHEMA_VERSION:
-        raise SystemExit("Cannot upgrade live: the definitions schema changes. Run without --live.")
+        raise SystemExit(_live_refusal("the definitions schema changes"))
+
+
+def _live_refusal(blocker: str) -> str:
+    """Explain why a live upgrade is refused and how to install with a drain."""
+    return (
+        f"Cannot upgrade live: {blocker}. Nothing was changed. To install this release, "
+        "run `nro install --maintain --drain` to let running work finish first, or "
+        "`nro install --maintain --drain stop` to stop it now."
+    )
 
 
 def refresh_viewer(python: str, application, site: Path, env: dict) -> None:

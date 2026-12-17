@@ -20,7 +20,7 @@ effects of each mode and the permissions it needs.
 | --- | --- |
 | `--mode personal/shared/branch` | Declare the role of the first installation. Branch mode reuses an existing site read-only. |
 | `--maintain` | Allow maintenance of the shared environment and resources. |
-| `--drain` | Allow noninteractive shared maintenance to drain the worker pool. Demand is preserved. |
+| `--drain [wait/stop]` | Skip the live upgrade and quiet the shared worker pool without prompting. `wait`, the default, lets running work finish; `stop` stops it now. Demand is preserved. |
 | `--site PATH` | Choose the location of the generated definitions-locator file during first setup. |
 | `--default-parent-dir PATH` | Choose the parent directory for the storage and resource paths proposed during first setup. |
 | `--bin-dir PATH` | Put your launcher in this directory. |
