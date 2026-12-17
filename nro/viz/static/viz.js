@@ -12,6 +12,7 @@ const SPLIT_GAP_MM = 6;
 const MAX_MIDLINE_OVERLAP_MM = 15;
 const FIT_MARGIN = 0.06; // Fraction of the canvas left empty on each side.
 const SEED_COLOR = 0x19d36b;
+const OTHER_SEED_COLOR = 0xb8c4bd;
 
 const COLORMAPS = {
   viridis: [[0.267, 0.005, 0.329], [0.229, 0.322, 0.546], [0.128, 0.567, 0.551], [0.369, 0.789, 0.383], [0.993, 0.906, 0.144]],
@@ -113,7 +114,11 @@ const state = {
   surface: null, // "module\u0000space" chosen in the panel
   kind: "inflated",
   layers: [],
-  seed: null, // { participant, hemisphere, vertex }
+  // One seed per brain, keyed by participant: { hemisphere, vertex }. Within-brain
+  // seed maps use their own brain's seed. Intersubject (isc) maps use only the
+  // latest seed, so it is drawn differently from the others.
+  seeds: new Map(),
+  latest: null, // participant whose seed was placed last
   only: null,
   busy: 0,
 };
@@ -175,10 +180,23 @@ trackball.staticMoving = true;
 trackball.enabled = false;
 let controls = turntable;
 const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-const seedMarker = new THREE.Mesh(
-  new THREE.SphereGeometry(1.6, 16, 12),
-  new THREE.MeshBasicMaterial({ color: SEED_COLOR }),
-);
+const seedGeometry = new THREE.SphereGeometry(1.6, 16, 12);
+const latestSeedMaterial = new THREE.MeshBasicMaterial({ color: SEED_COLOR });
+const otherSeedMaterial = new THREE.MeshBasicMaterial({ color: OTHER_SEED_COLOR });
+const seedMarkers = new Map(); // participant -> marker mesh
+
+// The latest seed, with its participant, or null.
+function latestSeed() {
+  const seed = state.latest !== null && state.seeds.get(state.latest);
+  return seed ? { participant: state.latest, ...seed } : null;
+}
+
+function clearSeeds() {
+  state.seeds.clear();
+  state.latest = null;
+  for (const marker of seedMarkers.values()) marker.removeFromParent();
+  seedMarkers.clear();
+}
 
 function newBrain(participant, view) {
   const scene = new THREE.Scene();
@@ -517,7 +535,7 @@ async function showSurfaces({ reframe }) {
       }),
     );
     layoutHemispheres();
-    placeSeedMarker();
+    placeSeedMarkers();
     recolor();
     if (reframe) resetView();
     else fitView();
@@ -585,8 +603,13 @@ function sulcGray(value, shading, scale) {
 }
 
 function recolor() {
-  // The seed marker is shown only while a visible layer is a seed correlation.
-  seedMarker.visible = state.layers.some((layer) => layer.visible && layer.meta.kind === "connectivity");
+  // Seed markers are shown only while a visible layer is a seed correlation.
+  // Earlier seeds matter only to within-brain maps; isc maps use the latest.
+  const visible = state.layers.filter((layer) => layer.visible && layer.meta.kind === "connectivity");
+  const withinBrain = visible.some((layer) => !layer.meta.intersubject);
+  for (const [participant, marker] of seedMarkers) {
+    marker.visible = participant === state.latest ? visible.length > 0 : withinBrain;
+  }
   const additive = $("additive").checked;
   const shading = $("shading").value;
   const drawn = state.layers.filter((layer) => layer.visible).slice().reverse();
@@ -931,12 +954,6 @@ function fillMapMenu(layer) {
 
 // ---------- intersubject factors
 
-// The lineages of isc spatial factors in a space, over every brain.
-function iscLineages(space) {
-  const found = brainLayers().filter(({ layer }) => layer.intersubject && (layer.space || "") === (space || ""));
-  return [...new Set(found.map(({ layer }) => layer.lineage || ""))];
-}
-
 function iscLayer(brain, space, lineage) {
   return (brain.view.layers || []).find(
     (layer) =>
@@ -947,15 +964,6 @@ function iscLayer(brain, space, lineage) {
   );
 }
 
-function fillIscMenu(layer) {
-  const row = layer.card.querySelector(".isc-row");
-  const select = layer.card.querySelector(".isc");
-  const lineages = layer.meta.kind === "connectivity" ? iscLineages(layer.meta.space) : [];
-  refillSelect(select, lineages, (value) => value || "(unnamed)");
-  if (layer.meta.intersubject && lineages.includes(layer.meta.lineage || "")) select.value = layer.meta.lineage || "";
-  row.hidden = state.brains.length < 2 || lineages.length < 2;
-}
-
 function pairingText(pairing) {
   if (!pairing.paired_runs) {
     const reasons = [...new Set(pairing.skipped.map((item) => item.reason))];
@@ -964,9 +972,9 @@ function pairingText(pairing) {
   return `${pairing.paired_runs} paired run${pairing.paired_runs === 1 ? "" : "s"}, ${pairing.shared_frames} shared frames`;
 }
 
-async function intersubjectValues(layer, brain, seedBrain) {
+async function intersubjectValues(layer, brain, seedBrain, seed) {
   const entry = layer.brains.get(brain.participant);
-  const lineage = layer.card.querySelector(".isc").value;
+  const lineage = layer.meta.lineage || "";
   const source = iscLayer(seedBrain, layer.meta.space, lineage);
   const target = iscLayer(brain, layer.meta.space, lineage);
   entry.pairing = null;
@@ -975,7 +983,6 @@ async function intersubjectValues(layer, brain, seedBrain) {
     entry.note = `no isc factors for sub-${(source ? brain : seedBrain).participant}`;
     return;
   }
-  const { seed } = state;
   const { buffer, headers } = await getBinary("/api/intersubject", {
     source: source.id,
     target: target.id,
@@ -1007,21 +1014,24 @@ async function loadBrainLayer(layer, brain) {
   entry.note = "";
   entry.values = null;
   if (layer.meta.kind === "connectivity") {
-    const seedBrain = state.seed && brainOf(state.seed.participant);
-    if (!seedBrain) {
+    // An isc layer maps the latest seed onto every brain: within its own brain,
+    // and intersubject elsewhere. Other seed layers map each brain's own seed.
+    const seed = layer.meta.intersubject ? latestSeed() : state.seeds.get(brain.participant);
+    const seedBrain = layer.meta.intersubject ? seed && brainOf(seed.participant) : brain;
+    if (!seed || !seedBrain) {
       if (meta) await getJSON("/api/prepare", { layer: meta.id });
+      if (!layer.meta.intersubject && state.seeds.size) entry.note = "click this brain to place its seed";
       return;
     }
     if (brain !== seedBrain) {
-      await intersubjectValues(layer, brain, seedBrain);
+      await intersubjectValues(layer, brain, seedBrain, seed);
       return;
     }
     if (!meta) {
       entry.note = "no file for this layer";
       return;
     }
-    const { hemisphere, vertex } = state.seed;
-    entry.values = await getValues("/api/seed", { layer: meta.id, hemi: hemisphere, vertex });
+    entry.values = await getValues("/api/seed", { layer: meta.id, hemi: seed.hemisphere, vertex: seed.vertex });
     return;
   }
   if (!meta) {
@@ -1044,24 +1054,41 @@ function layerHint(layer) {
     .filter(([, note]) => note)
     .map(([brain, note]) => (state.brains.length > 1 ? `sub-${brain.participant}: ${note}` : note));
   if (layer.meta.kind === "connectivity") {
-    if (!state.seed) notes.unshift("Click the cortex to place a seed.");
-    else notes.unshift(`Seed: ${state.brains.length > 1 ? `sub-${state.seed.participant} ` : ""}${state.seed.hemisphere} vertex ${state.seed.vertex}`);
+    const several = state.brains.length > 1;
+    const describeSeed = (participant, seed) =>
+      `${several ? `sub-${participant} ` : ""}${seed.hemisphere} vertex ${seed.vertex}`;
+    const latest = latestSeed();
+    if (!state.seeds.size) notes.unshift("Click the cortex to place a seed.");
+    else if (layer.meta.intersubject) notes.unshift(`Seed (latest): ${describeSeed(latest.participant, latest)}`);
+    else {
+      const seeds = state.brains
+        .filter((brain) => state.seeds.has(brain.participant))
+        .map((brain) => {
+          const mark = several && brain.participant === state.latest ? " (latest)" : "";
+          return describeSeed(brain.participant, state.seeds.get(brain.participant)) + mark;
+        });
+      notes.unshift(`Seed${seeds.length > 1 ? "s" : ""}: ${seeds.join("; ")}`);
+    }
   }
   layer.hint.textContent = notes.join("\n");
 }
 
-async function loadLayer(layer, { rescale }) {
+async function loadLayer(layer, { rescale, only = null }) {
   layer.card.classList.add("loading");
   layer.mismatch = false;
   const message =
     layer.meta.kind === "connectivity"
-      ? state.seed
+      ? state.seeds.size
         ? "Computing seed correlations..."
         : `Reading ${layer.meta.label} (${(layer.meta.size_bytes / 1e9).toFixed(1)} GB)...`
       : `Loading ${layer.meta.label}...`;
   try {
     const results = await busy(message, () =>
-      Promise.allSettled(state.brains.filter((brain) => layer.brains.has(brain.participant)).map((brain) => loadBrainLayer(layer, brain))),
+      Promise.allSettled(
+        state.brains
+          .filter((brain) => layer.brains.has(brain.participant) && (!only || only.includes(brain.participant)))
+          .map((brain) => loadBrainLayer(layer, brain)),
+      ),
     );
     const failed = results.find((result) => result.status === "rejected");
     if (failed) setStatus(failed.reason?.message || String(failed.reason), true);
@@ -1114,9 +1141,9 @@ function addLayer(meta, metas = brainMetas(meta)) {
     card,
     hint: card.querySelector(".hint"),
     map: "i:0",
-    // Per brain: { meta, values, labels, note, pairing }. Connectivity layers
-    // list every brain, because a brain without the layer can still draw an
-    // intersubject map.
+    // Per brain: { meta, values, labels, note, pairing }. isc layers list every
+    // brain, because a brain without the layer can still draw an intersubject
+    // map.
     brains: new Map(),
     cmap: CMAP_CHOICES[meta.kind][0],
     min: null,
@@ -1130,14 +1157,13 @@ function addLayer(meta, metas = brainMetas(meta)) {
   };
   for (const brain of state.brains) {
     const found = metas.get(brain.participant) || null;
-    if (found || meta.kind === "connectivity") layer.brains.set(brain.participant, { meta: found, values: null, labels: null, note: "" });
+    if (found || meta.intersubject) layer.brains.set(brain.participant, { meta: found, values: null, labels: null, note: "" });
     else layer.brains.set(brain.participant, { meta: null, values: null, labels: null, note: "no file for this layer" });
   }
   const lineage = lineagesOf(entryKey(meta)).length > 1 && meta.lineage ? ` [${meta.lineage}]` : "";
   card.querySelector(".name").textContent = `${meta.module}${lineage}: ${describe(meta)}`;
   const mapSelect = card.querySelector(".map");
   fillMapMenu(layer);
-  fillIscMenu(layer);
   const cmapSelect = card.querySelector(".cmap");
   for (const name of CMAP_CHOICES[meta.kind]) cmapSelect.append(new Option(name, name));
   card.querySelector(".opacity").value = layer.opacity;
@@ -1145,9 +1171,6 @@ function addLayer(meta, metas = brainMetas(meta)) {
   mapSelect.addEventListener("change", () => {
     layer.map = mapSelect.value;
     loadLayer(layer, { rescale: true }).catch(() => {});
-  });
-  card.querySelector(".isc").addEventListener("change", () => {
-    if (state.seed) loadLayer(layer, { rescale: false }).then(showReadout).catch(() => {});
   });
   cmapSelect.addEventListener("change", () => {
     layer.user.cmap = cmapSelect.value;
@@ -1217,13 +1240,24 @@ function pick(event) {
   selectVertex(brain.participant, mesh.userData.hemisphere, best);
 }
 
-function placeSeedMarker() {
-  seedMarker.removeFromParent();
-  if (!state.seed) return;
-  const mesh = brainOf(state.seed.participant)?.meshes[state.seed.hemisphere];
-  if (!mesh) return;
-  seedMarker.position.fromBufferAttribute(mesh.geometry.getAttribute("position"), state.seed.vertex);
-  mesh.add(seedMarker);
+// Draw every brain's seed. The latest is larger and in the seed color; earlier
+// seeds are smaller and gray.
+function placeSeedMarkers() {
+  for (const marker of seedMarkers.values()) marker.removeFromParent();
+  for (const [participant, seed] of state.seeds) {
+    const mesh = brainOf(participant)?.meshes[seed.hemisphere];
+    if (!mesh) continue;
+    let marker = seedMarkers.get(participant);
+    if (!marker) {
+      marker = new THREE.Mesh(seedGeometry, otherSeedMaterial);
+      seedMarkers.set(participant, marker);
+    }
+    const latest = participant === state.latest;
+    marker.material = latest ? latestSeedMaterial : otherSeedMaterial;
+    marker.scale.setScalar(state.seeds.size < 2 ? 1 : latest ? 1.4 : 0.8);
+    marker.position.fromBufferAttribute(mesh.geometry.getAttribute("position"), seed.vertex);
+    mesh.add(marker);
+  }
   invalidate();
 }
 
@@ -1239,13 +1273,14 @@ function formatValue(layer, entry, hemisphere, vertex) {
 // value at the same vertex index when their mesh has the same vertex count, as
 // on a shared template surface, and the intersubject pairing for seed maps.
 function showReadout() {
-  const seedBrain = state.seed && brainOf(state.seed.participant);
-  const mesh = seedBrain?.meshes[state.seed.hemisphere];
+  const seed = latestSeed();
+  const seedBrain = seed && brainOf(seed.participant);
+  const mesh = seedBrain?.meshes[seed.hemisphere];
   if (!mesh) {
     $("readout").hidden = true;
     return;
   }
-  const { hemisphere, vertex, participant } = state.seed;
+  const { hemisphere, vertex, participant } = seed;
   const position = new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute("position"), vertex);
   const several = state.brains.length > 1;
   const rows = [
@@ -1281,12 +1316,20 @@ function showReadout() {
   $("readout").hidden = false;
 }
 
+// A click replaces the seed of its own brain only and becomes the latest seed.
+// Within-brain seed maps reload on that brain; isc maps follow the latest seed
+// on every brain.
 async function selectVertex(participant, hemisphere, vertex) {
-  state.seed = { participant, hemisphere, vertex };
-  placeSeedMarker();
+  state.seeds.set(participant, { hemisphere, vertex });
+  state.latest = participant;
+  placeSeedMarkers();
   showReadout();
+  // The first seed reloads every brain, so brains still without a seed say so.
+  const only = state.seeds.size > 1 ? [participant] : null;
   const seeded = state.layers.filter((layer) => layer.meta.kind === "connectivity");
-  await Promise.allSettled(seeded.map((layer) => loadLayer(layer, { rescale: false })));
+  await Promise.allSettled(
+    seeded.map((layer) => loadLayer(layer, { rescale: false, only: layer.meta.intersubject ? null : only })),
+  );
   showReadout();
 }
 
@@ -1391,10 +1434,9 @@ async function loadParticipants() {
   if (!project || !participants.length) return;
   const previous = state.surface;
   state.layers = [];
-  state.seed = null;
+  clearSeeds();
   $("layers").replaceChildren();
   $("readout").hidden = true;
-  seedMarker.removeFromParent();
   clearBrains();
   layoutGrid();
   invalidate();
@@ -1426,7 +1468,7 @@ async function changeSurface() {
   chooseSurface($("family").value);
   // Layers are tied to the brains' previous surfaces.
   state.layers = [];
-  state.seed = null;
+  clearSeeds();
   $("layers").replaceChildren();
   $("readout").hidden = true;
   await Promise.all(state.brains.map(loadSulc));
