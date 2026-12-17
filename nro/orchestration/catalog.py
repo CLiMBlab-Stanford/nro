@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Mapping
 
 from nro.definitions.network_references import LABELING_REFERENCES_VERSION
+from nro.engine.artifact_metadata import output_markers
 from nro.modules import MODULE_NAMES
 from nro.modules.anat.contract import (
     anatomical_output_contract,
@@ -65,10 +66,14 @@ PlanFunction = Callable[
 ProcessingContractFunction = Callable[[], Mapping[str, object]]
 
 
+# Processing contracts record each module's output layout and method markers,
+# not the field-by-field manifest schemas that module code defines.
+
+
 def _anat_processing_contract() -> Mapping[str, object]:
     return {
         "bias_correction": bias_correction_contract(),
-        "output_metadata": anatomical_output_contract(),
+        "output_metadata": output_markers(anatomical_output_contract()),
         "pose_normalization": pose_normalization_contract(),
         "surface_reconstruction": surface_reconstruction_contract(),
     }
@@ -77,49 +82,49 @@ def _anat_processing_contract() -> Mapping[str, object]:
 def _func_processing_contract() -> Mapping[str, object]:
     return {
         "final_resampling": final_resampling_contract(),
-        "output_metadata": functional_output_contract(),
+        "output_metadata": output_markers(functional_output_contract()),
     }
 
 
 def _clean_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": clean_output_contract()}
+    return {"output_metadata": output_markers(clean_output_contract())}
 
 
 def _dynconn_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": dynconn_output_contract()}
+    return {"output_metadata": output_markers(dynconn_output_contract())}
 
 
 def _microparcellation_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": microparcellation_output_contract()}
+    return {"output_metadata": output_markers(microparcellation_output_contract())}
 
 
 def _networks_processing_contract() -> Mapping[str, object]:
     # Packaged reference maps are versioned with the source, not planned as
     # inputs. The version is recorded whether or not labeling is enabled.
     return {
-        "output_metadata": networks_output_contract(),
+        "output_metadata": output_markers(networks_output_contract()),
         "labeling_references": LABELING_REFERENCES_VERSION,
     }
 
 
 def _fcgradients_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": fcgradients_output_contract()}
+    return {"output_metadata": output_markers(fcgradients_output_contract())}
 
 
 def _contrasts_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": contrasts_output_contract()}
+    return {"output_metadata": output_markers(contrasts_output_contract())}
 
 
 def _froi_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": froi_output_contract()}
+    return {"output_metadata": output_markers(froi_output_contract())}
 
 
 def _isc_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": isc_output_contract()}
+    return {"output_metadata": output_markers(isc_output_contract())}
 
 
 def _tsnr_processing_contract() -> Mapping[str, object]:
-    return {"output_metadata": tsnr_output_contract()}
+    return {"output_metadata": output_markers(tsnr_output_contract())}
 
 
 @dataclass(frozen=True)
@@ -346,7 +351,6 @@ MODULES = MODULE_NAMES
 def canonical_contract(contract: dict, configuration: dict | None = None) -> dict:
     """Normalize recorded scientific syntax without consulting mutable definitions."""
     from nro.definitions.store import configuration_fingerprint
-    from nro.engine.artifact_metadata import metadata_contract_compatible
     from nro.orchestration.contract_migrations import migrate_contract
 
     recorded_contract = contract
@@ -381,11 +385,6 @@ def canonical_contract(contract: dict, configuration: dict | None = None) -> dic
     if not isinstance(processing, dict):
         return contract
     processing = dict(processing)
-    current_metadata = descriptor.processing_contract().get("output_metadata")
-    if current_metadata is not None and metadata_contract_compatible(
-        processing.get("output_metadata"), current_metadata
-    ):
-        processing["output_metadata"] = current_metadata
     normalize = descriptor.canonical_processing
     if normalize is not None:
         processing = normalize(processing)

@@ -278,9 +278,9 @@ series first.
 
 With several participants selected, the canvas is a grid with one cell per
 participant, labeled with the participant ID. One set of controls drives every
-cell. The cells share the viewing direction, rotation, zoom, and scale in
-millimeters, so a larger brain is drawn larger. Each cell is centered on its own
-brain. **Download PNG** saves the whole grid with its labels.
+cell. The cells share the viewing direction, rotation, zoom, and pan. Each cell is
+centered on its own brain and scaled to its size, so brains of different sizes
+fill their cells alike and the grid does not show which brains are larger. **Download PNG** saves the whole grid with its labels.
 
 The **Surface family** menu chooses a module and space, such as `anat
 fsnative`. Each participant is drawn on its own surfaces with that module and

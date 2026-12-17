@@ -394,8 +394,12 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Upgrade rehearsal passed: {result['baseline']}")
     print(f"  active source:    {result['baseline_source']}")
     print(f"  candidate source: {result['candidate_source']}")
-    live = "" if result["upgrade_class"] == "drain" else " (./install --maintain --live)"
-    print(f"  upgrade class:    {result['upgrade_class']}{live}: {result['upgrade_reason']}")
+    command = (
+        "./install --maintain --drain"
+        if result["upgrade_class"] == "drain"
+        else "./install --maintain, live"
+    )
+    print(f"  upgrade class:    {result['upgrade_class']} ({command}): {result['upgrade_reason']}")
 
 
 if __name__ == "__main__":

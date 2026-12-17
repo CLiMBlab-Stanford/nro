@@ -161,6 +161,36 @@ class RemoveField:
 
 
 @dataclass(frozen=True)
+class RemoveMatchingFields:
+    """Remove every key of one mapping whose name matches a pattern.
+
+    Use this when a family of fields, rather than one known path, is declared
+    irrelevant to scientific identity. ``pattern`` is a regular expression
+    matched against each whole key of the mapping at ``parent``.
+    """
+
+    parent: tuple[str, ...]
+    pattern: str
+
+    def __init__(self, parent: str | Sequence[str], *, pattern: str) -> None:
+        """Declare the mapping and the key pattern whose fields are removed."""
+        re.compile(pattern)
+        object.__setattr__(self, "parent", _path(parent))
+        object.__setattr__(self, "pattern", pattern)
+
+    def apply_historical(self, document: dict[str, Any]) -> None:
+        """Remove matching keys when the mapping is present."""
+        mapping = _value(document, self.parent)
+        if isinstance(mapping, dict):
+            for key in [key for key in mapping if re.fullmatch(self.pattern, key)]:
+                del mapping[key]
+
+    def apply_default(self, document: dict[str, Any]) -> None:
+        """Remove matching keys from current input as well."""
+        self.apply_historical(document)
+
+
+@dataclass(frozen=True)
 class MapValues:
     """Map every admitted historical scalar value to current syntax."""
 
@@ -276,7 +306,14 @@ class FillFromInputs:
 
 
 Operation = (
-    AddField | AddFieldWhen | RenameField | RemoveField | MapValues | RemoveInputs | FillFromInputs
+    AddField
+    | AddFieldWhen
+    | RenameField
+    | RemoveField
+    | RemoveMatchingFields
+    | MapValues
+    | RemoveInputs
+    | FillFromInputs
 )
 
 

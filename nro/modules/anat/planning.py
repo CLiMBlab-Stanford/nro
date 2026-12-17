@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Mapping
 
 from nro.definitions.hardware import gradient_unwarping_records
 from nro.definitions.markup import SubjectMarkup
+from nro.engine.artifact_metadata import output_markers
 from nro.engine.image_paths import image_source_paths
 from nro.engine.paths import anat_subject_dir, anatomical_manifest_path
 from nro.engine.source_metadata import semantic_metadata_snapshot
@@ -134,10 +135,12 @@ def plan_work_items(
     )
     processing_values: dict[str, object] = {
         "gradient_unwarping": gradient_records,
-        "output_metadata": anatomical_output_contract(
-            lesion=context.source_markup.lesion,
-            msmall=calibration is not None,
-            synthetic_t1w=synthetic_t1w,
+        "output_metadata": output_markers(
+            anatomical_output_contract(
+                lesion=context.source_markup.lesion,
+                msmall=calibration is not None,
+                synthetic_t1w=synthetic_t1w,
+            )
         ),
         "source_markup": _effective_markup_contract(
             context.subject_dir, context.source_markup, anatomical_images
