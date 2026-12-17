@@ -153,11 +153,12 @@ function cellAspect() {
   return cell ? cell.width / Math.max(cell.height, 1) : canvasSize.width / Math.max(canvasSize.height, 1);
 }
 
-function setFrustum(target, aspect) {
-  target.left = (-frustumHeight / 2) * aspect;
-  target.right = (frustumHeight / 2) * aspect;
-  target.top = frustumHeight / 2;
-  target.bottom = -frustumHeight / 2;
+function setFrustum(target, aspect, scale = 1) {
+  const height = frustumHeight * scale;
+  target.left = (-height / 2) * aspect;
+  target.right = (height / 2) * aspect;
+  target.top = height / 2;
+  target.bottom = -height / 2;
   target.updateProjectionMatrix();
 }
 
@@ -216,6 +217,9 @@ function newBrain(participant, view) {
     sulc: null,
     sulcScale: 1,
     center: new THREE.Vector3(),
+    // Frustum size relative to the largest drawn brain, so each brain fills
+    // its cell about equally and overall brain size is not shown.
+    scale: 1,
     rect: { x: 0, y: 0, width: 1, height: 1 },
   };
 }
@@ -289,15 +293,15 @@ function useTrackball(enabled) {
 }
 
 // Give a brain's camera the controls camera's orientation, zoom, and pan,
-// centered on the brain's own center.
+// centered on the brain's own center and sized by the brain's scale.
 function syncCamera(brain) {
-  const pan = controls.target.clone().sub(anchor);
+  const pan = controls.target.clone().sub(anchor).multiplyScalar(brain.scale);
   const target = brain.center.clone().add(pan);
   brain.camera.position.copy(target).add(camera.position.clone().sub(controls.target));
   brain.camera.quaternion.copy(camera.quaternion);
   brain.camera.up.copy(camera.up);
   brain.camera.zoom = camera.zoom;
-  setFrustum(brain.camera, brain.rect.width / Math.max(brain.rect.height, 1));
+  setFrustum(brain.camera, brain.rect.width / Math.max(brain.rect.height, 1), brain.scale);
   brain.camera.updateMatrixWorld();
   brain.light.position.copy(brain.camera.position);
   brain.light.target.position.copy(target);
@@ -398,9 +402,11 @@ function setView(name) {
 }
 
 // Keep the current viewing direction. Center each brain on the projected
-// extent of its visible vertices, and choose one frustum size, from the brain
-// that needs the most room, so that millimeters match across cells and each
-// brain fits its cell up to FIT_MARGIN.
+// extent of its visible vertices. Scale each brain's frustum by the diagonal
+// of its visible bounding box relative to the largest brain's, so brains of
+// different sizes fill their cells alike whatever the viewing direction. Then
+// choose one base frustum size, from the brain that needs the most room, so
+// each brain fits its cell up to FIT_MARGIN.
 function fitView() {
   const brains = drawnBrains();
   if (!brains.length) return;
@@ -415,10 +421,20 @@ function fitView() {
   const point = new THREE.Vector3();
   const usable = 1 - 2 * FIT_MARGIN;
   let height = 1;
+  const boxes = new Map();
+  for (const brain of brains) {
+    const box = new THREE.Box3();
+    for (const mesh of visibleMeshes(brain)) box.expandByObject(mesh);
+    boxes.set(brain, box);
+  }
+  const sizes = brains.map((brain) => boxes.get(brain).getSize(point).length());
+  const largest = Math.max(...sizes);
+  brains.forEach((brain, index) => {
+    brain.scale = largest > 0 && sizes[index] > 0 ? sizes[index] / largest : 1;
+  });
   for (const brain of brains) {
     const meshes = visibleMeshes(brain);
-    const box = new THREE.Box3();
-    for (const mesh of meshes) box.expandByObject(mesh);
+    const box = boxes.get(brain);
     const center = box.getCenter(new THREE.Vector3());
     let [minRight, maxRight, minUp, maxUp] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const mesh of meshes) {
@@ -435,7 +451,8 @@ function fitView() {
     center.addScaledVector(right, (minRight + maxRight) / 2).addScaledVector(up, (minUp + maxUp) / 2);
     brain.center.copy(center);
     const aspect = brain.rect.width / Math.max(brain.rect.height, 1);
-    height = Math.max(height, (maxRight - minRight) / usable / aspect, (maxUp - minUp) / usable);
+    const needed = Math.max((maxRight - minRight) / usable / aspect, (maxUp - minUp) / usable);
+    height = Math.max(height, needed / brain.scale);
   }
   frustumHeight = height;
   anchor.copy(brains[0].center);
