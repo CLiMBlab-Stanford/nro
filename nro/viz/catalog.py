@@ -8,6 +8,7 @@ never resolves a client-supplied path.
 from __future__ import annotations
 
 import hashlib
+import re
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -186,17 +187,6 @@ def contrast_facets(path: Path, label: str) -> dict[str, str] | None:
     }
 
 
-def _gifti_maps(path: Path) -> tuple[str, ...]:
-    import nibabel as nib
-
-    image = nib.load(str(path))
-    names = []
-    for index, array in enumerate(image.darrays):
-        meta = array.meta or {}
-        names.append(str(meta.get("Name") or f"map {index + 1}"))
-    return tuple(names)
-
-
 def _cifti_maps(path: Path) -> tuple[str, ...]:
     import nibabel as nib
 
@@ -211,31 +201,144 @@ _CIFTI_EXTENSION_CODE = 32
 _CORTEX = {"CIFTI_STRUCTURE_CORTEX_LEFT": "L", "CIFTI_STRUCTURE_CORTEX_RIGHT": "R"}
 
 
-def _cifti_xml(path: Path) -> bytes | None:
-    """Return the CIFTI-2 XML extension of a NIfTI-2 file without reading its data."""
+def _cifti_extension(handle) -> tuple[int, int] | None:
+    """Return the file offset and length of the CIFTI-2 XML extension, if any."""
     import struct
 
+    header = handle.read(544)
+    if len(header) < 544:
+        return None
+    for order in ("<", ">"):
+        if struct.unpack(f"{order}i", header[:4])[0] == 540:
+            break
+    else:
+        return None
+    offset = struct.unpack(f"{order}q", header[168:176])[0]
+    if header[540] == 0 or offset <= 544:
+        return None
+    position = 544
+    while position + 8 <= offset:
+        handle.seek(position)
+        size, code = struct.unpack(f"{order}ii", handle.read(8))
+        if size < 8:
+            return None
+        if code == _CIFTI_EXTENSION_CODE:
+            return position + 8, size - 8
+        position += size
+    return None
+
+
+def _cifti_xml(path: Path) -> bytes | None:
+    """Return the CIFTI-2 XML extension of a NIfTI-2 file without reading its data."""
     with open(path, "rb") as handle:
-        header = handle.read(544)
-        if len(header) < 544:
+        extension = _cifti_extension(handle)
+        if extension is None:
             return None
-        for order in ("<", ">"):
-            if struct.unpack(f"{order}i", header[:4])[0] == 540:
-                break
-        else:
+        handle.seek(extension[0])
+        return handle.read(extension[1]).rstrip(b"\0")
+
+
+_HEAD_BYTES = 65536
+_BRAIN_MODEL = re.compile(rb"<BrainModel\b[^>]*>")
+_MATRIX_OPEN = re.compile(rb"<MatrixIndicesMap\b[^>]*(?<!/)>")
+_MATRIX_MAP = re.compile(rb"<MatrixIndicesMap\b[^>]*(?<!/)>.*?</MatrixIndicesMap>", re.DOTALL)
+
+
+def _attribute(tag: bytes, name: str) -> str | None:
+    match = re.search(rb"\b" + name.encode() + rb'="([^"]*)"', tag)
+    return match.group(1).decode() if match else None
+
+
+def _index_text_bounds(count: int, vertices: int) -> tuple[int, int]:
+    """Return the shortest and longest text of ``count`` distinct indices below ``vertices``.
+
+    Indices are written in decimal and separated by single spaces.
+    """
+
+    def digits(start: int, stop: int) -> int:
+        total, width, low = 0, 1, 0
+        while low < stop:
+            high = 10**width
+            total += width * max(0, min(stop, high) - max(start, low))
+            low, width = high, width + 1
+        return total
+
+    separators = max(count - 1, 0)
+    return digits(0, count) + separators, digits(vertices - count, vertices) + separators
+
+
+def _fast_cifti_summary(path: Path) -> tuple[dict[str, int], tuple[str, ...]] | None:
+    """Read map names and cortical vertex counts without reading vertex lists.
+
+    Map names and the left cortex model sit at the start of the XML. The right
+    cortex model follows the left model's vertex list, whose text length is
+    bounded by its index count and mesh size, so only a small window around it
+    is read. The right model is accepted only when its ``IndexOffset`` follows
+    the left model's indices. Returns None whenever the layout is unexpected.
+    """
+    import xml.etree.ElementTree as ElementTree
+
+    with open(path, "rb") as handle:
+        extension = _cifti_extension(handle)
+        if extension is None:
             return None
-        offset = struct.unpack(f"{order}q", header[168:176])[0]
-        if header[540] == 0 or offset <= 544:
+        start, length = extension
+        handle.seek(start)
+        head = handle.read(min(length, _HEAD_BYTES))
+        maps: tuple[str, ...] = ("",)
+        dimensions = _MATRIX_OPEN.findall(head)
+        for block in _MATRIX_MAP.finditer(head):
+            opening = block.group(0)[: block.group(0).index(b">") + 1]
+            kind = _attribute(opening, "IndicesMapToDataType")
+            applies = (_attribute(opening, "AppliesToMatrixDimension") or "").split(",")[0]
+            if (
+                kind in {"CIFTI_INDEX_TYPE_SCALARS", "CIFTI_INDEX_TYPE_LABELS"}
+                and applies.strip() == "0"
+            ):
+                names = [
+                    str(item.findtext("MapName") or "")
+                    for item in ElementTree.fromstring(block.group(0)).iter("NamedMap")
+                ]
+                maps = tuple(name or f"map {index + 1}" for index, name in enumerate(names)) or (
+                    "",
+                )
+        if len(dimensions) > len(_MATRIX_MAP.findall(head)) + 1:
             return None
-        position = 544
-        while position + 8 <= offset:
-            handle.seek(position)
-            size, code = struct.unpack(f"{order}ii", handle.read(8))
-            if size < 8:
-                return None
-            if code == _CIFTI_EXTENSION_CODE:
-                return handle.read(size - 8).rstrip(b"\0")
-            position += size
+        models = list(_BRAIN_MODEL.finditer(head))
+        counts: dict[str, int] = {}
+        for model in models:
+            hemisphere = _CORTEX.get(_attribute(model.group(0), "BrainStructure") or "")
+            vertices = _attribute(model.group(0), "SurfaceNumberOfVertices")
+            if hemisphere and vertices:
+                counts[hemisphere] = int(vertices)
+        if "R" in counts or length <= _HEAD_BYTES:
+            return counts, maps
+        if not models or "L" not in counts:
+            return None
+        left = models[-1].group(0)
+        if _CORTEX.get(_attribute(left, "BrainStructure") or "") != "L":
+            return None
+        offset = int(_attribute(left, "IndexOffset") or -1)
+        count = int(_attribute(left, "IndexCount") or -1)
+        if offset < 0 or count < 0:
+            return None
+        shortest, longest = _index_text_bounds(count, counts["L"])
+        low = start + models[-1].end() + shortest
+        high = start + models[-1].end() + longest + 4096
+        handle.seek(low)
+        window = handle.read(min(high, start + length) - low)
+    for model in _BRAIN_MODEL.finditer(window):
+        tag = model.group(0)
+        if _attribute(tag, "IndexOffset") != str(offset + count):
+            continue
+        prefix = window[: model.start()]
+        if re.search(rb"<(?!/VertexIndices>|/BrainModel>)", prefix):
+            return None
+        hemisphere = _CORTEX.get(_attribute(tag, "BrainStructure") or "")
+        vertices = _attribute(tag, "SurfaceNumberOfVertices")
+        if hemisphere == "R" and vertices:
+            counts["R"] = int(vertices)
+        return counts, maps
     return None
 
 
@@ -249,6 +352,12 @@ def cifti_summary(path: Path) -> tuple[dict[str, int], tuple[str, ...]]:
     """
     import xml.etree.ElementTree as ElementTree
 
+    try:
+        fast = _fast_cifti_summary(path)
+    except (OSError, ValueError, ElementTree.ParseError):
+        fast = None
+    if fast is not None:
+        return fast
     try:
         xml = _cifti_xml(path)
         root = ElementTree.fromstring(xml) if xml else None
@@ -309,6 +418,62 @@ def _hemisphere(path: Path) -> str | None:
     return None
 
 
+# Header summaries are slow to read over network storage and do not change
+# while a file keeps its size and modification time.
+_SUMMARIES: dict[tuple[str, str, int, int], object] = {}
+_SUMMARIES_LOCK = threading.Lock()
+SUMMARY_THREADS = 16
+
+
+def _memoized(kind: str, path: Path, compute: Callable[[Path], object]) -> object:
+    status = path.stat()
+    key = (kind, str(path), status.st_size, status.st_mtime_ns)
+    with _SUMMARIES_LOCK:
+        if key in _SUMMARIES:
+            return _SUMMARIES[key]
+    value = compute(path)
+    with _SUMMARIES_LOCK:
+        _SUMMARIES[key] = value
+    return value
+
+
+def _cifti_layer_summary(path: Path) -> tuple[dict[str, int], tuple[str, ...], int] | None:
+    try:
+        counts, maps = _memoized("cifti", path, cifti_summary)
+        return counts, maps, path.stat().st_size
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _gifti_summary(path: Path) -> tuple[tuple[str, ...], dict[str, int]]:
+    """Return map names and the cortical vertex count from one GIFTI load."""
+    import nibabel as nib
+
+    arrays = nib.load(str(path)).darrays
+    maps = tuple(
+        str((array.meta or {}).get("Name") or f"map {index + 1}")
+        for index, array in enumerate(arrays)
+    )
+    hemisphere = _hemisphere(path)
+    counts = {hemisphere: int(len(arrays[0].data))} if hemisphere and arrays else {}
+    return maps, counts
+
+
+def _gifti_layer_summary(
+    paths: dict[str, Path],
+) -> tuple[tuple[str, ...], dict[str, int], int] | None:
+    first = paths.get("L") or paths["R"]
+    try:
+        maps = _memoized("gifti", first, _gifti_summary)[0]
+        counts = {
+            hemisphere: _memoized("gifti", path, _gifti_summary)[1][hemisphere]
+            for hemisphere, path in paths.items()
+        }
+        return maps, counts, sum(path.stat().st_size for path in paths.values())
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return None
+
+
 def build_layers(
     sources: Iterable[tuple[str, Path, str | None] | tuple[str, Path, str | None, str | None]],
     participant: str,
@@ -319,9 +484,12 @@ def build_layers(
     same name apart from their hemisphere entity form one layer. CIFTI files
     without cortical vertices and files of other types are omitted.
     """
+    from concurrent.futures import ThreadPoolExecutor
+
     gifti: dict[tuple[str, Path, str], dict[str, Path]] = {}
     gifti_space: dict[tuple[str, Path, str], str | None] = {}
     gifti_lineage: dict[tuple[str, Path, str], str | None] = {}
+    cifti: list[tuple[str, Path, str | None, str | None, str]] = []
     layers: list[Layer] = []
     for module, path, space, *rest in sources:
         lineage = rest[0] if rest else None
@@ -337,10 +505,15 @@ def build_layers(
             gifti_space[key] = space
             gifti_lineage[key] = lineage
             continue
-        try:
-            counts, maps = cifti_summary(path)
-        except (OSError, ValueError, TypeError, AttributeError):
+        cifti.append((module, path, space, lineage, kind))
+    # Each summary is one small, latency-bound read, so read them concurrently.
+    with ThreadPoolExecutor(max_workers=SUMMARY_THREADS) as pool:
+        cifti_summaries = list(pool.map(lambda item: _cifti_layer_summary(item[1]), cifti))
+        gifti_summaries = list(pool.map(_gifti_layer_summary, gifti.values()))
+    for (module, path, space, lineage, kind), summary in zip(cifti, cifti_summaries, strict=True):
+        if summary is None:
             continue
+        counts, maps, size = summary
         if not counts:
             continue
         if kind == "connectivity":
@@ -356,23 +529,18 @@ def build_layers(
                 paths={"LR": path},
                 maps=maps,
                 vertex_counts=counts,
-                size_bytes=path.stat().st_size,
+                size_bytes=size,
                 contrast=contrast_facets(path, label) if module == "contrasts" else None,
                 lineage=lineage,
                 intersubject=module == "isc" and isc_manifest_path(path) is not None,
             )
         )
-    for key, paths in gifti.items():
+    for (key, paths), summary in zip(gifti.items(), gifti_summaries, strict=True):
+        if summary is None:
+            continue
         module = key[0]
         first = paths.get("L") or paths["R"]
-        try:
-            maps = _gifti_maps(first)
-            counts = {
-                hemisphere: cortical_vertex_counts(path)[hemisphere]
-                for hemisphere, path in paths.items()
-            }
-        except (OSError, ValueError, TypeError, AttributeError, KeyError):
-            continue
+        maps, counts, size = summary
         label = _display_label(first, participant)
         layers.append(
             Layer(
@@ -384,7 +552,7 @@ def build_layers(
                 paths=dict(sorted(paths.items())),
                 maps=maps,
                 vertex_counts=counts,
-                size_bytes=sum(path.stat().st_size for path in paths.values()),
+                size_bytes=size,
                 contrast=contrast_facets(first, label) if module == "contrasts" else None,
                 lineage=gifti_lineage[key],
             )

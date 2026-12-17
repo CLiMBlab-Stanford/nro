@@ -778,3 +778,51 @@ def test_intersubject_endpoint_returns_the_engine_map_and_pairing(tmp_path: Path
     assert (pairing["paired_runs"], pairing["shared_frames"]) == (1, 12)
     assert (unpaired["paired_runs"], unpaired["shared_frames"]) == (0, 0)
     assert unpaired["skipped"][0]["reason"] == "no target run with matching events"
+
+
+def test_intersubject_seeds_reuse_the_pairing_for_new_seeds(tmp_path: Path, monkeypatch) -> None:
+    from nro.engine import intersubject
+    from nro.viz.data import IntersubjectSeeds
+
+    rng = np.random.default_rng(3)
+    rows = [_isc_row(tmp_path, "01", rng), _isc_row(tmp_path, "02", rng)]
+    catalogs = Catalogs(lambda branch: rows)
+    source, target = (catalogs.get("").view("demo", p).layers[0] for p in ("01", "02"))
+    calls = []
+    original = intersubject.pair_participants
+    monkeypatch.setattr(
+        intersubject,
+        "pair_participants",
+        lambda *args: calls.append(args) or original(*args),
+    )
+    seeds = IntersubjectSeeds()
+
+    first, _report = seeds.correlate(source, target, "L", 3)
+    second, _report = seeds.correlate(source, target, "L", 0)
+
+    assert len(calls) == 1
+    spatial_a, _models, runs_a = seeds.factors(source)
+    spatial_b, _models, runs_b = seeds.factors(target)
+    left = int(MASKS["L"].sum())
+    for values, row in ((first, 2), (second, 0)):
+        expected = original(runs_a, runs_b, spatial_b).map(spatial_a[row])
+        np.testing.assert_allclose(values["L"][MASKS["L"]], expected[:left], atol=1e-5)
+
+
+def test_cifti_summary_skips_large_vertex_lists_without_changing_results(tmp_path: Path) -> None:
+    from nro.viz import catalog
+
+    rng = np.random.default_rng(0)
+    masks = {"L": rng.random(40_000) > 0.1, "R": rng.random(38_000) > 0.1}
+    models = nib.cifti2.BrainModelAxis.from_mask(
+        masks["L"], name="CortexLeft"
+    ) + nib.cifti2.BrainModelAxis.from_mask(masks["R"], name="CortexRight")
+    header = nib.cifti2.Cifti2Header.from_axes((nib.cifti2.ScalarAxis(["beta", "t"]), models))
+    columns = int(masks["L"].sum() + masks["R"].sum())
+    path = tmp_path / "sub-01_space-fsnative_stat-t_statmap.dscalar.nii"
+    nib.save(nib.cifti2.Cifti2Image(np.ones((2, columns), np.float32), header), str(path))
+    assert len(catalog._cifti_xml(path)) > catalog._HEAD_BYTES
+
+    expected = ({"L": 40_000, "R": 38_000}, ("beta", "t"))
+    assert catalog._fast_cifti_summary(path) == expected
+    assert cifti_summary(path) == expected

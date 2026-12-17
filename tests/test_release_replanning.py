@@ -260,3 +260,102 @@ def test_a_failed_plan_check_keeps_the_hold_and_explains(graph, tmp_path):
         if row["status"] == "Held"
     }
     assert len(reasons) == 1 and "nro run --resume" in reasons.pop()
+
+
+def test_a_passed_plan_check_repins_unchanged_work_to_the_current_release(graph, tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from nro.orchestration.compiled_request import encode_spec
+    from nro.orchestration.release_plan_check import check_request, hold_for_check
+
+    registry, rows, _claimed = graph
+    request_id = _planned_request(registry, tmp_path)
+    with registry.connection(write=True) as db:
+        hold_for_check(db, "new-release")
+    workflow = ConfigStore().resolve("main")
+    registered = registry.register_workflow(workflow)
+
+    def spec(key, config):
+        output = tmp_path / "BIDS/demo/derivatives/nro/anat/main/sub-01" / key / "result.txt"
+        return encode_spec(
+            WorkItemSpec.create(
+                key=key,
+                module="anat",
+                project="demo",
+                participant="01",
+                entities={},
+                scope="subject",
+                module_lineage_id=registered.lineages["anat"],
+                directory_label=registered.directory_for("anat"),
+                config_fingerprint=config,
+                runtime_config=registry.runtime_config_path(registered, "anat"),
+                command=(sys.executable, "-m", "nro.modules.anat", "--new"),
+                input_paths=(),
+                expected_outputs=(output,),
+                output_root=output.parent,
+                output_prefix=None,
+                dependencies=(),
+                resource_class="large",
+            )
+        )
+
+    current = workflow.configuration("anat").fingerprint
+    keys = {row["work_item_key"] for row in rows.values()}
+    old = {"entries": [{"payload": {"specifications": [{"key": key} for key in keys]}}]}
+    new = {
+        "entries": [
+            {
+                "payload": {
+                    "specifications": [
+                        spec("root", current),
+                        spec("leaf", current),
+                        spec("other", current),
+                        spec("queued", "changed-configuration"),
+                    ]
+                }
+            }
+        ]
+    }
+
+    def plan(message, *, stop=None):
+        return new if message["source"]["digest"] == "new-release" else old
+
+    def command(value, *, site=None):
+        return ("/new/python", "/new/source_launcher.py", "new-release", "-", "-", *value[1:])
+
+    before = {key: row["command_json"] for key, row in rows.items()}
+    check_request(
+        registry,
+        request_id,
+        source=SimpleNamespace(root=tmp_path / "new", digest="new-release", command=command),
+        python=tmp_path / "python",
+        plan=plan,
+    )
+    with registry.connection() as db:
+        after = {
+            key: json.loads(value)
+            for key, value in db.execute(
+                """SELECT w.work_item_key, p.command_json FROM work_items w
+                   JOIN work_item_payloads p ON p.work_item_id=w.id"""
+            )
+        }
+    for key in ("leaf", "other"):
+        assert after[key][2] == "new-release" and after[key][-1] == "--new"
+    # A changed revision keeps its admission command until `nro run` readmits it.
+    assert after["queued"] == json.loads(before["queued"])
+
+
+def test_hold_detail_names_a_definitions_schema_change():
+    from nro.orchestration.release_plan_check import hold_detail
+
+    error = RuntimeError(
+        "Planning failed: Traceback (most recent call last):\n  File x\n"
+        "ValueError: Definitions schema 11 is unsupported; expected 10: /defs."
+    )
+    detail = hold_detail(error)
+    assert "Traceback" not in detail
+    assert detail.startswith("The definitions store changed schema in this release")
+    assert detail.endswith("Run `nro run --resume` to replan it.")
+    other = hold_detail(RuntimeError("Planning failed: Traceback\n  File x\nOSError: gone"))
+    assert other == "Plan check failed: OSError: gone. Run `nro run --resume` to replan it."

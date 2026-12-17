@@ -299,25 +299,34 @@ with several participants the map menu lists the candidate names, such as
 own map whose name carries that candidate, and leaves the layer out if none
 does. Numbered entries are offered only when one participant is shown.
 
-Clicking a cell places the seed in that participant. That participant draws
-its own seed-correlation map from the layer, for example from `dynconn`. Every
-other participant draws an intersubject map for the same seed, computed from
-the [`isc`](../modules/isc.md) outputs of both participants in the layer's
-space. The server pairs runs whose events fingerprints match and whose
-repetition times agree. It shifts or linearly interpolates the seed
-participant's temporal factor onto the other participant's frames when the
-runs' first event onsets differ. It then correlates over the frames that both
-runs retained. Centering uses one mean over the shared frames of all paired
-runs. The layer card and the selected-vertex panel give each participant's
-paired run count and shared frame count. A participant without `isc` outputs
-in that space, or without runs whose events match the seed participant's,
-draws nothing for the layer, and the card gives the reason. When several `isc`
-lineages publish factors in the layer's space, an **Intersubject factors** menu
-on the layer card chooses one.
+Each participant keeps its own seed. Clicking a cell places or moves the seed
+in that participant only, and that seed becomes the latest. A seed-correlation
+layer from a module other than `isc`, such as `dynconn`, draws a map in each
+participant from that participant's own seed and file. A participant without a
+seed draws nothing for it until you click it.
 
-The selected-vertex panel names the seed participant and lists its values at
-the seed. Other participants add their value at the same vertex number only
-when their surface has the same vertex count, as on a template surface.
+An `isc` layer uses only the latest seed. The participant holding it draws its
+own seed-correlation map from its `isc` spatial factor. Every other participant
+draws an intersubject map for the same seed, computed from the `isc` outputs of
+both participants in that lineage and space. The server pairs runs whose events
+fingerprints match and whose repetition times agree. It shifts or linearly
+interpolates the seed participant's temporal factor onto the other
+participant's frames when the runs' first event onsets differ. It then
+correlates over the frames that both runs retained. Centering uses one mean
+over the shared frames of all paired runs. The layer card and the
+selected-vertex panel give each participant's paired run count and shared frame
+count. A participant without `isc` outputs in that lineage and space, or without
+runs whose events match the seed participant's, draws nothing for the layer,
+and the card gives the reason.
+
+The latest seed is drawn larger and in green; earlier seeds are smaller and
+gray. Earlier seeds are shown only while a visible layer uses them. The layer
+card lists the seeds a layer uses and marks the latest.
+
+The selected-vertex panel names the participant holding the latest seed and
+lists its values at that seed. Other participants add their value at the same
+vertex number only when their surface has the same vertex count, as on a
+template surface.
 
 ## `nro render`
 

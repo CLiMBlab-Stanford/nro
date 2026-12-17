@@ -318,14 +318,20 @@ grants any claim:
    the original release and once with the new one. Demand for work items that
    only the original release plans is cancelled, because they would publish
    outputs the new release would not produce. The rest of the demand is active
-   again. Work items that only the new release plans are added by the next
-   `nro run`.
+   again. A work item whose plan is unchanged now runs with the new release.
+   Work items that only the new release plans are added by the next `nro run`.
 
-Status shows `Held` while a check is pending, with the reason in `held_reason`.
-A check that cannot finish, for example because the original release is no
-longer cached, leaves the demand held with an explanation. `nro run --resume`
-replans held work with the current release, and the new request replaces the
-held demand. Running attempts are not interrupted by a hold.
+Status shows `Held` for held work and lists each reason under **Holds**, with
+the number of held work items per project and module. A check that cannot
+finish leaves the demand held. This happens, for example, when the original
+release is no longer cached, or when the new release migrated the definitions
+store to a schema the original release cannot read. `nro run --resume` replans
+held work with the current release, and the new request replaces the held
+demand. Running attempts are not interrupted by a hold.
+
+A work item runs with the release that last admitted or replanned it. If
+neither `nro run` nor a plan check has moved it to the installed release, a
+worker refuses it with an error that asks for `nro run`.
 
 The scheduler runs both steps once per release. Requests admitted from a
 development checkout run that checkout's code and are not checked.

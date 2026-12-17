@@ -155,14 +155,11 @@ def check_request(
     try:
         if not Path(original["source"]["root"]).is_dir():
             raise ValueError("the request's original release is no longer cached")
-        dropped_keys = planned_keys(plan(original, stop=stop)) - planned_keys(
-            plan(current, stop=stop)
-        )
+        original_keys = planned_keys(plan(original, stop=stop))
+        current_plan = plan(current, stop=stop)
+        dropped_keys = original_keys - planned_keys(current_plan)
     except Exception as error:  # noqa: BLE001 - any failure keeps the hold.
-        detail = (
-            f"Plan check failed: {error}. Run `nro run --resume` to replan this work "
-            "with the current release."
-        )[:2000]
+        detail = hold_detail(error)
         with registry.connection(write=True) as db:
             db.execute(
                 """UPDATE request_planning SET plan_check='held', plan_check_detail=?
@@ -190,6 +187,9 @@ def check_request(
                           AND work_item_id IN ({JSON_VALUES})""",
                     (state, request_id, json_values(ids)),
                 )
+        repin_released(
+            db, released, current_plan, source=source, python=python, site=original["site"]
+        )
         # Dependencies needed only by cancelled targets lose their demand too.
         normalize_active_request_graph(db)
         detail = (
@@ -203,6 +203,64 @@ def check_request(
             (detail, request_id),
         )
     return {"request": request_id, "dropped": len(dropped), "released": len(released)}
+
+
+def hold_detail(error: BaseException) -> str:
+    """Return a one-line reason, with its remedy, for a plan check that kept a hold."""
+    text = str(error)
+    if "Definitions schema" in text and "unsupported" in text:
+        reason = (
+            "The definitions store changed schema in this release, so the original "
+            "release cannot replan this request"
+        )
+    else:
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        reason = "Plan check failed: " + (lines[-1] if lines else type(error).__name__)
+    return (reason.rstrip(".") + ". Run `nro run --resume` to replan it.")[:2000]
+
+
+def repin_released(
+    db, work_item_ids: list[int], planned: dict, *, source, python: Path, site: str
+) -> int:
+    """Point released work at the current release when its plan is unchanged.
+
+    A work item stores the command from its admission, which names the source
+    snapshot that runs it. The current release planned this request in the
+    check, so an item whose revision and runtime configuration match that plan
+    takes the plan's command, bound to the installed source. Other items keep
+    their command; a worker then refuses them until `nro run` readmits them.
+    Returns the number of items re-pinned.
+    """
+    from nro.orchestration.compiled_request import decode_spec
+    from nro.orchestration.work_item_payloads import write_work_item_payload
+
+    if not work_item_ids:
+        return 0
+    specs = {
+        str(spec["key"]): spec
+        for entry in planned["entries"]
+        for spec in entry["payload"]["specifications"]
+    }
+    repinned = 0
+    rows = db.execute(
+        f"""SELECT id, work_item_key, revision_fingerprint, runtime_config_path
+            FROM work_items WHERE id IN ({JSON_VALUES})""",
+        (json_values(work_item_ids),),
+    ).fetchall()
+    for work_item_id, key, revision, runtime_config in rows:
+        encoded = specs.get(str(key))
+        if encoded is None:
+            continue
+        try:
+            spec = decode_spec(encoded)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if spec.revision_fingerprint != revision or str(spec.runtime_config) != runtime_config:
+            continue
+        command = source.command((str(python), *spec.command[1:]), site=Path(site))
+        write_work_item_payload(db, int(work_item_id), {"command_json": json.dumps(command)})
+        repinned += 1
+    return repinned
 
 
 def run_pending_checks(

@@ -10,6 +10,7 @@ from nro.engine.intersubject import (
     TemporalRun,
     intersubject_map,
     manifest_temporal_runs,
+    pair_participants,
     pair_runs,
     read_temporal_run,
 )
@@ -102,6 +103,35 @@ def test_map_matches_full_realization_with_censoring(source_offset, target_offse
     assert report.shared_frames == shared
     assert report.public()["paired_runs"] == 1
     assert report.paired[0]["shift_frames"] == pytest.approx(shift)
+
+
+def test_one_pairing_serves_every_seed() -> None:
+    rng = np.random.default_rng(11)
+    stimulus = rng.normal(size=30)
+    frames, locations = 36, 12
+    data_a = _subject(rng, stimulus, frames, locations, 0.0, rng.normal(size=locations))
+    data_b = _subject(rng, stimulus, frames, locations, 1.0, rng.normal(size=locations))
+    retained_a = np.ones(frames, dtype=bool)
+    retained_a[[5, 6]] = False
+    retained_b = np.ones(frames, dtype=bool)
+    retained_b[[2, 30]] = False
+    (factor_a,), spatial_a = _factors([data_a[retained_a]])
+    (factor_b,), spatial_b = _factors([data_b[retained_b]])
+    full_a = np.full((frames, factor_a.shape[1]), np.nan)
+    full_a[retained_a] = factor_a
+    full_b = np.full((frames, factor_b.shape[1]), np.nan)
+    full_b[retained_b] = factor_b
+    source = [_run("a_run-1", full_a, retained_a, "story", 0.0)]
+    target = [_run("b_run-1", full_b, retained_b, "story", TR)]
+
+    pairing = pair_participants(source, target, spatial_b)
+
+    series_a = np.where(retained_a[:, None], data_a, np.nan)
+    series_b = np.where(retained_b[:, None], data_b, np.nan)
+    for seed in range(locations):
+        expected, shared = _expected(series_a[:, seed], series_b, -1.0, retained_a, retained_b)
+        np.testing.assert_allclose(pairing.map(spatial_a[seed]), expected, atol=1e-8)
+    assert pairing.report.shared_frames == shared
 
 
 def test_pairing_requires_matching_fingerprints_and_repetition_times() -> None:

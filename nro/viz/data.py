@@ -179,8 +179,10 @@ class IntersubjectSeeds:
     """Compute intersubject seed maps from the ``isc`` factors of two participants.
 
     Spatial factors and temporal tables are read on first use and kept for
-    the ``capacity`` most recently used outputs. The map is computed by
-    `nro.engine.intersubject.intersubject_map`.
+    the ``capacity`` most recently used outputs. The seed-independent part of
+    each source-target map (`nro.engine.intersubject.pair_participants`) is
+    kept for the ``capacity`` most recently used pairs, so later seeds on the
+    same pair need only two small products.
     """
 
     def __init__(self, capacity: int = 16) -> None:
@@ -188,6 +190,8 @@ class IntersubjectSeeds:
         self.capacity = capacity
         self._lock = threading.Lock()
         self._factors: OrderedDict[Path, tuple[np.ndarray, dict, list]] = OrderedDict()
+        self._pairings: OrderedDict[tuple[Path, Path], object] = OrderedDict()
+        self._pairing_locks: dict[tuple[Path, Path], threading.Lock] = {}
 
     def factors(self, layer: Layer) -> tuple[np.ndarray, dict, list]:
         """Return the spatial factor, its cortical models, and the temporal runs."""
@@ -221,10 +225,8 @@ class IntersubjectSeeds:
 
         Raises ValueError when the source factor does not address the vertex.
         """
-        from nro.engine.intersubject import intersubject_map
-
-        source_spatial, source_models, source_runs = self.factors(source)
-        target_spatial, target_models, target_runs = self.factors(target)
+        source_spatial, source_models, _source_runs = self.factors(source)
+        _target_spatial, target_models, _target_runs = self.factors(target)
         if hemisphere not in source_models:
             raise ValueError(f"The source factor has no {hemisphere} cortical vertices")
         columns, vertices, _size = source_models[hemisphere]
@@ -234,8 +236,34 @@ class IntersubjectSeeds:
                 f"Vertex {vertex} has no data in this factor (for example, medial wall)"
             )
         seed = source_spatial[columns.start + int(matches[0])]
-        values, report = intersubject_map(source_runs, seed, target_runs, target_spatial)
-        return _scatter(np.asarray(values, dtype="<f4"), target_models), report.public()
+        pairing = self.pairing(source, target)
+        values = pairing.map(seed)
+        return _scatter(np.asarray(values, dtype="<f4"), target_models), pairing.report.public()
+
+    def pairing(self, source: Layer, target: Layer):
+        """Return the cached seed-independent part of the maps from source to target."""
+        from nro.engine.intersubject import pair_participants
+
+        key = (source.paths["LR"], target.paths["LR"])
+        with self._lock:
+            if key in self._pairings:
+                self._pairings.move_to_end(key)
+                return self._pairings[key]
+            building = self._pairing_locks.setdefault(key, threading.Lock())
+        with building:
+            with self._lock:
+                if key in self._pairings:
+                    self._pairings.move_to_end(key)
+                    return self._pairings[key]
+            _source_spatial, _source_models, source_runs = self.factors(source)
+            target_spatial, _target_models, target_runs = self.factors(target)
+            pairing = pair_participants(source_runs, target_runs, target_spatial)
+            with self._lock:
+                self._pairings[key] = pairing
+                self._pairing_locks.pop(key, None)
+                while len(self._pairings) > self.capacity:
+                    self._pairings.popitem(last=False)
+            return pairing
 
 
 def concatenated(

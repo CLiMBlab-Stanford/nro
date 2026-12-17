@@ -223,6 +223,60 @@ def shared_frames(
     return stacked_a, stacked_b, report
 
 
+@dataclass(frozen=True)
+class IntersubjectPairing:
+    """The seed-independent part of an intersubject map for one pair of participants.
+
+    Build it once with `pair_participants` and call `map` for each seed. The
+    shared frames, the centered target factor, and the target location norms
+    depend only on the two participants, so they are computed once.
+    """
+
+    source_factor: np.ndarray
+    centered_target: np.ndarray
+    spatial: np.ndarray
+    norms: np.ndarray
+    usable: np.ndarray
+    report: PairingReport
+
+    def map(self, seed_row: np.ndarray) -> np.ndarray:
+        """Correlate a source seed with every target location over the shared frames."""
+        values = np.full(self.spatial.shape[0], np.nan)
+        if self.report.shared_frames < 2:
+            return values
+        seed = self.source_factor @ np.asarray(seed_row, dtype=np.float64)
+        seed -= seed.mean()
+        seed_norm = float(np.linalg.norm(seed))
+        if seed_norm == 0 or not np.isfinite(seed_norm):
+            return values
+        covariance = self.spatial[self.usable] @ (self.centered_target.T @ seed)
+        values[self.usable] = covariance / (seed_norm * self.norms[self.usable])
+        return np.clip(values, -1.0, 1.0, where=self.usable, out=values)
+
+
+def pair_participants(
+    source_runs: Iterable[TemporalRun],
+    target_runs: Iterable[TemporalRun],
+    target_spatial: np.ndarray,
+) -> IntersubjectPairing:
+    """Compute the seed-independent part of the intersubject maps from source to target."""
+    source_factor, target_factor, report = shared_frames(source_runs, target_runs)
+    spatial = np.asarray(target_spatial, dtype=np.float64)
+    usable = np.zeros(spatial.shape[0], dtype=bool)
+    norms = np.zeros(spatial.shape[0])
+    centered = target_factor
+    if report.shared_frames >= 2:
+        centered = target_factor - target_factor.mean(axis=0, keepdims=True)
+        # Location norms over m are the rows of P_b L, with G = L L^T.
+        eigenvalues, eigenvectors = np.linalg.eigh(centered.T @ centered)
+        root = eigenvectors * np.sqrt(np.clip(eigenvalues, 0.0, None))
+        norms = np.linalg.norm(spatial @ root, axis=1)
+        finite = np.isfinite(norms)
+        largest = float(norms[finite].max()) if finite.any() else 0.0
+        usable = finite & (norms > largest * RELATIVE_NORM_TOLERANCE) & (norms > 0)
+    return IntersubjectPairing(source_factor, centered, spatial, norms, usable, report)
+
+
 def intersubject_map(
     source_runs: Iterable[TemporalRun],
     seed_row: np.ndarray,
@@ -236,24 +290,5 @@ def intersubject_map(
     Locations with zero norm over the shared frames, and every location when
     fewer than two frames are shared or the seed has zero norm, are NaN.
     """
-    source_factor, target_factor, report = shared_frames(source_runs, target_runs)
-    spatial = np.asarray(target_spatial, dtype=np.float64)
-    values = np.full(spatial.shape[0], np.nan)
-    if report.shared_frames < 2:
-        return values, report
-    seed = source_factor @ np.asarray(seed_row, dtype=np.float64)
-    seed -= seed.mean()
-    seed_norm = float(np.linalg.norm(seed))
-    if seed_norm == 0 or not np.isfinite(seed_norm):
-        return values, report
-    centered = target_factor - target_factor.mean(axis=0, keepdims=True)
-    covariance = spatial @ (centered.T @ seed)
-    # Location norms over m are the rows of P_b L, with G = L L^T.
-    eigenvalues, eigenvectors = np.linalg.eigh(centered.T @ centered)
-    root = eigenvectors * np.sqrt(np.clip(eigenvalues, 0.0, None))
-    norms = np.linalg.norm(spatial @ root, axis=1)
-    finite = np.isfinite(norms)
-    largest = float(norms[finite].max()) if finite.any() else 0.0
-    usable = finite & (norms > largest * RELATIVE_NORM_TOLERANCE) & (norms > 0)
-    values[usable] = covariance[usable] / (seed_norm * norms[usable])
-    return np.clip(values, -1.0, 1.0, where=usable, out=values), report
+    pairing = pair_participants(source_runs, target_runs, target_spatial)
+    return pairing.map(seed_row), pairing.report

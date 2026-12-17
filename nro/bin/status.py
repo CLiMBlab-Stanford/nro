@@ -93,6 +93,7 @@ def _render_report(
     output: list[dict],
     *,
     errors: list[dict] | None = None,
+    holds: list[dict] | None = None,
     blocked_work_items: list[dict] | None = None,
     show_lineages: bool = False,
     color: bool = False,
@@ -168,6 +169,19 @@ def _render_report(
             if error.get("blocked_work_items"):
                 lines.append("  " + _paint("Blocks:", _YELLOW, color=color))
                 lines.extend(f"  - {item}" for item in error["blocked_work_items"])
+    if holds:
+        lines.extend(
+            (
+                "",
+                _paint("=" * 50, _DIM + _MAGENTA, color=color),
+                _paint("Holds", _BOLD + _MAGENTA, color=color),
+            )
+        )
+        for hold in holds:
+            lines.append(f"- {hold['work_items']} work item(s)")
+            lines.append("  " + _paint("Reason:", _MAGENTA, color=color) + f" {hold['reason']}")
+            modules = ", ".join(f"{name} {count}" for name, count in hold["modules"].items())
+            lines.append("  " + _paint("Held:", _YELLOW, color=color) + f" {modules}")
     if blocked_work_items:
         lines.extend(
             (
@@ -429,6 +443,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
     lineages = set(selection.lineages)
     output: list[dict] = []
     critical_errors: dict[tuple[str, int], dict] = {}
+    # Hold reasons belong to requests, so one reason covers many work items.
+    holds: dict[str, dict[str, int]] = {}
     from nro.bidsify.status import render as render_ingestion
     from nro.bidsify.status import selected_records
 
@@ -530,6 +546,10 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
             continue
         entities = _display_entities(row)
         root_ids = tuple(int(value) for value in row["root_failure_ids"])
+        if row["status"] == "Held":
+            held = holds.setdefault(str(row.get("held_reason") or ""), {})
+            label = f"{project}/{row['module']}"
+            held[label] = held.get(label, 0) + 1
         if row["status"] in {"Corrupt", "Timeout", "Error"}:
             key = (project, int(row["id"]))
             if key not in critical_errors:
@@ -555,6 +575,8 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
                 "reason": (
                     "No current workflow selects this module lineage"
                     if row["status"] == "Unavailable"
+                    else row.get("held_reason")
+                    if row["status"] == "Held"
                     else row.get("error_message") or row.get("artifact_reason")
                 ),
                 "recomputable": bool(row.get("recomputable")),
@@ -567,6 +589,10 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
                 "oom_count": row.get("oom_count", 0),
             }
         )
+    hold_details = [
+        {"reason": reason, "work_items": sum(modules.values()), "modules": modules}
+        for reason, modules in sorted(holds.items())
+    ]
     error_details = sorted(
         critical_errors.values(),
         key=lambda detail: order_by_id.get(int(detail["work_item_id"]), len(order_by_id)),
@@ -594,6 +620,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
                 {
                     "work_items": output,
                     "errors": error_details,
+                    "holds": hold_details,
                     "blocked_work_items": blocked_details,
                     "bidsification": ingestion,
                 },
@@ -606,6 +633,7 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
         _render_report(
             output,
             errors=error_details,
+            holds=hold_details,
             blocked_work_items=blocked_details,
             show_lineages=args.show_lineages,
             color=_terminal_colors_enabled(),
