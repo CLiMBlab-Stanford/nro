@@ -19,6 +19,7 @@ from .core import (
     MapValues,
     RemoveField,
     RemoveInputs,
+    RemoveMatchingFields,
     RenameField,
 )
 
@@ -89,7 +90,29 @@ NETWORKS_CHAIN = _source_selection_chain(
     ),
 )
 
-CHAINS = {
+# Field-by-field manifest schemas describe the files a module writes. Module
+# code defines them, so they are not scientific identity. The layout name and
+# the method markers in output_metadata stay in the contract; bumping a layout
+# is how a developer invalidates earlier outputs on purpose.
+MANIFEST_SCHEMAS = RemoveMatchingFields("processing.output_metadata", pattern=r".+_fields")
+
+
+def _without_manifest_schemas(chain: ContractMigrationChain) -> ContractMigrationChain:
+    return ContractMigrationChain(
+        module=chain.module,
+        baseline_version=chain.baseline_version,
+        migrations=(
+            *chain.migrations,
+            ContractMigration(
+                destination=chain.current_version + 1,
+                summary="Compare output metadata without the code-defined manifest field schemas",
+                contract=(MANIFEST_SCHEMAS,),
+            ),
+        ),
+    )
+
+
+_CHAINS = {
     module: ANAT_CHAIN
     if module == "anat"
     else FCGRADIENTS_CHAIN
@@ -101,6 +124,7 @@ CHAINS = {
     else _source_selection_chain(module)
     for module in MODULE_NAMES
 }
+CHAINS = {module: _without_manifest_schemas(chain) for module, chain in _CHAINS.items()}
 
 
 def current_contract_schema(module: str) -> int:
@@ -146,6 +170,7 @@ __all__ = [
     "MapValues",
     "RemoveField",
     "RemoveInputs",
+    "RemoveMatchingFields",
     "RenameField",
     "current_contract_schema",
     "migrate_contract",

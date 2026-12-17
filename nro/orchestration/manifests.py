@@ -79,6 +79,9 @@ def _current_contract(row: dict, completion: dict | None = None) -> tuple[dict, 
     for key in descriptor.dynamic_processing_keys:
         if key in recorded_processing:
             current[key] = recorded_processing[key]
+    # Compare the code's current policy through the same canonical view as the
+    # recorded contract, so fields that migrations remove cannot differ.
+    current = canonical_contract({**contract, "processing": current}).get("processing", {})
     changed = contract.get("processing", {}) != current
     if current:
         contract["processing"] = deepcopy(current)
@@ -401,14 +404,16 @@ def _public_derivative_completion(
         else module_descriptor(module).processing_contract().get("output_metadata")
     )
     if current_metadata_contract is not None:
-        from nro.engine.artifact_metadata import metadata_contract_compatible
+        from nro.engine.artifact_metadata import output_markers
 
         if not declared_metadata_contracts:
             raise _PublicDerivativeContractMismatch(
                 f"Public {module} completion evidence does not declare an output metadata contract"
             )
+        # Only the layout and method markers decide whether published outputs
+        # implement the current contract; manifest field schemas are code.
         if not any(
-            metadata_contract_compatible(recorded, current_metadata_contract)
+            output_markers(recorded) == output_markers(current_metadata_contract)
             for recorded in declared_metadata_contracts
         ):
             raise _PublicDerivativeContractMismatch(

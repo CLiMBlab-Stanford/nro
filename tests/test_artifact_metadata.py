@@ -1,7 +1,6 @@
 """Compatibility rules for evolving public metadata schemas."""
 
 import math
-from dataclasses import replace
 
 import pytest
 
@@ -84,19 +83,7 @@ def test_legacy_required_field_lists_normalize_to_typed_schemas() -> None:
     assert metadata_contract_compatible(recorded, current)
 
 
-def test_contract_canonicalization_uses_compatible_current_metadata(monkeypatch) -> None:
-    descriptor = catalog.module_descriptor("clean")
-    current = {
-        "manifest_fields": {
-            "Required": "string",
-            "Added": {"kind": "boolean", "default": False},
-        }
-    }
-    monkeypatch.setitem(
-        catalog.MODULE_CATALOG,
-        "clean",
-        replace(descriptor, processing_contract=lambda: {"output_metadata": current}),
-    )
+def test_contract_canonicalization_drops_manifest_field_schemas() -> None:
     recorded = {
         "module": "clean",
         "processing": {
@@ -106,7 +93,7 @@ def test_contract_canonicalization_uses_compatible_current_metadata(monkeypatch)
     }
 
     assert catalog.canonical_contract(recorded)["processing"] == {
-        "output_metadata": current,
+        "output_metadata": {},
         "estimator": "unchanged",
     }
 

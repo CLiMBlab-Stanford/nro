@@ -72,9 +72,14 @@ def _graph(root: Path, *, prefix: str = "", processing: dict | None = None, conf
 
 def _legacy_clean_processing() -> dict:
     """Return the clean processing contract before its December 2026 sidecar fields."""
+    from nro.modules.clean.contract import clean_output_contract
     from nro.orchestration.catalog import module_descriptor
 
-    legacy = deepcopy(module_descriptor("clean").processing_contract())
+    # Contracts recorded before 0.73.0 carried the full manifest field schemas.
+    legacy = {
+        **deepcopy(module_descriptor("clean").processing_contract()),
+        "output_metadata": clean_output_contract(),
+    }
     for name in ("Cleaning.NuisanceColumns", "Cleaning.TemporalMaskColumns"):
         del legacy["output_metadata"]["sidecar_fields"][name]
     return legacy

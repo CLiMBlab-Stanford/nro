@@ -16,6 +16,7 @@ from nro.definitions.hardware import resolve_gradient_unwarping
 from nro.definitions.markup import SubjectMarkup
 from nro.definitions.migrations import refresh_manifest
 from nro.definitions.store import ConfigStore, configuration_fingerprint, fingerprint
+from nro.engine.artifact_metadata import output_markers
 from nro.modules.anat import planning as anat_planning
 from nro.modules.anat.contract import (
     anatomical_output_contract,
@@ -1249,7 +1250,7 @@ def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatc
             }
         ],
         "bias_correction": bias_correction_contract(),
-        "output_metadata": anatomical_output_contract(),
+        "output_metadata": output_markers(anatomical_output_contract()),
         "pose_normalization": pose_normalization_contract(),
         "surface_reconstruction": surface_reconstruction_contract(),
         "source_markup": source_markup,
@@ -1263,7 +1264,7 @@ def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatc
                 **no_gradient_match,
             }
         ],
-        "output_metadata": functional_output_contract(),
+        "output_metadata": output_markers(functional_output_contract()),
         "source_metadata": [
             {
                 "source": "sub-01/func/sub-01_task-rest_dir-LR_run-1_bold.nii.gz",
@@ -1284,7 +1285,7 @@ def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatc
         "smoothing": "2",
     }
     assert by_module["clean"][0].work_item_contract["processing"] == {
-        "output_metadata": clean_output_contract(),
+        "output_metadata": output_markers(clean_output_contract()),
     }
     assert by_module["clean"][0].dependencies == (
         by_module["func"][0].key,
@@ -1301,7 +1302,7 @@ def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatc
         for path in by_module["microparcellation"][0].input_paths
     )
     assert by_module["microparcellation"][0].work_item_contract["processing"] == {
-        "output_metadata": microparcellation_output_contract(),
+        "output_metadata": output_markers(microparcellation_output_contract()),
     }
     micro_outputs = by_module["microparcellation"][0].expected_outputs
     assert micro_outputs[0].name.endswith("_desc-microparcellation_manifest.yaml")
@@ -1312,7 +1313,7 @@ def test_subject_planner_builds_filtered_complete_dag(tmp_path: Path, monkeypatc
         by_module["anat"][0].key,
     )
     assert by_module["networks"][0].work_item_contract["processing"] == {
-        "output_metadata": networks_output_contract(),
+        "output_metadata": output_markers(networks_output_contract()),
         "labeling_references": 1,
     }
     assert registered.directories["anat"].startswith("main-")

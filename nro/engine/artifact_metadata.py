@@ -108,6 +108,17 @@ def metadata_value(
     return value
 
 
+def output_markers(contract: object) -> object:
+    """Return output metadata without its field-by-field manifest schemas.
+
+    The remaining entries are the layout name and method markers, which change
+    only when a developer means to invalidate earlier outputs.
+    """
+    if not isinstance(contract, Mapping):
+        return contract
+    return {key: value for key, value in contract.items() if not str(key).endswith("_fields")}
+
+
 def metadata_contract_compatible(recorded: object, current: object) -> bool:
     """Compare metadata schemas while accepting removed fields and defaulted additions."""
     if not isinstance(recorded, Mapping) or not isinstance(current, Mapping):

@@ -45,7 +45,7 @@ def test_unversioned_anatomy_contract_records_historical_nonlesion_meaning() -> 
     assert "fastsurfer_image" not in configuration["lesion"]
     assert "use_gpu" not in configuration["lesion"]
     assert configuration["surface_reconstruction_engine"] == "freesurfer"
-    assert migrated["contract_schema"] == current_contract_schema("anat") == 16
+    assert migrated["contract_schema"] == current_contract_schema("anat") == 17
     assert configuration["t1w_fallback"] == "synthesize_from_t2w"
     assert migrated["processing"]["source_markup"]["lesion"] is False
     assert migrated["processing"]["source_markup"]["msmall"] == {"rest": []}
@@ -610,3 +610,79 @@ def test_fcgradients_before_surface_mesh_used_target_resolution() -> None:
     assert configuration_fingerprint(
         "fcgradients", "main", migrated, scientific=True
     ) != configuration_fingerprint("fcgradients", "main", fresh, scientific=True)
+
+
+def _output_contract(module: str) -> dict:
+    """Return the full output metadata that a module's worker declares."""
+    from nro.orchestration import catalog
+
+    name = {"anat": "anatomical", "func": "functional"}.get(module, module)
+    return deepcopy(getattr(catalog, f"{name}_output_contract")())
+
+
+def _with_output_metadata(module: str, version: int, metadata: dict) -> dict:
+    return {
+        "contract_schema": version,
+        "module": module,
+        "configuration": "fingerprint",
+        "processing": {"output_metadata": metadata},
+    }
+
+
+@pytest.mark.parametrize("module", MODULE_NAMES)
+def test_manifest_field_schemas_do_not_change_canonical_contracts(module: str) -> None:
+    from nro.orchestration.contracts import fingerprint
+
+    current = _output_contract(module)
+    edited = deepcopy(current)
+    schemas = [key for key in edited if key.endswith("_fields")]
+    assert schemas, f"{module} output metadata declares no manifest field schema"
+    for key in schemas:
+        edited[key] = {"field_added_by_a_later_release": "string"}
+    # A recorded contract from before this migration, and a new one.
+    older = _with_output_metadata(module, current_contract_schema(module) - 1, edited)
+    newer = _with_output_metadata(module, current_contract_schema(module), current)
+
+    assert fingerprint(canonical_contract(older)) == fingerprint(canonical_contract(newer))
+
+    markers = [key for key in current if not key.endswith("_fields")]
+    if markers:
+        changed = deepcopy(current)
+        changed[markers[0]] = "a-deliberately-bumped-marker"
+        bumped = _with_output_metadata(module, current_contract_schema(module), changed)
+        assert fingerprint(canonical_contract(bumped)) != fingerprint(canonical_contract(newer))
+
+
+# Digests of each module's manifest field schemas. Freshness ignores these
+# schemas, so a change to one never reruns science. Before updating a digest,
+# decide whether outputs written under the old schema can still be read. If
+# they cannot, bump the module's output layout name or marker instead, which
+# invalidates them on purpose.
+MANIFEST_FIELD_SCHEMA_DIGESTS = {
+    "anat": "8b2d4c7564ec45c7",
+    "func": "27debc825c1ed6d9",
+    "clean": "78f2198eb135ef7c",
+    "dynconn": "3fd2b4bd275fe2c1",
+    "microparcellation": "13893a2daf8217ef",
+    "networks": "1f93978f16bfc96d",
+    "fcgradients": "5b6c5c57fbc9e6e6",
+    "contrasts": "aea4517a0762f8b6",
+    "froi": "2234b834671186df",
+    "isc": "9e332125692a77db",
+    "tsnr": "bb73d7fe91dae214",
+}
+
+
+@pytest.mark.parametrize("module", MODULE_NAMES)
+def test_manifest_field_schema_changes_are_deliberate(module: str) -> None:
+    import hashlib
+    import json
+
+    metadata = _output_contract(module)
+    schemas = {key: value for key, value in metadata.items() if key.endswith("_fields")}
+    digest = hashlib.sha256(json.dumps(schemas, sort_keys=True).encode()).hexdigest()[:16]
+
+    assert digest == MANIFEST_FIELD_SCHEMA_DIGESTS[module], (
+        f"The {module} manifest field schemas changed. See the comment above "
+        "MANIFEST_FIELD_SCHEMA_DIGESTS before updating the digest."
+    )

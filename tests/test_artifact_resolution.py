@@ -285,10 +285,12 @@ def test_compatible_parent_migration_keeps_child_contract(tmp_path):
     """Dec 2026: a new clean sidecar-field kind made every dynconn item look stale."""
     from copy import deepcopy
 
+    from nro.modules.clean.contract import clean_output_contract
     from nro.orchestration.catalog import module_descriptor
 
     current = module_descriptor("clean").processing_contract()
-    legacy = deepcopy(current)
+    # Contracts recorded before 0.73.0 carried the full manifest field schemas.
+    legacy = {**deepcopy(current), "output_metadata": clean_output_contract()}
     fields = legacy["output_metadata"]["sidecar_fields"]
     for name in ("Cleaning.NuisanceColumns", "Cleaning.TemporalMaskColumns"):
         del fields[name]
