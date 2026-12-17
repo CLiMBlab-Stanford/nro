@@ -236,7 +236,48 @@ class RemoveInputs:
         return re.search(self.pattern, path) is not None
 
 
-Operation = AddField | AddFieldWhen | RenameField | RemoveField | MapValues | RemoveInputs
+@dataclass(frozen=True)
+class FillFromInputs:
+    """Fill an empty path list with the recorded inputs that it now names.
+
+    Use this when a contract field begins to restate a selection that the
+    contract already records as inputs. ``pattern`` is a regular expression
+    searched in each recorded input path; matching paths keep their recorded
+    order. A nonempty field is left unchanged.
+    """
+
+    path: tuple[str, ...]
+    pattern: str
+
+    def __init__(self, path: str | Sequence[str], *, pattern: str) -> None:
+        """Declare the filled field and the inputs that it restates."""
+        re.compile(pattern)
+        object.__setattr__(self, "path", _path(path))
+        object.__setattr__(self, "pattern", pattern)
+
+    def apply_historical(self, document: dict[str, Any]) -> None:
+        """Replace an empty list with the matching recorded input paths."""
+        parent = _parent(document, self.path)
+        if parent is None or parent.get(self.path[-1]) != []:
+            return
+        inputs = document.get("inputs")
+        if not isinstance(inputs, list):
+            return
+        sources = [
+            item["source"] if isinstance(item, dict) and set(item) == {"source"} else item
+            for item in inputs
+        ]
+        parent[self.path[-1]] = [
+            item for item in sources if isinstance(item, str) and re.search(self.pattern, item)
+        ]
+
+    def apply_default(self, document: dict[str, Any]) -> None:
+        """Current contracts already record the selection."""
+
+
+Operation = (
+    AddField | AddFieldWhen | RenameField | RemoveField | MapValues | RemoveInputs | FillFromInputs
+)
 
 
 @dataclass(frozen=True)

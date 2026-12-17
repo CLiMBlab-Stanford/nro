@@ -13,14 +13,21 @@ sessions. A participant with no anatomy is unavailable to planning, but the
 registry still accepts the participant.
 
 nro chooses one T1w reference and one T2w reference independently, even when
-they come from different sessions. Source markup can select either modality
-directly. Without markup, `selection_strategy` decides:
+they come from different sessions. Source markup is the record of that choice:
 
-* `first` takes the earliest image of each modality. Acquisition metadata and
-  filename order make this choice reproducible.
-* `robust_average` combines several images with FreeSurfer
-  `mri_robust_template`. A single image is copied.
+* One marked image of a modality is used directly.
+* Several marked images are combined with FreeSurfer `mri_robust_template`.
+* Without markup, a participant with exactly one image of a modality uses it.
+  `nro run` then pins that image in markup before planning, so a later
+  acquisition does not change the reference. Pinned lines end with the comment
+  `# pinned automatically by nro`.
+* Without markup, several images of a modality make the participant
+  unavailable. The planner names the candidates and shows a markup entry that
+  selects one; list several to average them.
 
+Acquisition dates are not recorded in source sidecars, so nro does not infer an
+earliest acquisition. Images that you bidsify after the pin do not enter
+preprocessing until you add them to markup.
 A missing modality is skipped. Session outputs keep their acquisition geometry.
 
 When no usable T1w exists, `t1w_fallback` controls what happens. The default,
@@ -197,7 +204,8 @@ guess filenames. It also records the pose transforms, grid and registration
 checks, and the separate T1w-to-MNI transforms. Linked scenes refer to these
 surfaces directly, and published scenes copy them only when requested.
 
-Required manifest metadata includes `inputs`, `selection_strategy`, `outputs`,
+Required manifest metadata includes `inputs`, `selection_strategy` (`first` for
+one selected image, `robust_average` for several), `outputs`,
 `freesurfer_subjects_dir`, `mni_template`, configuration provenance, and
 `complete`. Optional products have nullable paths. The full typed schema is
 [`ANATOMICAL_MANIFEST_FIELDS`](../autoapi/nro/modules/anat/contract/index.rst).
@@ -236,9 +244,9 @@ does not expose the calibration time series.
 `markup` selects the source-markup document described in
 [definitions stores](../definitions.md#source-markup). `null` ignores markup.
 
-**Image selection and geometry.** `selection_strategy` controls how
-acquisitions are combined, and `t1w_fallback` chooses between T2w-to-T1w
-synthesis and `skip`. `gradient_unwarping` is `auto` or `off`. In `auto` mode,
+**Image selection and geometry.** Markup selects the anatomical images; see
+[Inputs and image selection](#inputs-and-image-selection). `t1w_fallback`
+chooses between T2w-to-T1w synthesis and `skip`. `gradient_unwarping` is `auto` or `off`. In `auto` mode,
 only acquisitions that match the site's hardware catalog are corrected. The
 catalog and coefficient file are site resources, not module settings.
 `fsaverage_template` selects `fsaverage6`, the packaged default, or the

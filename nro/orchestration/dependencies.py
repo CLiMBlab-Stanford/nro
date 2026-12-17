@@ -15,6 +15,7 @@ _PRIMARY_DEPENDENCIES: dict[str, str | None] = {
     "contrasts": "func",
     "froi": "contrasts",
     "isc": "clean",
+    "tsnr": "func",
 }
 
 _DIRECT_DEPENDENCIES: dict[str, tuple[str, ...]] = {
@@ -28,6 +29,7 @@ _DIRECT_DEPENDENCIES: dict[str, tuple[str, ...]] = {
     "contrasts": ("func", "anat"),
     "froi": ("contrasts", "networks", "anat"),
     "isc": ("clean",),
+    "tsnr": ("func", "anat"),
 }
 
 

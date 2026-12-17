@@ -493,7 +493,7 @@ def _create_copy_or_average_step(
         "strategy": strategy,
         "sources": [str(item.image) for item in ordered],
     }
-    if strategy == "first" or len(ordered) == 1:
+    if len(ordered) == 1:
         src = ordered[0].image
 
         def validate() -> tuple[bool, str]:

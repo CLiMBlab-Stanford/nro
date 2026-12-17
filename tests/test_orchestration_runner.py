@@ -1879,6 +1879,61 @@ def test_running_step_regenerates_missing_intermediates_and_their_dependents(
     assert files["out"].read_text() == "about"
 
 
+def test_running_step_regenerates_missing_outputs_of_explicit_predecessors(
+    tmp_path: Path,
+) -> None:
+    from nro.orchestration.branches import BranchPaths
+    from nro.orchestration.execution_context import ExecutionContext
+
+    tmp_path = tmp_path.resolve()
+    paths = BranchPaths("main", tmp_path / "BIDS", tmp_path / "WORK", tmp_path / "DEV")
+    work = tmp_path / "WORK" / "proj" / "derivatives" / "nro"
+    configuration = work / "step-configure" / "configuration.sh"
+    output = tmp_path / "BIDS" / "proj" / "derivatives" / "nro" / "out.txt"
+    actions: list[str] = []
+
+    def build() -> Runner:
+        runner = Runner(
+            module_name="Configured Module",
+            container=None,
+            binds=(),
+            logger=logging.getLogger("test.runner.after-intermediates"),
+            next_step=count(1).__next__,
+            execution_context=ExecutionContext(paths, "proj", "item", ()),
+        )
+        runner.declare_work_root(work)
+
+        def configure() -> None:
+            actions.append("configure")
+            configuration.parent.mkdir(parents=True, exist_ok=True)
+            configuration.write_text("setting\n")
+
+        def publish() -> None:
+            actions.append("publish")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            # The configuration is read as an argument, not a declared input.
+            output.write_text(configuration.read_text())
+
+        step = runner.add_step(
+            Step.python(name="Configure", outputs=(configuration,), action=configure)
+        )
+        runner.add_step(
+            Step.python(name="Publish", outputs=(output,), after=(step.id,), action=publish)
+        )
+        return runner
+
+    with (runner := build()).run_context():
+        runner.execute()
+    configuration.unlink()
+    output.unlink()
+    actions.clear()
+    with (runner := build()).run_context():
+        runner.execute()
+
+    assert actions == ["configure", "publish"]
+    assert output.read_text() == "setting\n"
+
+
 def test_missing_public_output_still_reruns_its_step(tmp_path: Path) -> None:
     actions: list[str] = []
     runner, files = _intermediate_runner(tmp_path, actions)

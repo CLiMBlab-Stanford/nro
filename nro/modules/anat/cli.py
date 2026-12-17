@@ -28,6 +28,7 @@ from nro.engine.paths import (
 from nro.modules.anat.inputs import (
     load_anat_image,
 )
+from nro.modules.anat.selection import selection_strategy
 from nro.orchestration.execution_context import ExecutionContext
 from nro.site.configuration import settings as site_settings
 
@@ -47,9 +48,6 @@ def _build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--fsaverage-template", default=cfg.fsaverage_template)
     p.add_argument("--t1w", action="append", default=[], type=Path)
     p.add_argument("--t2w", action="append", default=[], type=Path)
-    p.add_argument(
-        "--selection-strategy", choices=["first", "robust_average"], default=cfg.selection_strategy
-    )
     p.add_argument(
         "--t1w-fallback",
         choices=["synthesize_from_t2w", "skip"],
@@ -109,7 +107,6 @@ def main(
             t2w=[image.image for image in t2w],
             parameters=SETTINGS.anat.msmall.as_dict(),
             surface_engine=str(args.surface_reconstruction_engine),
-            selection_strategy=str(args.selection_strategy),
         )
         if markup is not None and t1w
         else None
@@ -164,7 +161,7 @@ def main(
             freesurfer_subjects_dir=subjects_dir,
             fs_subject=str(args.fs_subject or args.sub_id),
             fsaverage_template=str(args.fsaverage_template),
-            selection_strategy=str(args.selection_strategy),
+            selection_strategy=selection_strategy([image.image for image in t1w or t2w]),
             surface_reconstruction_engine=str(args.surface_reconstruction_engine),
             gradient_unwarping=str(args.gradient_unwarping),
             gradient_unwarp_image=Path(site["gradient_unwarp"]),

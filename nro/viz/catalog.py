@@ -128,21 +128,28 @@ def _display_label(path: Path, participant: str) -> str:
 
 
 # Contrast statmaps list subject-level results first and t maps before the
-# effect, variance, and degrees-of-freedom maps of the same node.
+# effect, variance, and degrees-of-freedom maps of the same node. tSNR maps
+# also list each target's subject map before its run maps.
 _NODE_ORDER = {"subject": 0, "session": 1, "run": 2}
 _STAT_ORDER = {"t": 0, "z": 1, "p": 2, "effect": 3, "variance": 4, "dof": 5}
+_NODE_MODULES = frozenset({"contrasts", "tsnr"})
 
 
 def _layer_order(layer: Layer) -> tuple:
-    if layer.module != "contrasts":
+    if layer.module not in _NODE_MODULES:
         return (layer.module, 0, 0, layer.label, layer.lineage or "")
     entities = dict(token.split("-", 1) for token in layer.label.split() if "-" in token)
     stat = entities.pop("stat", "")
     node = entities.pop("node", "")
     rest = " ".join(f"{key}-{value}" for key, value in entities.items())
+    group = (
+        entities.get("smoothing", "")
+        if layer.module == "tsnr"
+        else rest.split(" ses-")[0].split(" run-")[0]
+    )
     return (
         layer.module,
-        rest.split(" ses-")[0].split(" run-")[0],
+        group,
         _NODE_ORDER.get(node, 3),
         rest,
         _STAT_ORDER.get(stat, 9),

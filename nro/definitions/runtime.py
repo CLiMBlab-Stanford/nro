@@ -20,6 +20,7 @@ _RUNTIME_SUFFIX = {
     "contrasts": "_contrasts.yml",
     "froi": "_froi.yml",
     "isc": "_isc.yml",
+    "tsnr": "_tsnr.yml",
 }
 
 

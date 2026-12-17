@@ -30,6 +30,8 @@ contains these modules:
   contrasts definitions.
 - `isc` publishes low-rank factors of cleaned matched-stimulus runs for
   intersubject correlation.
+- `tsnr` maps temporal signal-to-noise ratio for each run and participant
+  from `func` outputs.
 
 The arrows show dependencies:
 
@@ -37,9 +39,10 @@ The arrows show dependencies:
 [anat] ──► [func] ──┬──► [clean] ──┬──► [dynconn] ──┬─────────┐
                     │              │                └──► [fcgradients]
                     │              └──► [microparcellation] ──┴──► [networks]
-                    └──► [contrasts]
+                    ├──► [contrasts]
+                    └──► [tsnr]
 
-[anat] ── "direct anatomical inputs" ──► {clean, microparcellation, networks, fcgradients, contrasts}
+[anat] ── "direct anatomical inputs" ──► {clean, microparcellation, networks, fcgradients, contrasts, tsnr}
 
 Only one of the two configured inputs to `networks` is active in a workflow.
 ```

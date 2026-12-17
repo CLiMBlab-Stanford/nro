@@ -13,6 +13,7 @@ import getpass
 import json
 import os
 import random
+import re
 import shutil
 import socket
 import sqlite3
@@ -2041,6 +2042,91 @@ class Registry(WorkflowRegistry):
             # The cached list ran out; one fresh query decides.
             cached = None
 
+    def _installed_source_digest(self) -> str | None:
+        """Return the source digest of the bound scheduler installation, if any."""
+        path = ControlPaths(self.paths.control).implementation_record
+        try:
+            record = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None
+        digest = record.get("source_digest") if isinstance(record, dict) else None
+        return digest if isinstance(digest, str) else None
+
+    def _snapshot_version(self, digest: str) -> tuple[int, ...] | None:
+        """Return the package version of one cached source snapshot, if readable."""
+        import tomllib
+
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            return None
+        path = ControlPaths(self.paths.control).implementations / digest / "pyproject.toml"
+        try:
+            version = tomllib.loads(path.read_text())["project"]["version"]
+            return tuple(int(part) for part in version.split("."))
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _refuse_outdated_source(
+        self, db: sqlite3.Connection, work_item: dict, worker_id: str, now: str
+    ) -> bool:
+        """Record a failed attempt when a work item is pinned to an older release.
+
+        A work item stores the command from its last admission, including the
+        digest of the nro source snapshot that runs it. If the item becomes
+        stale later while an old request still demands it, that command would
+        run a superseded release against current definitions. Only `nro run`
+        readmits the item with the installed source. The failed attempt keeps
+        the item unclaimable until a request is updated. Snapshots of the
+        installed release, such as development checkouts, still run.
+        """
+        installed = self._installed_source_digest()
+        command = json.loads(work_item["command_json"])
+        if (
+            installed is None
+            or len(command) < 3
+            or Path(command[1]).name != "source_launcher.py"
+            or command[2] == installed
+        ):
+            return False
+        pinned_version = self._snapshot_version(command[2])
+        installed_version = self._snapshot_version(installed)
+        if pinned_version is None or installed_version is None:
+            return False
+        if pinned_version >= installed_version:
+            return False
+        pinned = ".".join(map(str, pinned_version))
+        current = ".".join(map(str, installed_version))
+        message = (
+            f"Work item was admitted under nro {pinned}; the scheduler runs {current}. "
+            "Run `nro run` again to readmit it."
+        )
+        execution = read_execution(db, work_item["id"])
+        log_dir = (
+            self.paths.events
+            if execution is None
+            else ControlPaths(self.paths.control).branch(execution["branch"]) / "events"
+        ) / work_item_relative_directory(work_item)
+        ensure_shared_directory(log_dir)
+        log = AttemptFiles(log_dir).log
+        atomic_write_text(log, message + "\n")
+        db.execute(
+            """INSERT INTO attempts(work_item_id, worker_id, state, revision_fingerprint,
+                                    memory_gb, started_at, completed_at, error_type,
+                                    error_message, log_path, created_at)
+               VALUES (?, ?, 'error', ?, ?, ?, ?, 'SourceOutdated', ?, ?, ?)""",
+            (
+                work_item["id"],
+                worker_id,
+                work_item["revision_fingerprint"],
+                work_item["memory_gb"],
+                now,
+                now,
+                message,
+                str(log),
+                now,
+            ),
+        )
+        return True
+
     def claim_ready_work_item(
         self,
         worker_id: str,
@@ -2082,10 +2168,13 @@ class Registry(WorkflowRegistry):
             active += ingestion_active
             if concurrency < 1 or active >= concurrency:
                 return None
-            row = self._next_claim_candidate(db, resource_classes, memory_gb)
-            if row is None:
-                return None
-            work_item = with_work_item_payload(db, row)
+            while True:
+                row = self._next_claim_candidate(db, resource_classes, memory_gb)
+                if row is None:
+                    return None
+                work_item = with_work_item_payload(db, row)
+                if not self._refuse_outdated_source(db, work_item, worker_id, now):
+                    break
             work_item["completed_resource_steps_json"] = self._completed_resource_steps_json(
                 db, work_item
             )

@@ -14,6 +14,7 @@ from .core import (
     AddFieldWhen,
     ContractMigration,
     ContractMigrationChain,
+    FillFromInputs,
     RemoveField,
 )
 
@@ -264,6 +265,22 @@ CHAIN = ContractMigrationChain(
         ContractMigration(
             destination=15,
             summary="Treat the host container runtime as execution infrastructure",
+        ),
+        ContractMigration(
+            destination=16,
+            summary="Select anatomical references through markup rather than a strategy",
+            # The markup record now names the selected images whether or not
+            # markup pinned them. Historical unmarked contracts recorded the
+            # same selection only as inputs.
+            contract=(
+                FillFromInputs(
+                    "processing.source_markup.T1w", pattern=r"/anat/[^/]*_T1w\.nii(\.gz)?$"
+                ),
+                FillFromInputs(
+                    "processing.source_markup.T2w", pattern=r"/anat/[^/]*_T2w\.nii(\.gz)?$"
+                ),
+            ),
+            configuration=(RemoveField("selection_strategy", reconstructible=True),),
         ),
     ),
 )

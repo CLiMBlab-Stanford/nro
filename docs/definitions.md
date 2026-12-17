@@ -356,11 +356,14 @@ nptl:
 
 Paths are relative to the participant directory. The fields are:
 
-- `T1w`, `T2w`: One path or a list. A marked modality supplies the candidates for that
-  modality. For an unmarked modality, nro uses every discovered candidate that
-  is not excluded. The anatomical module applies its configured selection
-  strategy to the T1w and T2w candidates separately, so the selected sources
-  may come from different sessions.
+- `T1w`, `T2w`: One path or a list. One path selects that image as the
+  participant's reference for the modality; a list averages the images. For an
+  unmarked modality, a participant with exactly one non-excluded image uses it,
+  and `nro run` adds that path to markup with the comment
+  `# pinned automatically by nro`. Several unmarked images make the participant
+  unavailable until markup selects them. T1w and T2w are selected separately,
+  so they may come from different sessions. See
+  [anatomical image selection](modules/anat.md#inputs-and-image-selection).
 
 - `exclude`: A list. Each entry hides that path, and everything below it, from nro source
   discovery and metadata inheritance. A selected anatomical path cannot also be

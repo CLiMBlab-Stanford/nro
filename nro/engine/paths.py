@@ -61,7 +61,7 @@ def module_work_root(
 
 
 _TARGET_MODULES = frozenset({"dynconn", "microparcellation", "networks", "fcgradients", "isc"})
-WORK_DIRECTORY_MODULES = frozenset({"anat", "func", "clean", "contrasts", *_TARGET_MODULES})
+WORK_DIRECTORY_MODULES = frozenset({"anat", "func", "clean", "contrasts", "tsnr", *_TARGET_MODULES})
 """Modules whose work items have a work directory; see `work_item_work_dir`."""
 
 
@@ -83,8 +83,8 @@ def work_item_work_dir(
     work directories here, so purge removes what a run wrote. Anat uses the
     participant; func adds the session and the run stem of the BOLD series;
     clean adds the session, run stem, and target; dynconn, microparcellation,
-    networks, fcgradients, and isc use the target and participant; contrasts uses
-    the work item's prefix. Raise ValueError when a needed value is missing.
+    networks, fcgradients, and isc use the target and participant; contrasts and
+    tsnr use the work item's prefix. Raise ValueError when a needed value is missing.
     """
     from nro.engine.targets import target_directory_name
 
@@ -109,7 +109,7 @@ def work_item_work_dir(
             required(space, "a space"), required(smoothing_mm, "a smoothing")
         )
         return root / target / sub_id
-    if module == "contrasts":
+    if module in {"contrasts", "tsnr"}:
         return root / required(prefix, "a prefix")
     raise ValueError(f"No work directory layout for module {module!r}")
 

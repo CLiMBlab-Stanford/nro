@@ -97,3 +97,44 @@ def test_claims_outside_a_scheduler_session_do_not_cache(tmp_path: Path) -> None
     registry, keys = _registry_with_items(tmp_path, 2)
     assert registry.claim_ready_work_item("worker-0", ("large",)).work_item_key == keys[0]
     assert registry_module._CLAIM_CANDIDATES == {}
+
+
+def test_item_pinned_to_an_older_source_is_refused(tmp_path: Path) -> None:
+    import json
+
+    from nro.orchestration.control_paths import ControlPaths
+
+    registry, keys = _registry_with_items(tmp_path, 2)
+    record = ControlPaths(registry.paths.control).implementation_record
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps({"source_digest": "b" * 64}))
+    snapshots = ControlPaths(registry.paths.control).implementations
+    for digest, version in (("a" * 64, "0.48.5"), ("b" * 64, "0.72.0"), ("c" * 64, "0.72.0")):
+        (snapshots / digest).mkdir(parents=True)
+        (snapshots / digest / "pyproject.toml").write_text(
+            f'[project]\nname = "nro"\nversion = "{version}"\n'
+        )
+    old = [sys.executable, "/old/nro/orchestration/source_launcher.py", "a" * 64, "-", "-", "x"]
+    # A different snapshot of the installed release, such as a development
+    # checkout, still runs.
+    same = [*old[:2], "c" * 64, *old[3:]]
+    with registry.connection(write=True) as database:
+        for command, key in ((old, keys[0]), (same, keys[1])):
+            database.execute(
+                """UPDATE work_item_payloads SET command_json=? WHERE work_item_id=
+                   (SELECT id FROM work_items WHERE work_item_key=?)""",
+                (json.dumps(command), key),
+            )
+    with registry.scheduler_session():
+        claimed = registry.claim_ready_work_item("worker-0", ("large",))
+        assert claimed is not None and claimed.work_item_key == keys[1]
+        assert registry.claim_ready_work_item("worker-1", ("large",)) is None
+    with registry.connection() as database:
+        attempt = database.execute(
+            """SELECT a.state,a.error_type,a.error_message,a.log_path FROM attempts a
+               JOIN work_items i ON i.id=a.work_item_id WHERE i.work_item_key=?""",
+            (keys[0],),
+        ).fetchall()
+    assert [(row[0], row[1]) for row in attempt] == [("error", "SourceOutdated")]
+    assert "nro 0.48.5" in attempt[0][2] and "nro run" in attempt[0][2]
+    assert "nro run" in Path(attempt[0][3]).read_text()

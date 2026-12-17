@@ -49,6 +49,7 @@ CONFIGURATION_FILE_SUFFIX = {
     "contrasts": "contrasts",
     "froi": "froi",
     "isc": "isc",
+    "tsnr": "tsnr",
 }
 
 
@@ -131,7 +132,7 @@ class WorkflowRegistry:
                 values["fsaverage_template"] = workflow.configuration("anat").values[
                     "fsaverage_template"
                 ]
-            elif configuration_class in {"clean", "contrasts"}:
+            elif configuration_class in {"clean", "contrasts", "tsnr"}:
                 values["func_directory"] = directories["func"]
                 values["anat_directory"] = directories["anat"]
             elif configuration_class in {"dynconn", "microparcellation", "isc"}:

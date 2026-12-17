@@ -14,6 +14,7 @@ from nro.orchestration.contract_migrations import (
     AddFieldWhen,
     ContractMigration,
     ContractMigrationChain,
+    FillFromInputs,
     MapValues,
     RemoveField,
     RenameField,
@@ -44,14 +45,42 @@ def test_unversioned_anatomy_contract_records_historical_nonlesion_meaning() -> 
     assert "fastsurfer_image" not in configuration["lesion"]
     assert "use_gpu" not in configuration["lesion"]
     assert configuration["surface_reconstruction_engine"] == "freesurfer"
-    assert migrated["contract_schema"] == current_contract_schema("anat") == 15
+    assert migrated["contract_schema"] == current_contract_schema("anat") == 16
     assert configuration["t1w_fallback"] == "synthesize_from_t2w"
     assert migrated["processing"]["source_markup"]["lesion"] is False
     assert migrated["processing"]["source_markup"]["msmall"] == {"rest": []}
 
 
+def test_anatomy_contract_records_historical_unmarked_selection_from_inputs() -> None:
+    contract = _anat_contract(version=15)
+    contract["processing"]["source_markup"].update(T1w=[], T2w=["/s/ses-b/anat/sub-1_T2w.nii"])
+    contract["inputs"] = [
+        {"source": "/s/ses-a/func/sub-1_ses-a_task-rest_bold.nii.gz"},
+        {"source": "/s/ses-a/anat/sub-1_ses-a_T1w.nii.gz"},
+        {"source": "/s/ses-b/anat/sub-1_ses-b_T2w.nii.gz"},
+    ]
+
+    migrated, configuration = migrate_contract(contract, {"selection_strategy": "first"})
+
+    assert migrated["processing"]["source_markup"]["T1w"] == [
+        "/s/ses-a/anat/sub-1_ses-a_T1w.nii.gz"
+    ]
+    assert migrated["processing"]["source_markup"]["T2w"] == ["/s/ses-b/anat/sub-1_T2w.nii"]
+    assert configuration is not None and "selection_strategy" not in configuration
+
+
+def test_fill_from_inputs_leaves_current_contracts_unchanged() -> None:
+    operation = FillFromInputs("processing.paths", pattern=r"_T1w\.nii")
+    document = {"inputs": ["/a_T1w.nii"], "processing": {"paths": []}}
+
+    operation.apply_default(document)
+    assert document["processing"]["paths"] == []
+    operation.apply_historical(document)
+    assert document["processing"]["paths"] == ["/a_T1w.nii"]
+
+
 def test_current_anatomy_contract_uses_current_nonlesion_default() -> None:
-    migrated, configuration = migrate_contract(_anat_contract(version=15), {})
+    migrated, configuration = migrate_contract(_anat_contract(version=16), {})
 
     assert migrated["processing"]["source_markup"]["lesion"] is False
     assert configuration is not None

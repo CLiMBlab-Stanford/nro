@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import os
+import re
 import shutil
 import stat
 import tempfile
@@ -456,6 +457,27 @@ def _module_named_definitions(root: Path) -> None:
     shutil.rmtree(source)
 
 
+def _markup_anatomical_selection(root: Path) -> None:
+    """Retire the anatomical selection strategy; markup now selects anatomy."""
+    directory = root / "configs/anat"
+    if not directory.is_dir():
+        return
+    for config in directory.glob("*_anat.yml"):
+        text = config.read_text(encoding="utf-8")
+        document = yaml.safe_load(text)
+        if not isinstance(document, dict):
+            raise ValueError(f"Invalid anatomical configuration: {config}")
+        if "selection_strategy" not in document:
+            continue
+        # Remove the scalar line so that comments elsewhere in the file survive.
+        retained = re.sub(r"(?m)^selection_strategy:[^\n]*\n?", "", text)
+        updated = yaml.safe_load(retained)
+        document.pop("selection_strategy")
+        if updated != document:
+            raise ValueError(f"Could not remove selection_strategy from {config}")
+        config.write_text(normalize_managed_text(config, retained), encoding="utf-8")
+
+
 MIGRATIONS = (
     Migration(0, 1, "0.13.0", _adopt_unversioned),
     Migration(1, 2, "0.14.4", _private_flywheel_credentials),
@@ -467,6 +489,7 @@ MIGRATIONS = (
     Migration(7, 8, "0.35.2", _preserve_named_network_sources),
     Migration(8, 9, "0.35.4", _scheduler_owned_planning),
     Migration(9, 10, "0.64.0", _module_named_definitions),
+    Migration(10, 11, "0.72.0", _markup_anatomical_selection),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].destination
 

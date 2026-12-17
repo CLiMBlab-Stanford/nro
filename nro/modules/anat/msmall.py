@@ -24,6 +24,7 @@ from nro.orchestration.runner import Runner
 from nro.orchestration.runner_graph import Step
 
 from .contract import msmall_structural_input_contract
+from .selection import selection_strategy as anatomical_selection_strategy
 
 
 @dataclass(frozen=True)
@@ -166,7 +167,6 @@ def resolve_msmall_calibration(
     t2w: Sequence[Path],
     parameters: Mapping[str, object],
     surface_engine: str,
-    selection_strategy: str,
 ) -> MsmAllCalibration | None:
     """Resolve a fixed markup calibration set or return no optional branch."""
     if not bool(parameters["enabled"]) or not markup.msmall_rest:
@@ -177,14 +177,8 @@ def resolve_msmall_calibration(
         raise ValueError("MSMAll calibration currently requires FreeSurfer reconstruction")
     if not t1w or not t2w:
         raise ValueError("MSMAll calibration requires both T1w and T2w source images")
-    if selection_strategy not in {"first", "robust_average"}:
-        raise ValueError(f"Unsupported MSMAll anatomical selection: {selection_strategy}")
-
     selected_t1w = tuple(Path(path).absolute() for path in t1w)
     selected_t2w = tuple(Path(path).absolute() for path in t2w)
-    if selection_strategy == "first":
-        selected_t1w = selected_t1w[:1]
-        selected_t2w = selected_t2w[:1]
 
     selected_records = []
     for selected in dict.fromkeys(markup.msmall_rest):
@@ -269,7 +263,7 @@ def resolve_msmall_calibration(
         t2w=selected_t2w,
         runs=tuple(runs),
         parameters=dict(parameters),
-        selection_strategy=selection_strategy,
+        selection_strategy=anatomical_selection_strategy(selected_t1w),
     )
 
 
