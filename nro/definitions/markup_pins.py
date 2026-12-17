@@ -33,7 +33,17 @@ def _indent(line: str) -> int:
 
 
 def _key_line(key: str, indent: int) -> re.Pattern[str]:
-    return re.compile(rf"^ {{{indent}}}{re.escape(key)}:[ \t]*(#.*)?$")
+    quoted = rf"""(?:{re.escape(key)}|"{re.escape(key)}"|'{re.escape(key)}')"""
+    return re.compile(rf"^ {{{indent}}}{quoted}:[ \t]*(#.*)?$")
+
+
+def _key(value: str) -> str:
+    """Return a mapping key that YAML reads back as the string ``value``."""
+    plain = re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", value) and value.lower() not in _RESERVED
+    return value if plain else f'"{value}"'
+
+
+_RESERVED = frozenset({"y", "n", "yes", "no", "on", "off", "true", "false", "null"})
 
 
 def pin_markup_text(
@@ -61,7 +71,7 @@ def pin_markup_text(
     if project_index is None:
         if project in before:
             raise MarkupPinError(f"Markup project {project} uses an unsupported layout")
-        block = [f"{project}:", f"  {participant}:"]
+        block = [f"{_key(project)}:", f"  {_key(participant)}:"]
         block.extend(
             f"    {modality}: {_render(paths)}  # {PIN_COMMENT}" for modality, paths in pins.items()
         )
@@ -95,7 +105,7 @@ def pin_markup_text(
             )
         field_indent = child_indent * 2
         insert = (children[-1] + 1) if children else project_index + 1
-        new = [f"{' ' * child_indent}{participant}:"]
+        new = [f"{' ' * child_indent}{_key(participant)}:"]
     else:
         fields = [i for i in children if i > subject_index and _indent(lines[i]) > child_indent]
         following = [i for i in children if i > subject_index]
