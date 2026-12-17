@@ -397,7 +397,7 @@ def cancel_purged_demand(
 
     cursor = database.execute(
         f"""UPDATE request_work_items SET demand_state='cancelled'
-            WHERE work_item_id IN ({JSON_VALUES}) AND demand_state='active'""",
+            WHERE work_item_id IN ({JSON_VALUES}) AND demand_state IN ('active','held')""",
         (json_values(sorted(affected)),),
     )
     cancelled = int(cursor.rowcount)
@@ -406,7 +406,7 @@ def cancel_purged_demand(
         """UPDATE requests SET state='cancelled',updated_at=?
            WHERE state='active' AND NOT EXISTS (
                SELECT 1 FROM request_work_items
-               WHERE request_id=requests.id AND role='target' AND demand_state='active'
+               WHERE request_id=requests.id AND role='target' AND demand_state IN ('active','held')
            )""",
         (now,),
     )
@@ -418,7 +418,7 @@ def cancel_purged_demand(
                SELECT 1 FROM request_work_items links JOIN requests requests
                  ON requests.id=links.request_id
                WHERE links.work_item_id=attempts.work_item_id
-                 AND links.demand_state='active' AND requests.state='active'
+                 AND links.demand_state IN ('active','held') AND requests.state='active'
            )"""
     )
     return cancelled

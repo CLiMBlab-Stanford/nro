@@ -72,12 +72,15 @@ class Layer:
     size_bytes: int = 0
     contrast: dict[str, str] | None = None
     lineage: str | None = None
+    intersubject: bool = False
+    """True for an ``isc`` spatial factor whose manifest names per-run temporal factors."""
 
     def public(self) -> dict[str, object]:
         """Describe the layer for the browser without exposing file paths."""
         return {
             "contrast": self.contrast,
             "id": self.id,
+            "intersubject": self.intersubject,
             "kind": self.kind,
             "label": self.label,
             "lineage": self.lineage,
@@ -279,6 +282,18 @@ def _layer_kind(path: Path) -> str | None:
     return None
 
 
+ISC_SPATIAL_SUFFIX = "_desc-iscSpatial_bold.dtseries.nii"
+ISC_MANIFEST_SUFFIX = "_desc-isc_manifest.yaml"
+
+
+def isc_manifest_path(path: Path) -> Path | None:
+    """Return the manifest beside an ``isc`` spatial factor, or None if it has none."""
+    if not path.name.endswith(ISC_SPATIAL_SUFFIX):
+        return None
+    manifest = path.with_name(path.name.removesuffix(ISC_SPATIAL_SUFFIX) + ISC_MANIFEST_SUFFIX)
+    return manifest if manifest.is_file() else None
+
+
 def _hemisphere(path: Path) -> str | None:
     if "_hemi-L_" in path.name:
         return "L"
@@ -337,6 +352,7 @@ def build_layers(
                 size_bytes=path.stat().st_size,
                 contrast=contrast_facets(path, label) if module == "contrasts" else None,
                 lineage=lineage,
+                intersubject=module == "isc" and isc_manifest_path(path) is not None,
             )
         )
     for key, paths in gifti.items():

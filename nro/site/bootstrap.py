@@ -172,6 +172,23 @@ def check_workers(site: Path) -> None:
         )
 
 
+def check_live_maintenance(site: Path) -> None:
+    """Confirm that the shared scheduler is still live for a live upgrade.
+
+    A live upgrade leaves the registry with the running scheduler, which holds
+    it exclusively, so this check reads only the controller lease.
+    """
+    from nro.orchestration.scheduler_bus import read_active
+
+    values = settings(path=site)[0]
+    paths = ControlPaths(Path(values["registry"]))
+    paths.require_current_layout()
+    if read_active(paths.root) is None:
+        raise RuntimeError(
+            "The shared scheduler stopped during a live upgrade; rerun ./install --maintain"
+        )
+
+
 def check_installation_barrier(site: Path, checkout: Path) -> None:
     """Confirm that the outer installer owns the coordinated maintenance barrier."""
     values = settings(path=site)[0]
@@ -455,6 +472,11 @@ def _main(argv=None) -> None:
         action="store_true",
         help="Authorize a noninteractive shared setup to drain active workers",
     )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Reload the running shared scheduler into the new release instead of draining",
+    )
     parser.add_argument("--site", type=Path)
     parser.add_argument("--bin-dir", type=Path)
     parser.add_argument(
@@ -656,9 +678,14 @@ def _main(argv=None) -> None:
         paths.require_current_layout()
         if existing and existing.get("branch") != branch_name:
             parser.error("Checkout branch changed; return to its installed branch")
+    if args.live and (mode not in {"shared", "personal"} or not args.maintain):
+        parser.error("--live applies only to shared installation maintenance")
+    if args.live and args.drain:
+        parser.error("--live and --drain are mutually exclusive")
     if args.drain and mode not in {"shared", "personal"}:
         parser.error("--drain applies only to shared installation maintenance")
     shared_registry = None
+    live_reload = False
     prepare_shared_site = None
     prepare_shared = None
     if mode in {"shared", "personal"}:
@@ -687,6 +714,8 @@ def _main(argv=None) -> None:
                     )
                     if not site.exists():
                         raise RuntimeError("Path setup was cancelled")
+            if args.live:
+                _refuse_live_definitions_migration(site)
             if migrate:
                 # Migrate protected definitions before importing application-layer
                 # machinery. Source capture uses the registry lock implementation,
@@ -694,10 +723,10 @@ def _main(argv=None) -> None:
                 migrate_site_configuration(site)
 
         def prepare_shared() -> None:
-            nonlocal shared_registry
+            nonlocal shared_registry, live_reload
             from nro.orchestration.registry import Registry
             from nro.orchestration.releases import tagged_source
-            from nro.site.shared_installation import prepare_pool
+            from nro.site.shared_installation import live_upgrade_blocker, prepare_pool
 
             tagged_source(ROOT)
             values = settings(path=site)[0]
@@ -707,6 +736,14 @@ def _main(argv=None) -> None:
                 registry_path=values["registry"],
                 installation_maintenance=True,
             )
+            if args.live:
+                blocker = live_upgrade_blocker(shared_registry, checkout=ROOT)
+                if blocker is None:
+                    live_reload = True
+                    return
+                if blocker != "no scheduler is active":
+                    raise SystemExit(f"Cannot upgrade live: {blocker}. Run without --live.")
+                print("No scheduler is active; installing without a live reload.", flush=True)
 
             def confirm_drain(activity: dict) -> str | None:
                 if args.drain:
@@ -887,7 +924,11 @@ def _main(argv=None) -> None:
         )
         if mode != "branch":
             command += ["--maintain"]
-        if mode in {"shared", "personal"}:
+        if live_reload:
+            # A live upgrade sets no maintenance barrier: the scheduler keeps the
+            # registry, so the child confirms the live scheduler instead.
+            command += ["--live-maintenance"]
+        elif mode in {"shared", "personal"}:
             command += ["--prepared-maintenance"]
         if args.non_interactive:
             command += ["--non-interactive"]
@@ -946,13 +987,26 @@ def _main(argv=None) -> None:
         if mode in {"shared", "personal"}:
             from nro.site.shared_installation import publish
 
-            publish(ROOT, shared_registry, installation=record)
+            after_activate = None
+            if live_reload:
+                from nro.site.shared_installation import reload_live_scheduler
+
+                def after_activate(implementation: dict) -> None:
+                    reload_live_scheduler(
+                        shared_registry,
+                        checkout=ROOT,
+                        source_digest=implementation["source_digest"],
+                    )
+
+            live_options = {} if after_activate is None else {"after_activate": after_activate}
+            publish(ROOT, shared_registry, installation=record, **live_options)
             record = json.loads(record_path.read_text())
             refresh_viewer(python, application, site, env)
             installation_layers.prune_environments(
                 ROOT,
                 Path(record["environment"]),
                 active_application=Path(record["application"]),
+                retain=_live_layers(existing) if live_reload else (),
             )
         else:
             write_record(record_path, record)
@@ -962,6 +1016,29 @@ def _main(argv=None) -> None:
             set_default=args.set_default,
             replace_launcher=args.replace_launcher,
         )
+
+
+def _live_layers(existing: dict | None) -> tuple[Path, ...]:
+    """Return the previous release's layers, which old worker shells still run."""
+    if not existing:
+        return ()
+    return tuple(Path(existing[key]) for key in ("environment", "application") if existing.get(key))
+
+
+def _refuse_live_definitions_migration(site: Path) -> None:
+    """Stop a live upgrade before it migrates the definitions store.
+
+    Running workers read the store with the previous release's code, so a
+    definitions schema change needs a drained install.
+    """
+    import tomllib
+
+    from nro.definitions.migrations import SCHEMA_VERSION, store_schema
+
+    with Path(site).open("rb") as stream:
+        definitions = tomllib.load(stream).get("definitions")
+    if definitions and store_schema(Path(definitions)) != SCHEMA_VERSION:
+        raise SystemExit("Cannot upgrade live: the definitions schema changes. Run without --live.")
 
 
 def refresh_viewer(python: str, application, site: Path, env: dict) -> None:

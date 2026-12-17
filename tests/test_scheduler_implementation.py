@@ -202,7 +202,7 @@ def test_activation_requires_quiescence_and_changed_commit_never_falls_back(cent
         implementation.activate(registry, root)
     with registry.connection(write=True) as db:
         db.execute("UPDATE workers SET state='stopped'")
-    implementation.activate(registry, root)
+    record = implementation.activate(registry, root)
     (root / "nro/orchestration/worker.py").write_text('raise RuntimeError("changed")\n')
     subprocess.run(["git", "-C", str(root), "add", "."], check=True, capture_output=True)
     subprocess.run(
@@ -214,6 +214,18 @@ def test_activation_requires_quiescence_and_changed_commit_never_falls_back(cent
         implementation.capture_worker_implementation(
             registry.paths.control, registry.paths.bids_root
         )
+    # Worker submission keeps running the bound snapshot while a live install
+    # has moved the checkout ahead of publication.
+    script = _write_worker_script(
+        registry,
+        bids_root=registry.paths.bids_root,
+        partition="test",
+        account=None,
+        hours=1,
+        memory_gb=2,
+        cpus=1,
+    )
+    assert record["source_digest"] in script.read_text()
 
 
 def test_installation_activation_preserves_demand_and_clears_barrier(central):

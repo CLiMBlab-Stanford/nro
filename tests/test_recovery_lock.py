@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 
@@ -329,3 +330,64 @@ with RegistryLock(Path({str(path)!r}), Path({str(path)!r} + ".recovery"), timeou
     process.send_signal(getattr(signal, signame))
     assert process.wait(timeout=30) == 128 + getattr(signal, signame)
     assert not path.exists()
+
+
+def _replacement_launch(monkeypatch, tmp_path, binding):
+    """Run _start_service for a caller with a pinned source, recording submissions."""
+    caller = scheduler_client.SchedulerEndpoint(
+        tmp_path, tmp_path, "old-source", tmp_path, tmp_path
+    )
+    installed = scheduler_client.SchedulerEndpoint(
+        tmp_path, tmp_path, "installed-source", tmp_path, tmp_path
+    )
+    submitted = []
+    released = []
+    binding_file = tmp_path / "implementation.json"
+    binding_file.write_text("{}")
+    monkeypatch.setattr(scheduler_client, "implementation_path", lambda _control: binding_file)
+    monkeypatch.setattr(
+        scheduler_bus, "claim_launch", lambda _control: SimpleNamespace(token="claim")
+    )
+    monkeypatch.setattr(
+        scheduler_bus, "release_launch", lambda _control, token: released.append(token)
+    )
+    monkeypatch.setattr(scheduler_bus, "update_launch_job", lambda _claim, _job: None)
+
+    def endpoint(*_args, **_kwargs):
+        if binding is None:
+            raise ValueError("The designated scheduler installation changed or is unavailable")
+        return installed
+
+    monkeypatch.setattr(scheduler_client, "_endpoint", endpoint)
+    monkeypatch.setattr(
+        scheduler_bus,
+        "write_controller_script",
+        lambda _control, *, source, **_kwargs: submitted.append(source) or tmp_path / "script",
+    )
+    monkeypatch.setattr(scheduler_bus, "submit_controller", lambda _script: "123")
+    monkeypatch.setattr(
+        "nro.site.configuration.settings",
+        lambda **_kwargs: (
+            {"partition": "p", "scheduler_time": 1, "scheduler_memory": 1, "scheduler_cpus": 1},
+        ),
+    )
+    monkeypatch.delenv("NRO_SCHEDULER_LOCAL", raising=False)
+    job = scheduler_client._start_service(caller)
+    return job, submitted, released
+
+
+def test_replacement_scheduler_runs_the_installed_release(monkeypatch, tmp_path):
+    job, submitted, released = _replacement_launch(monkeypatch, tmp_path, binding=True)
+    assert job == "123"
+    assert submitted == ["installed-source"]
+    assert released == []
+
+
+def test_replacement_scheduler_is_not_submitted_without_the_installed_release(
+    monkeypatch, tmp_path, capsys
+):
+    job, submitted, released = _replacement_launch(monkeypatch, tmp_path, binding=None)
+    assert job is None
+    assert submitted == []
+    assert released == ["claim"]
+    assert "not starting a scheduler" in capsys.readouterr().err

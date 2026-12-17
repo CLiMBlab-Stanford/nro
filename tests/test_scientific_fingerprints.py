@@ -9,6 +9,7 @@ import pytest
 
 from nro.definitions.store import fingerprint
 from nro.orchestration import branch_reconciliation
+from nro.orchestration.artifact_resolution import closure_fingerprint
 from nro.orchestration.branch_reconciliation import candidates_locked, remember_fingerprints
 from nro.orchestration.registry_schema import current_schema_sql
 
@@ -61,6 +62,11 @@ def _insert(database, work_item_id: int, kind: str, state: str, project: str = "
     )
 
 
+def _closure(kind: str) -> str:
+    # Candidates match by ancestry; these contracts have no parents.
+    return closure_fingerprint(fingerprint(_contract(kind)), {})
+
+
 def _cached(database) -> dict[int, str]:
     return {
         int(row[0]): str(row[1])
@@ -84,7 +90,7 @@ def test_cached_lookup_matches_computation_and_skips_recomputation(db) -> None:
     assert computed == {}
     assert second == first
 
-    wanted = {fingerprint(_contract("a"))}
+    wanted = {_closure("a")}
     filtered = candidates_locked(db, "p", fresh_only=False, contract_fingerprints=wanted)
     assert [c.evidence["work_item_id"] for c in filtered] == [1, 3]
     fresh = candidates_locked(db, "p", contract_fingerprints=wanted)
@@ -102,7 +108,7 @@ def test_contract_writes_and_deletes_invalidate_cached_fingerprints(db) -> None:
         (json.dumps(_contract("c")),),
     )
     assert 1 not in _cached(db)
-    wanted = {fingerprint(_contract("c"))}
+    wanted = {_closure("c")}
     [match] = candidates_locked(db, "p", fresh_only=False, contract_fingerprints=wanted)
     assert match.evidence["work_item_id"] == 1
 
@@ -140,7 +146,7 @@ def test_contract_changed_after_hashing_is_not_cached(db) -> None:
 
 def test_lookup_is_limited_to_the_project(db) -> None:
     _insert(db, 4, "a", "fresh", project="other")
-    wanted = {fingerprint(_contract("a"))}
+    wanted = {_closure("a")}
     computed: dict = {}
     found = candidates_locked(
         db, "p", fresh_only=False, contract_fingerprints=wanted, computed=computed
@@ -241,3 +247,27 @@ def test_publish_warms_fingerprints_with_the_installation_environment(
         registry, tmp_path, {"environment": str(python.parents[1])}
     )
     assert "exit status 3" in capsys.readouterr().err
+
+
+def test_replay_narrows_precompiled_contracts_with_the_specifications():
+    from nro.orchestration.branch_reconciliation import narrow_payload
+
+    payload = {
+        "terminals": ["a", "b"],
+        "specifications": [
+            {"key": "root", "dependencies": []},
+            {"key": "a", "dependencies": ["root"]},
+            {"key": "b", "dependencies": ["root"]},
+        ],
+        "contracts": {"root": {"r": 1}, "a": {"a": 1}, "b": {"b": 1}},
+    }
+
+    # Target "b" finished, so only "a" remains active. Resolution rejects
+    # contracts that cover more than the narrowed graph.
+    narrowed = narrow_payload(payload, {"a"})
+
+    assert narrowed["terminals"] == ["a"]
+    assert [spec["key"] for spec in narrowed["specifications"]] == ["a", "root"]
+    assert narrowed["contracts"] == {"a": {"a": 1}, "root": {"r": 1}}
+    assert payload["contracts"] == {"root": {"r": 1}, "a": {"a": 1}, "b": {"b": 1}}
+    assert narrow_payload({**payload, "contracts": None}, {"a"})["contracts"] is None

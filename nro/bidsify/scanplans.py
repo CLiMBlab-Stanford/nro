@@ -243,6 +243,8 @@ def drive_files(url: str, *, credential_env: str | None = None) -> tuple[ScanPla
                     .list(
                         q=f"'{folder}' in parents and trashed = false",
                         fields="nextPageToken,files(id,name,mimeType,modifiedTime,md5Checksum)",
+                        supportsAllDrives=True,
+                        includeItemsFromAllDrives=True,
                         pageToken=token,
                         pageSize=1000,
                     )
@@ -318,7 +320,10 @@ def materialize_scanplan(config: dict, candidate: ScanPlanFile) -> Iterator[Path
                 )
                 target = target.with_suffix(extension)
             else:
-                request = service.files().get_media(fileId=candidate.id)
+                request = service.files().get_media(
+                    fileId=candidate.id,
+                    supportsAllDrives=True,
+                )
             with target.open("wb") as stream:
                 downloader = MediaIoBaseDownload(stream, request)
                 done = False
@@ -406,7 +411,17 @@ def _prepared_type(item: dict) -> AcquisitionType:
 
 
 def _prepared_rows(acquisitions: Sequence[dict]) -> list[tuple[int, dict, AcquisitionType]]:
-    indexed = list(enumerate(acquisitions))
+    groups = {}
+    for index, item in enumerate(acquisitions):
+        groups.setdefault(item.get("source_id", item["id"]), []).append((index, item))
+    indexed = []
+    for source_id, outputs in groups.items():
+        index, representative = next(
+            ((index, item) for index, item in outputs if item.get("datatype") != "ignore"),
+            outputs[0],
+        )
+        representative = {**representative, "id": source_id}
+        indexed.append((index, representative))
 
     def order(value):
         index, item = value
@@ -532,12 +547,12 @@ def apply_scanplan(record: dict) -> dict:
     selected["alignment"] = alignment
     if not alignment["complete"]:
         return record
-    by_id = {
+    by_source_id = {
         row["acquisition_id"]: plan_row
         for row, plan_row in zip(alignment["rows"], selected["plan"]["rows"])
     }
     for item in record["acquisitions"]:
-        row = by_id[item["id"]]
+        row = by_source_id[item.get("source_id", item["id"])]
         item["scanplan_ordinal"] = row["ordinal"]
         item["scanplan_include"] = row["include"]
         if row.get("task") is not None:

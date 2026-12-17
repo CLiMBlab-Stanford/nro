@@ -125,7 +125,7 @@ button:hover { border-color: var(--accent); }
 .layer header { display: flex; align-items: center; gap: 6px; }
 .layer .name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
 .layer .remove { border: none; background: none; font-size: 16px; padding: 0 4px; }
-.layer .hint { margin: 0; color: var(--muted); }
+.layer .hint { margin: 0; color: var(--muted); white-space: pre-line; }
 .layer .hint:empty { display: none; }
 .layer .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .layer.loading { opacity: 0.6; }
@@ -136,6 +136,11 @@ dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 main { flex: 1; position: relative; min-width: 0; }
 canvas { display: block; width: 100%; height: 100%; }
+
+#brain-labels { position: absolute; inset: 0; pointer-events: none; }
+.brain-label { position: absolute; color: var(--text); font-weight: 600; }
+.note { margin: 0; color: var(--muted); }
+.note:empty { display: none; }
 
 #expand { position: absolute; top: 10px; left: 10px; }
 

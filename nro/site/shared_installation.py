@@ -142,7 +142,8 @@ def _quiesce_service(
         allow_changed_checkout=True,
     )
     _wait_for_scheduler_shutdown(control)
-    _cancel_orphaned_scheduler_requests(registry)
+    # The caller cancels orphaned requests: the registry may still have the
+    # previous release's schema, which this release opens only after migrating.
     return summary, progress
 
 
@@ -223,12 +224,12 @@ def prepare_pool(
         )
 
     stored_schema = registry.stored_schema_version()
-    if summary is None and stored_schema == SCHEMA_VERSION:
-        # A crashed or cancelled controller cannot finish its durable transport
-        # records. Reconcile them before a one-shot maintenance coordinator can
-        # mistake those records for work that should be resumed. A registry
-        # with an older schema is reconciled after its migration below, since
-        # this release cannot open it before then.
+    if stored_schema == SCHEMA_VERSION:
+        # A stopped, crashed or cancelled controller cannot finish its durable
+        # transport records. Reconcile them before a one-shot maintenance
+        # coordinator can mistake those records for work that should be
+        # resumed. A registry with an older schema is reconciled after its
+        # migration below, since this release cannot open it before then.
         _cancel_orphaned_scheduler_requests(registry)
     if stored_schema != SCHEMA_VERSION:
         if not update_schema:
@@ -266,8 +267,8 @@ def prepare_pool(
                 registry.confirm_worker_shutdown(row["id"] for row in stopped["worker_rows"])
                 for submission in activity["submissions"]:
                     registry.update_submission(submission["id"], state="cancelled")
+            _cancel_orphaned_scheduler_requests(registry)
             if summary is None:
-                _cancel_orphaned_scheduler_requests(registry)
                 if stopped is not None:
                     # Only a repair stop in this run sets the repair barrier. With
                     # no pool to stop, an earlier interrupted maintenance run may
@@ -418,8 +419,21 @@ def _warm_fingerprints_in_environment(
         )
 
 
-def publish(checkout: Path, registry: Registry, *, installation: dict | None = None) -> dict:
-    """Publish a validated environment and scheduler binding under the maintenance barrier."""
+def publish(
+    checkout: Path,
+    registry: Registry,
+    *,
+    installation: dict | None = None,
+    after_activate: Callable[[dict], None] | None = None,
+) -> dict:
+    """Publish a validated environment and scheduler binding under the maintenance barrier.
+
+    ``after_activate`` marks a live upgrade: the running scheduler keeps the
+    registry, so publication neither opens it nor needs the maintenance
+    barrier, and the callback reloads the scheduler once the binding is
+    written. If the callback raises, the previous record and binding are
+    restored.
+    """
     checkout = Path(checkout).expanduser().resolve()
     tagged_source(checkout)
     branches = BranchStore(registry.paths.control)
@@ -447,15 +461,21 @@ def publish(checkout: Path, registry: Registry, *, installation: dict | None = N
     binding_path = implementation_path(registry.paths.control)
     previous_record = record_path.read_bytes() if record_path.is_file() else None
     previous_binding = binding_path.read_bytes() if binding_path.is_file() else None
-    _warm_fingerprints_in_environment(registry, checkout, installation)
+    live = after_activate is not None
+    if not live:
+        # The live scheduler owns the registry; it fills the cache after reloading.
+        _warm_fingerprints_in_environment(registry, checkout, installation)
     try:
         implementation = activate(
             registry,
             checkout,
-            installation_maintenance=True,
+            installation_maintenance=not live,
+            live=live,
             installation=installation,
             installation_path=record_path,
         )
+        if after_activate is not None:
+            after_activate(implementation)
     except BaseException:
         if previous_record is None:
             record_path.unlink(missing_ok=True)
@@ -467,3 +487,137 @@ def publish(checkout: Path, registry: Registry, *, installation: dict | None = N
             atomic_write_text(binding_path, previous_binding.decode("utf-8"), durable=True)
         raise
     return {"release": release, "implementation": implementation}
+
+
+def live_upgrade_blocker(registry: Registry, *, checkout: Path) -> str | None:
+    """Return why the live scheduler cannot reload into this release, if anything.
+
+    The running scheduler owns the registry, so its schema versions come from
+    ``scheduler_info`` instead of the database.
+    """
+    from nro.orchestration.branch_registry import SCHEMA_VERSION as BRANCH_SCHEMA_VERSION
+    from nro.orchestration.registry_schema import SCHEMA, SCHEMA_VERSION
+    from nro.orchestration.scheduler_bus import read_active
+    from nro.orchestration.scheduler_client import SchedulerError, service_info
+    from nro.orchestration.worker_protocol import WORKER_PROTOCOL
+
+    control = registry.paths.control
+    if read_active(control) is None:
+        return "no scheduler is active"
+    try:
+        info = service_info(control, registry.paths.bids_root, checkout=checkout)
+    except (SchedulerError, OSError, ValueError) as error:
+        return f"the running scheduler cannot report its release ({error})"
+    if not isinstance(info, dict) or "schema_version" not in info:
+        return "the running scheduler predates live upgrades"
+    running = int(info["schema_version"])
+    if running > SCHEMA_VERSION or (running != SCHEMA_VERSION and not SCHEMA.supports(running)):
+        return f"the registry schema cannot change from {running} to {SCHEMA_VERSION} live"
+    if int(info["branch_schema_version"]) != BRANCH_SCHEMA_VERSION:
+        return "the scientific registry schema changes"
+    if int(info["worker_protocol"]) < WORKER_PROTOCOL - 1:
+        return "the worker protocol changes by more than one version"
+    return None
+
+
+def reload_live_scheduler(
+    registry: Registry,
+    *,
+    checkout: Path,
+    source_digest: str,
+    poll_interval: float = 1.0,
+) -> dict:
+    """Reload the active scheduler into ``source_digest`` and wait for it to serve.
+
+    The wait has no deadline: it lasts while the scheduler keeps its lease
+    fresh, however long its current work or a migration takes. A request that
+    times out while the lease is live counts as busy, not failed. Raises RuntimeError when the
+    scheduler restores the previous release or stops; the caller then
+    restores the previous binding.
+    Once the reloaded scheduler has migrated the registry, the new binding
+    must stay, so a failure is reported as a warning instead.
+    """
+    from nro.orchestration.control_paths import ControlPaths
+    from nro.orchestration.scheduler_bus import read_active
+    from nro.orchestration.scheduler_client import reload_service
+
+    control = registry.paths.control
+    bids_root = registry.paths.bids_root
+    before = read_active(control)
+    if before is None:
+        raise RuntimeError("No scheduler is active to reload")
+    reload_service(control, bids_root, checkout=checkout)
+    print("Reloading the shared scheduler into the new release...", flush=True)
+    service = ControlPaths(control).service
+    migrated = service / f"reload-migrated-{before['token']}.json"
+    try:
+        return _await_reload(
+            control,
+            bids_root,
+            checkout=checkout,
+            source_digest=source_digest,
+            failure=service / f"reload-failed-{before['token']}.json",
+            poll_interval=poll_interval,
+        )
+    except RuntimeError as error:
+        if not migrated.is_file():
+            raise
+        # Only the new release can read the migrated registry, so the binding
+        # stays; a replacement scheduler starts from it.
+        print(
+            f"WARNING: {error}. The registry was already migrated, so the new release "
+            "stays installed and a replacement scheduler will start from it.",
+            flush=True,
+        )
+        return {"source_digest": source_digest, "replacement": True}
+    finally:
+        migrated.unlink(missing_ok=True)
+
+
+def _await_reload(
+    control: Path,
+    bids_root: Path,
+    *,
+    checkout: Path,
+    source_digest: str,
+    failure: Path,
+    poll_interval: float,
+) -> dict:
+    """Poll until the scheduler serves ``source_digest`` or reports a failure."""
+    from nro.orchestration.errors import SchedulerError
+    from nro.orchestration.scheduler_bus import read_active, reloading
+    from nro.orchestration.scheduler_client import service_info
+
+    reported = None
+    busy_reported = False
+    while True:
+        time.sleep(poll_interval)
+        if failure.is_file():
+            detail = json.loads(failure.read_text()).get("error", "unknown error")
+            failure.unlink(missing_ok=True)
+            raise RuntimeError(f"The scheduler could not start the new release: {detail}")
+        active = read_active(control)
+        if active is None:
+            raise RuntimeError("The scheduler stopped during its reload")
+        phase = reloading(control)
+        if phase:
+            if phase["phase"] != reported:
+                reported = phase["phase"]
+                print(f"  {reported}...", flush=True)
+            continue
+        try:
+            info = service_info(control, bids_root, checkout=checkout)
+        except SchedulerError:
+            # The previous release finishes its current pass before it marks the
+            # lease as reloading, and a long pass outlasts one request. The live
+            # lease shows it is still working, so keep waiting.
+            if not busy_reported:
+                busy_reported = True
+                print("  Waiting for the scheduler to finish its current work...", flush=True)
+            continue
+        if info.get("source_digest") == source_digest:
+            print("The shared scheduler now runs the new release.", flush=True)
+            return info
+        if reported is not None:
+            raise RuntimeError("The scheduler came back on another release")
+        # The old process may answer before it marks its lease as reloading.

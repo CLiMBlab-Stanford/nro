@@ -41,6 +41,7 @@ def test_code_defines_the_canonical_system_vocabulary() -> None:
         "fcgradients",
         "contrasts",
         "froi",
+        "isc",
     )
     assert CONFIGURATION_CLASSES == MODULES == MODULE_NAMES
     assert tuple(descriptor.name for descriptor in BUILTIN_MODULES) == MODULES

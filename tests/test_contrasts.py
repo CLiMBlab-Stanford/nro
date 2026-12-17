@@ -1099,7 +1099,7 @@ def test_event_transforms_and_hrf_are_source_aware():
 def test_model_yaml_rejects_wrong_ownership(field):
     from nro.modules.contrasts.task_models import validate_task_model
 
-    with pytest.raises(ValueError, match="Unsupported first-level model"):
+    with pytest.raises(ValueError, match="Unsupported contrasts definition"):
         validate_task_model({**load_task_model("langlocSN/main"), field: "anything"})
 
 
@@ -1242,7 +1242,7 @@ def test_public_adoption_checks_scientific_model_not_set(tmp_path):
     row["artifact_contract_json"] = json.dumps(
         {"processing": {"task_model": scientific_model(source)}}
     )
-    with pytest.raises(_PublicDerivativeContractMismatch, match="contrasts model differs"):
+    with pytest.raises(_PublicDerivativeContractMismatch, match="contrasts definition differs"):
         _public_derivative_completion(row)
 
 
@@ -1254,7 +1254,7 @@ def test_invalid_unselected_development_model_does_not_block_main(task_store):
     path = task_store / "contrasts/langlocSN/dev.yml"
     path.write_text(yaml.safe_dump({"model_set": "dev", "not_implemented_yet": True}))
     assert set(select_models()) == {"langlocSN/main"}
-    with pytest.raises(ValueError, match="Unsupported first-level model"):
+    with pytest.raises(ValueError, match="Unsupported contrasts definition"):
         select_models(model_sets=("dev",))
 
 

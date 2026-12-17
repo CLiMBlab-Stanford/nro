@@ -21,7 +21,7 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 
 from nro.viz import data
 from nro.viz.catalog import HEMISPHERES, Catalogs
@@ -72,6 +72,7 @@ class VizServer(ThreadingHTTPServer):
         self.catalogs = catalogs
         self.token = token
         self.correlation = data.SeedCorrelation(cache_bytes)
+        self.intersubject = data.IntersubjectSeeds()
         self.restart = restart
         self._viewers: dict[str, object] = {}
 
@@ -126,7 +127,7 @@ class VizHandler(BaseHTTPRequestHandler):
             if method == "POST":
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
             if method == "GET" and url.path == "/" and "token" in query:
-                self._login(query)
+                self._login(query, url.query)
                 return
             self._authorize()
             if method == "POST":
@@ -146,10 +147,11 @@ class VizHandler(BaseHTTPRequestHandler):
                 status=HTTPStatus.INTERNAL_SERVER_ERROR,
             )
 
-    def _login(self, query: dict[str, str]) -> None:
+    def _login(self, query: dict[str, str], raw: str) -> None:
         if not hmac.compare_digest(query["token"], self.server.token):
             raise RequestError(HTTPStatus.FORBIDDEN, "Invalid access token")
-        remaining = {key: value for key, value in query.items() if key != "token"}
+        # Keep repeated parameters, such as several participants.
+        remaining = [(key, value) for key, value in parse_qsl(raw) if key != "token"]
         self.send_response(HTTPStatus.SEE_OTHER)
         self.send_header("Location", "/" + (f"?{urlencode(remaining)}" if remaining else ""))
         self.send_header(
@@ -242,8 +244,32 @@ class VizHandler(BaseHTTPRequestHandler):
                 raise RequestError(HTTPStatus.BAD_REQUEST, f"Unknown hemisphere {hemisphere!r}")
             values = self.server.correlation.correlate(layer, hemisphere, int(query["vertex"]))
             self._values(values, layer.vertex_counts)
+        elif path == "/api/intersubject":
+            source, target = self._factor(query["source"]), self._factor(query["target"])
+            hemisphere = query["hemi"]
+            if hemisphere not in HEMISPHERES:
+                raise RequestError(HTTPStatus.BAD_REQUEST, f"Unknown hemisphere {hemisphere!r}")
+            values, report = self.server.intersubject.correlate(
+                source, target, hemisphere, int(query["vertex"])
+            )
+            body, sizes = data.concatenated(values, target.vertex_counts)
+            self._binary(
+                body,
+                {
+                    "X-Counts": json.dumps(sizes, separators=(",", ":")),
+                    "X-Pairing": json.dumps(_brief(report), separators=(",", ":")),
+                },
+            )
         else:
             raise RequestError(HTTPStatus.NOT_FOUND, f"Unknown path {path}")
+
+    def _factor(self, identifier: str):
+        layer = self.server.catalogs.layer(identifier)
+        if not layer.intersubject:
+            raise RequestError(
+                HTTPStatus.BAD_REQUEST, f"{layer.label} is not an isc spatial factor"
+            )
+        return layer
 
     def _action(self, path: str, query: dict[str, str]) -> None:
         if path == "/api/refresh":
@@ -342,6 +368,15 @@ class VizHandler(BaseHTTPRequestHandler):
             self.send_header(key, str(value))
         self.end_headers()
         self.wfile.write(body)
+
+
+def _brief(report: dict[str, object], limit: int = 20) -> dict[str, object]:
+    """Shorten a pairing report so it fits in a response header."""
+    return {
+        **report,
+        "paired": list(report["paired"])[:limit],
+        "skipped": list(report["skipped"])[:limit],
+    }
 
 
 def new_token() -> str:

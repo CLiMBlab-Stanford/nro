@@ -469,6 +469,101 @@ def test_fcgradients_depend_on_dynconn_and_anatomy(tmp_path: Path, space: str) -
     }
 
 
+def _isc_subject(tmp_path: Path, monkeypatch, definitions: dict[str, str]) -> Path:
+    bids = tmp_path / "bids"
+    subject = bids / "demo" / "sub-01"
+    _write(subject / "anat" / "sub-01_T1w.nii.gz")
+    for task in ("movie", "story", "rest"):
+        _write(subject / "func" / f"sub-01_task-{task}_run-1_bold.nii.gz")
+        _write(subject / "func" / f"sub-01_task-{task}_run-1_bold.json", "{}")
+    _write(subject / "func" / "sub-01_task-movie_run-1_events.tsv", "onset\tduration\n0\t1\n")
+    store = tmp_path / "definitions" / "isc"
+    for name, text in definitions.items():
+        _write(store / f"{name}.yml", text)
+    monkeypatch.setattr("nro.modules.isc.definitions.definitions_roots", lambda: (store.parent,))
+    return bids
+
+
+def _isc_items(bids: Path, **selection) -> dict[str, list]:
+    workflow = ConfigStore().resolve("main")
+    registry = Registry.for_project("demo", bids_root=bids)
+    registered = registry.register_workflow(workflow)
+    work_items = build_subject_work_items(
+        project="demo",
+        participant="01",
+        module="isc",
+        workflow=workflow,
+        registered=registered,
+        registry=registry,
+        bids_root=bids,
+        spaces=("fsnative",),
+        smoothing_levels=(2,),
+        **selection,
+    )
+    by_module: dict[str, list] = {}
+    for item in work_items:
+        by_module.setdefault(item.module, []).append(item)
+    return by_module
+
+
+def test_isc_reads_cleaned_runs_of_each_definitions_tasks(tmp_path: Path, monkeypatch) -> None:
+    bids = _isc_subject(
+        tmp_path,
+        monkeypatch,
+        {
+            "movie": "isc_set: main\ntasks: [movie]\n",
+            "story": "isc_set: [main]\ntasks: [story, absent]\nstimulus_columns: [stim_id]\n",
+            "pilot": "isc_set: pilot\ntasks: [rest]\n",
+        },
+    )
+
+    by_module = _isc_items(bids)
+
+    assert set(by_module) == {"anat", "func", "clean", "isc"}
+    assert sorted(item.entities["task"] for item in by_module["clean"]) == ["movie", "story"]
+    isc = {item.entities["isc"]: item for item in by_module["isc"]}
+    assert set(isc) == {"movie", "story"}
+    movie = isc["movie"]
+    assert movie.entities == {"isc": "movie", "space": "fsnative", "smoothing": "2"}
+    assert movie.dependencies == tuple(
+        item.key for item in by_module["clean"] if item.entities["task"] == "movie"
+    )
+    assert "sub-01_task-movie_run-1_events.tsv" in {path.name for path in movie.input_paths}
+    assert not any("task-story" in path.name for path in movie.input_paths)
+    assert {path.name for path in movie.expected_outputs} == {
+        "sub-01_isc-movie_space-fsnative_smoothing-2mm_desc-isc_manifest.yaml",
+        "sub-01_isc-movie_space-fsnative_smoothing-2mm_desc-iscIndex_manifest.json",
+    }
+    assert all(path.parent.name == "isc-movie" for path in movie.expected_outputs)
+    assert movie.command[2] == "nro.modules.isc"
+    assert "--isc" in movie.command and "movie" in movie.command
+    command = list(isc["story"].command)
+    story = json.loads(command[command.index("--definition") + 1])
+    assert story["stimulus_columns"] == ["stim_id"] and "isc_set" not in story
+
+
+def test_isc_selects_definitions_by_name_and_set(tmp_path: Path, monkeypatch) -> None:
+    bids = _isc_subject(
+        tmp_path,
+        monkeypatch,
+        {"movie": "isc_set: main\ntasks: [movie]\n", "pilot": "isc_set: pilot\ntasks: [rest]\n"},
+    )
+
+    assert {item.entities["isc"] for item in _isc_items(bids, isc=("pilot",))["isc"]} == {"pilot"}
+    assert {item.entities["isc"] for item in _isc_items(bids, isc_sets=("pilot",))["isc"]} == {
+        "pilot"
+    }
+    with pytest.raises(ValueError, match="Unknown isc definition"):
+        _isc_items(bids, isc=("missing",))
+
+
+def test_isc_without_selected_definitions_is_rejected(tmp_path: Path, monkeypatch) -> None:
+    bids = _isc_subject(tmp_path, monkeypatch, {"pilot": "isc_set: pilot\ntasks: [rest]\n"})
+
+    with pytest.raises(ValueError, match="isc"):
+        _isc_items(bids)
+
+
 def test_planner_can_reproduce_one_exact_registered_target(branch_registry, tmp_path):
     complete = _plan_modules(branch_registry, tmp_path, ("clean",))
     target = next(

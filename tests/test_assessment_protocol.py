@@ -339,6 +339,45 @@ def test_assessment_can_advance_contract_schema(graph):
     )
 
 
+@pytest.mark.parametrize("declared", (True, False))
+def test_assessment_drops_only_inputs_a_migration_retires(graph, monkeypatch, declared):
+    from nro.orchestration import contract_migrations
+
+    registry, _, ids = graph
+    retired = "/snapshot/nro/modules/anat/resources/reference.nii.gz"
+    with registry.connection(write=True) as db:
+        contract = json.loads(
+            db.execute(
+                "SELECT artifact_contract_json FROM work_item_payloads WHERE work_item_id=?",
+                (ids["root"],),
+            ).fetchone()[0]
+        )
+        stored = {**contract, "inputs": [*contract["inputs"], retired]}
+        db.execute(
+            "UPDATE work_item_payloads SET artifact_contract_json=? WHERE work_item_id=?",
+            (json.dumps(stored), ids["root"]),
+        )
+    monkeypatch.setattr(
+        contract_migrations,
+        "retired_input",
+        lambda module, path: declared and module == "anat" and path == retired,
+    )
+    snapshot = capture_assessment(registry, work_item_ids=[ids["root"]])
+    value = manifests.evaluate_assessment(snapshot).as_dict()
+    value["updates"][0]["contract"] = {
+        **contract,
+        "contract_schema": contract["contract_schema"] + 1,
+    }
+
+    if declared:
+        apply_assessment(registry, snapshot, AssessmentReport.from_dict(value))
+        row = next(row for row in registry.work_item_rows() if row["id"] == ids["root"])
+        assert retired not in json.loads(row["artifact_contract_json"])["inputs"]
+    else:
+        with pytest.raises(ValueError, match="cannot change"):
+            apply_assessment(registry, snapshot, AssessmentReport.from_dict(value))
+
+
 def test_equivalent_parent_contract_migration_preserves_descendant_freshness(graph):
     registry, _, ids = graph
     with registry.connection(write=True) as db:

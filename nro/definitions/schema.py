@@ -409,6 +409,25 @@ SCHEMAS = {
         "spatial_block_size": EXEC_COUNT,
         "overwrite": EXEC_BOOL,
     },
+    "isc": {
+        "markup": OPTIONAL_TEXT,
+        "overwrite": EXEC_BOOL,
+        "weighting": enum("precision", "equal"),
+        "low_rank_options": {
+            "dimensions": COUNT,
+            "oversampling": NONNEGATIVE_INT,
+            "power_iterations": NONNEGATIVE_INT,
+        },
+        "inclusion": {
+            "minimum_retained_frames": Field("int", minimum=2),
+            "minimum_retained_fraction": FRACTION,
+            "minimum_residual_design_dof": NONNEGATIVE_INT,
+            "minimum_participation_effective_rank": NONNEGATIVE,
+            "maximum_dominant_temporal_variance_fraction": FRACTION,
+            "minimum_usable_runs": COUNT,
+            "minimum_aggregate_retained_frames": Field("int", minimum=2),
+        },
+    },
     "fcgradients": {
         "markup": OPTIONAL_TEXT,
         "overwrite": EXEC_BOOL,
@@ -442,6 +461,7 @@ RUNTIME_FIELDS = {
     "networks": {"anat_directory": TEXT, "source_directory": TEXT},
     "fcgradients": {"anat_directory": TEXT, "dynconn_directory": TEXT},
     "froi": {"anat_directory": TEXT, "contrasts_directory": TEXT, "networks_directory": TEXT},
+    "isc": {"anat_directory": TEXT, "clean_directory": TEXT},
 }
 
 
@@ -559,7 +579,7 @@ def scientific_values(kind: str, values: dict) -> dict:
         return result
 
     schema = SCHEMAS[kind]
-    if kind in {"dynconn", "microparcellation", "networks", "fcgradients"}:
+    if kind in {"dynconn", "microparcellation", "networks", "fcgradients", "isc"}:
         schema = {
             **schema,
             "output": {"overwrite": EXEC_BOOL, "work_directory": Field("str", execution=True)},

@@ -12,9 +12,10 @@ import numpy as np
 import pytest
 
 from nro.bidsify.config import identifier, load_config
+from nro.bidsify.errors import BidsificationError
 from nro.bidsify.images import extract, sanitize_image, secure_directory
 from nro.bidsify.publication import approval_snapshot, inventory, publish
-from nro.bidsify.review import compatible, validate_events
+from nro.bidsify.review import compatible, compatible_sbref, validate_events
 from nro.bidsify.stages import convert, run_stage
 from nro.bidsify.store import IngestionStore
 from nro.orchestration.registry import Registry
@@ -318,8 +319,9 @@ def test_image_preparation_does_not_require_identity(ingestion, monkeypatch):
     )
     prepared = []
 
-    def prepare(record, item, helpers, source):
+    def prepare(record, items, helpers, source):
         assert record["participant"] is None and record["session"] is None
+        item = items[0]
         path = helpers / item["id"]
         path.mkdir(parents=True)
         (path / ".prepared.json").write_text("{}")
@@ -333,10 +335,11 @@ def test_image_preparation_does_not_require_identity(ingestion, monkeypatch):
                 "source": "dcm2niix",
                 "reason": "accepted metadata-derived image type",
             },
+            metadata={"_shape": [2, 2, 2]},
         )
-        return {"_shape": [2, 2, 2]}
+        return items
 
-    monkeypatch.setattr(stages, "prepare_image", prepare)
+    monkeypatch.setattr(stages, "prepare_images", prepare)
     result = run_stage(row, registry, source=object())
     assert prepared
     assert result["state"] == "needs_input" and result["stage"] == "convert"
@@ -597,6 +600,33 @@ def test_explicit_reference_compatibility():
     assert not compatible(a, b, opposite=True)
 
 
+def test_sbref_compatibility_allows_different_or_missing_readout_time():
+    metadata = {
+        "PhaseEncodingDirection": "j",
+        "TotalReadoutTime": 0.07006,
+        "_shape": [2, 2, 2, 10],
+        "_affine": np.eye(4).tolist(),
+    }
+    bold = {"metadata": metadata}
+    sbref = {"metadata": {**metadata, "TotalReadoutTime": 0.06716, "_shape": [2, 2, 2]}}
+
+    assert compatible_sbref(bold, sbref)
+    sbref["metadata"].pop("TotalReadoutTime")
+    assert compatible_sbref(bold, sbref)
+
+
+def test_sbref_compatibility_still_requires_matching_encoding_and_geometry():
+    metadata = {
+        "PhaseEncodingDirection": "j",
+        "_shape": [2, 2, 2],
+        "_affine": np.eye(4).tolist(),
+    }
+    bold = {"metadata": metadata}
+
+    assert not compatible_sbref(bold, {"metadata": {**metadata, "PhaseEncodingDirection": "j-"}})
+    assert not compatible_sbref(bold, {"metadata": {**metadata, "_shape": [3, 2, 2]}})
+
+
 def test_status_lists_pending_without_flywheel(ingestion, capsys):
     from nro.bin.status import main
 
@@ -622,7 +652,11 @@ def test_inspect_is_metadata_only(ingestion):
 def test_real_dcm2bids_organizes_sanitized_nifti(ingestion, monkeypatch, pending):
     pytest.importorskip("dcm2bids")
     registry, store, row = ingestion
-    row["config"]["validator"] = ["true"]
+
+    def validate(arguments):
+        assert not (Path(arguments[-1]) / "tmp_dcm2bids").exists()
+
+    monkeypatch.setattr("nro.bidsify.stages.command", validate)
     if pending:
         row = pending_request(store, row["config"])
     row["stage"] = "convert"
@@ -660,6 +694,7 @@ def test_real_dcm2bids_organizes_sanitized_nifti(ingestion, monkeypatch, pending
     result = convert(row)
     assert result["state"] == "awaiting_approval"
     assert any(name.endswith("_bold.nii.gz") for name in result["output_hashes"])
+    assert not (Path(row["config"]["staging"]) / row["id"] / "bids" / "tmp_dcm2bids").exists()
     assert not (registry.paths.bids_root / "demo").exists()
     if pending:
         row.update(result)
@@ -678,6 +713,50 @@ def test_real_dcm2bids_organizes_sanitized_nifti(ingestion, monkeypatch, pending
         assert target == registry.paths.bids_root / "demo/sub-t20/ses-ex123"
         assert inventory(target) == result["output_hashes"]
         assert not list(registry.paths.bids_root.rglob("*None*"))
+
+
+def test_real_dcm2bids_preserves_inferred_echo_entities(ingestion):
+    pytest.importorskip("dcm2bids")
+    registry, _, row = ingestion
+    row["config"]["validator"] = ["true"]
+    row["stage"] = "convert"
+    row["acquisitions"] = []
+    for echo, echo_time in ((1, 0.0148), (2, 0.03972), (3, 0.06464)):
+        item = {
+            "id": f"a-output-{echo}",
+            "source_id": "a",
+            "helper": f"a/output-{echo}",
+            "datatype": "func",
+            "suffix": "bold",
+            "confirmed": True,
+            "entities": {"task": "rest", "run": "01", "echo": str(echo)},
+            "entities_confirmed": True,
+            "events": None,
+            "sbref": None,
+            "fieldmaps": [],
+            "metadata": {
+                "RepetitionTime": 2,
+                "EchoTime": echo_time,
+                "_shape": [2, 2, 2, 4],
+            },
+        }
+        row["acquisitions"].append(item)
+        helper = Path(row["config"]["staging"]) / row["id"] / "helpers" / item["helper"]
+        helper.mkdir(parents=True)
+        nib.save(
+            nib.Nifti1Image(np.ones((2, 2, 2, 4), np.float32), np.eye(4)),
+            helper / "image.nii.gz",
+        )
+        (helper / "image.json").write_text(
+            json.dumps({"RepetitionTime": 2, "EchoTime": echo_time, "SeriesNumber": 1})
+        )
+
+    result = convert(row)
+
+    assert result["state"] == "awaiting_approval"
+    assert {name for name in result["output_hashes"] if name.endswith("_bold.nii.gz")} == {
+        f"func/sub-01_ses-01_task-rest_run-01_echo-{echo}_bold.nii.gz" for echo in (1, 2, 3)
+    }
 
 
 def test_raw_anatomy_never_reaches_shared_staging(ingestion, monkeypatch, tmp_path):
@@ -740,6 +819,188 @@ def test_raw_anatomy_never_reaches_shared_staging(ingestion, monkeypatch, tmp_pa
     assert not (raw_root / "a").exists()
     assert np.all(np.asanyarray(nib.load(shared / "a/image.nii.gz").dataobj) == 2)
     assert list(shared.rglob("*.dcm")) == []
+
+
+def prepare_synthetic_outputs(ingestion, monkeypatch, tmp_path, metadata):
+    pytest.importorskip("pydicom")
+    import pydicom
+
+    from nro.bidsify import images
+
+    _, _, row = ingestion
+    raw_root = tmp_path / "raw-multiple"
+    monkeypatch.setattr(images, "temporary_raw", lambda _: raw_root)
+    monkeypatch.setattr(
+        pydicom, "dcmread", lambda *_args, **_kwargs: SimpleNamespace(Modality="MR")
+    )
+    item = {
+        "id": "a",
+        "acquisition": "a",
+        "file_token": "hash",
+        "bytes": 3,
+        "datatype": None,
+        "suffix": None,
+        "source_revision": {},
+        "confirmed": False,
+        "entities": {},
+        "entities_confirmed": False,
+        "events": None,
+    }
+
+    def download(_, path):
+        path.write_bytes(b"raw")
+
+    def execute(argv, **_kwargs):
+        output = Path(argv[argv.index("-o") + 1])
+        for index, sidecar in enumerate(metadata, 1):
+            name = output / f"converted_{index}.nii.gz"
+            nib.save(
+                nib.Nifti1Image(np.ones((2, 2, 2, 4), np.float32), np.eye(4)),
+                name,
+            )
+            name.with_name(name.name[:-7] + ".json").write_text(json.dumps(sidecar))
+
+    monkeypatch.setattr(images, "command", execute)
+    prepared = images.prepare_images(
+        row,
+        [item],
+        tmp_path / "shared",
+        SimpleNamespace(download=download),
+    )
+    return row, prepared, tmp_path / "shared"
+
+
+def test_multiple_echoes_become_distinct_prepared_outputs(ingestion, monkeypatch, tmp_path):
+    metadata = [
+        {
+            "BidsGuess": ["func", "_task-rest_bold"],
+            "EchoNumber": echo,
+            "EchoTime": echo_time,
+            "ImageType": ["ORIGINAL", "PRIMARY", "MAGNITUDE"],
+            "SeriesNumber": 16,
+        }
+        for echo, echo_time in ((1, 0.0148), (2, 0.03972), (3, 0.06464))
+    ]
+
+    _, prepared, shared = prepare_synthetic_outputs(ingestion, monkeypatch, tmp_path, metadata)
+
+    assert [item["entities"] for item in prepared] == [
+        {"echo": "1"},
+        {"echo": "2"},
+        {"echo": "3"},
+    ]
+    assert len({item["id"] for item in prepared}) == 3
+    assert len({item["helper"] for item in prepared}) == 3
+    assert [item["metadata"]["EchoTime"] for item in prepared] == [
+        0.0148,
+        0.03972,
+        0.06464,
+    ]
+    assert all((shared / item["helper"] / "image.nii.gz").is_file() for item in prepared)
+
+
+def test_complex_components_receive_part_entities(ingestion, monkeypatch, tmp_path):
+    metadata = [
+        {
+            "BidsGuess": ["func", "_task-rest_bold"],
+            "ComplexImageComponent": component,
+            "SeriesNumber": 2,
+        }
+        for component in ("MAGNITUDE", "PHASE")
+    ]
+
+    _, prepared, _ = prepare_synthetic_outputs(ingestion, monkeypatch, tmp_path, metadata)
+
+    assert [item["entities"] for item in prepared] == [
+        {"part": "mag"},
+        {"part": "phase"},
+    ]
+
+
+def test_echo_time_order_and_complex_components_can_define_combined_entities():
+    from nro.bidsify.images import _output_entities
+
+    metadata = [
+        {"EchoTime": echo_time, "ComplexImageComponent": component}
+        for echo_time, component in (
+            (0.01, "MAGNITUDE"),
+            (0.01, "PHASE"),
+            (0.02, "MAGNITUDE"),
+            (0.02, "PHASE"),
+        )
+    ]
+
+    assert _output_entities(metadata) == [
+        {"echo": "1", "part": "mag"},
+        {"echo": "1", "part": "phase"},
+        {"echo": "2", "part": "mag"},
+        {"echo": "2", "part": "phase"},
+    ]
+
+
+def test_multiple_output_checkpoint_avoids_reconversion(ingestion, monkeypatch, tmp_path):
+    from nro.bidsify import images
+
+    metadata = [
+        {
+            "BidsGuess": ["func", "_task-rest_bold"],
+            "EchoNumbers": echo,
+            "EchoTime": echo_time,
+            "SeriesNumber": 2,
+        }
+        for echo, echo_time in ((1, 0.01), (2, 0.02))
+    ]
+    row, prepared, shared = prepare_synthetic_outputs(ingestion, monkeypatch, tmp_path, metadata)
+
+    def unexpected(*_args, **_kwargs):
+        raise AssertionError("checkpoint reuse must not download or convert")
+
+    monkeypatch.setattr(images, "command", unexpected)
+    cached = images.prepare_images(
+        row,
+        prepared,
+        shared,
+        SimpleNamespace(download=unexpected),
+    )
+
+    assert [item["id"] for item in cached] == [item["id"] for item in prepared]
+    assert [item["entities"] for item in cached] == [{"echo": "1"}, {"echo": "2"}]
+
+
+def test_conflicting_complex_component_metadata_is_rejected(ingestion, monkeypatch, tmp_path):
+    metadata = [
+        {
+            "BidsGuess": ["func", "_task-rest_bold"],
+            "ComplexImageComponent": "MAGNITUDE",
+            "ImageType": ["ORIGINAL", "PHASE"],
+            "SeriesNumber": 2,
+        },
+        {
+            "BidsGuess": ["func", "_task-rest_bold"],
+            "ComplexImageComponent": "PHASE",
+            "SeriesNumber": 2,
+        },
+    ]
+
+    with pytest.raises(BidsificationError, match="conflicting complex-image"):
+        prepare_synthetic_outputs(ingestion, monkeypatch, tmp_path, metadata)
+
+
+def test_ambiguous_multiple_outputs_require_distinct_review_entities(
+    ingestion, monkeypatch, tmp_path
+):
+    from nro.bidsify.review import issues
+
+    metadata = [
+        {"BidsGuess": ["fmap", "_epi"], "SeriesNumber": 1},
+        {"BidsGuess": ["fmap", "_epi"], "SeriesNumber": 1},
+    ]
+    row, prepared, _ = prepare_synthetic_outputs(ingestion, monkeypatch, tmp_path, metadata)
+    row["acquisitions"] = prepared
+
+    assert len(prepared) == 2
+    assert all(item["entities"] == {} for item in prepared)
+    assert any("duplicate output name" in issue for issue in issues(row, prepared=True))
 
 
 def test_bids_guess_is_primary_classification_and_rules_refine_it():

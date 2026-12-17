@@ -63,6 +63,11 @@ def work_item_rows(database: sqlite3.Connection, *, status_only: bool = False) -
                             THEN 1 ELSE 0 END) AS demanded,
                    MAX(CASE WHEN link.demand_state='stopped'
                             THEN 1 ELSE 0 END) AS stopped,
+                   MAX(CASE WHEN link.demand_state='held' AND request.state='active'
+                            THEN 1 ELSE 0 END) AS held,
+                   MAX(CASE WHEN link.demand_state='held' AND request.state='active'
+                            THEN COALESCE(planning.plan_check_detail, planning.plan_check)
+                            END) AS held_reason,
                    MAX(CASE WHEN link.demand_state='active' AND request.state='active'
                                   AND request.updated_at > COALESCE(
                                       CASE WHEN attempt.state='cancelled'
@@ -74,6 +79,7 @@ def work_item_rows(database: sqlite3.Connection, *, status_only: bool = False) -
             FROM request_work_items link
             JOIN requests request ON request.id=link.request_id
             JOIN workflow_revisions workflow ON workflow.id=request.workflow_revision_id
+            LEFT JOIN request_planning planning ON planning.request_id=link.request_id
             LEFT JOIN latest_attempt attempt ON attempt.work_item_id=link.work_item_id
             GROUP BY link.work_item_id
         )
@@ -85,6 +91,8 @@ def work_item_rows(database: sqlite3.Connection, *, status_only: bool = False) -
                ) AS recomputable,
                COALESCE(requests.demanded, 0) AS demanded,
                COALESCE(requests.stopped, 0) AS stopped,
+               COALESCE(requests.held, 0) AS held,
+               requests.held_reason,
                attempt.state AS attempt_state,
                attempt.error_type,
                attempt.error_message,
@@ -177,6 +185,12 @@ def work_item_dependencies(database: sqlite3.Connection) -> list[tuple[int, int]
     ]
 
 
+def _held_reason(value: object) -> str:
+    if value in (None, "", "pending"):
+        return "Checking whether the current release still plans this work"
+    return str(value)
+
+
 def project_work_item_status(
     rows: Sequence[Mapping[str, object]],
     dependencies: Sequence[tuple[int, int]],
@@ -251,6 +265,11 @@ def project_work_item_status(
             state = "Running"
         elif resource_step == "pending" and item.get("demanded"):
             state = "Queued"
+        elif item.get("held") and not item.get("demanded"):
+            # Demand waiting for a plan check after a release change, or for
+            # its owner to replan it with `nro run --resume`.
+            state = "Held"
+            item["held_reason"] = _held_reason(item.get("held_reason"))
         elif unfinished_dependencies and item.get("demanded"):
             state = "Waiting"
         elif attempt == "queued" or item.get("retry_requested"):

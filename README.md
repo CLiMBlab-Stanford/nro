@@ -26,8 +26,10 @@ contains these modules:
   microparcel connectivity or dynamic-connectivity time series.
 - `fcgradients` maps sharp changes in functional connectivity from
   dynamic-connectivity time series.
-- `contrasts` estimates task effects from `func` outputs using registered task
-  models.
+- `contrasts` estimates task effects from `func` outputs using registered
+  contrasts definitions.
+- `isc` publishes low-rank factors of cleaned matched-stimulus runs for
+  intersubject correlation.
 
 The arrows show dependencies:
 
@@ -73,7 +75,8 @@ nro run -p 01 -P example
 ```
 
 With no `--module`, the request reaches every workflow endpoint: currently
-`microparcellation`, `networks`, `fcgradients`, and `contrasts`. Shared upstream work runs once. To stop
+`networks`, `fcgradients`, and `contrasts`. `microparcellation` runs only as a precursor, when a `networks` configuration
+sets `connectivity_source: microparcellation`, or when requested with `-m`. Shared upstream work runs once. To stop
 at a particular module or select several participants:
 
 ```bash
@@ -90,7 +93,7 @@ nro log -p 01 -P example -m func
 `nro help` gives task-oriented guidance from the installed CLI, and
 `nro help --command COMMAND` shows a command's current syntax. The
 [command reference](docs/commands/index.md) covers spaces and smoothing,
-alternative workflows, task models, viewing, rendering, and cleanup.
+alternative workflows, contrasts definitions, viewing, rendering, and cleanup.
 
 ## Documentation
 
@@ -103,7 +106,7 @@ from [docs/index.md](docs/index.md).
 | First use | [New-installation quickstart](docs/quickstart.md), [CLIMBLAB quickstart](docs/climblab-quickstart.md), [installation](docs/installation.md) |
 | How work is organized | [How nro works](docs/design.md), [concepts](docs/concepts.md), [work-item lifecycle](docs/work-item-lifecycle.md) |
 | Commands | [Command reference](docs/commands/index.md), [viewing and rendering](docs/commands/viewing.md), [maintenance and cleanup](docs/commands/maintenance.md) |
-| Configuration | [Workflows and parameters](docs/configuration.md), [definitions stores](docs/definitions.md), [task models](docs/task-models.md) |
+| Configuration | [Workflows and parameters](docs/configuration.md), [definitions stores](docs/definitions.md), [contrasts definitions](docs/contrasts-definitions.md) |
 | Scientific processing | [Module guides](docs/modules/index.md), [denoising](docs/methods/denoising.md), [software and methods sources](docs/methods/software.md) |
 | Cloud acquisition | [Flywheel-to-BIDS ingestion](docs/commands/bidsify.md) |
 | Development | [Architecture and validation scopes](docs/architecture-map.md), [API guide](docs/api.md), [development guide](docs/development.md), [branching tutorial](docs/branching-tutorial.md) |

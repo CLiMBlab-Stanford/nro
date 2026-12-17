@@ -512,7 +512,7 @@ class Runner:
                 reasons[step.id] = reason
 
         def mark_dirty(step_id: str) -> None:
-            for child in graph.descendants(step_id):
+            for child in graph.affected(step_id):
                 reasons.setdefault(
                     child, "Re-running because an upstream step produced new artifacts."
                 )
@@ -1940,10 +1940,9 @@ class _Pruning:
         steps = graph.ordered_steps()
         if all(keeps_step(module, graph.step_key(step), level) for step in steps):
             return None
-        dependents: dict[str, list[str]] = {step.id: [] for step in steps}
-        for step in steps:
-            for upstream in graph.dependencies(step):
-                dependents[upstream].append(step.id)
+        # A directory is released only after the steps reading files inside it
+        # have finished as well as its declared dependents.
+        dependents = {step.id: list(graph.consumers(step)) for step in steps}
         return cls(
             runner=runner,
             graph=graph,
@@ -1963,6 +1962,8 @@ class _Pruning:
             self.ran.add(step_id)
         for upstream in self.graph.dependencies(step_id):
             self._remove_if_released(upstream)
+        for owner in self.graph.directory_sources(step_id):
+            self._remove_if_released(owner)
 
     def finish_attempt(self) -> None:
         """Remove every released directory of a step that ran, after success."""

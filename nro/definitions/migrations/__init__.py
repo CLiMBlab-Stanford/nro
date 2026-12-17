@@ -27,6 +27,7 @@ MANAGED_CATEGORIES = (
     "workflows",
     "contrasts",
     "froi",
+    "isc",
     "events",
     "markup",
     "hardware",

@@ -101,7 +101,7 @@ scheduler still applies the lab-wide concurrency limit. Run `nro branch show` to
 confirm the selected branch, parent, registry, and definitions store.
 
 By default, a development branch reads the shared definitions store without
-write access. If your feature changes configs, workflows, models, or events,
+write access. If your feature changes configs, workflows, contrasts definitions, or events,
 select a branch-specific definitions checkout:
 
 ```bash

@@ -6,6 +6,7 @@ import pytest
 
 from nro.orchestration.artifact_resolution import (
     ArtifactCandidate,
+    requested_closures,
     scientific_contract_fingerprint,
     scientific_contracts,
     select_artifact,
@@ -52,16 +53,14 @@ def graph(root, *, key_prefix="", config="same", format="example-v1"):
 
 
 def test_contracts_ignore_owned_locations_and_registry_keys(tmp_path):
-    original = graph(tmp_path / "main")
-    relocated = graph(tmp_path / "feature", key_prefix="feature:")
+    original = graph(tmp_path / "main", key_prefix="module:")
+    relocated = graph(tmp_path / "feature", key_prefix="feature:module:")
     first, second = scientific_contracts(original), scientific_contracts(relocated)
-    assert first["parent"] == second["feature:parent"]
-    assert first["child"] == second["feature:child"]
-    assert first["child"]["inputs"] == [
-        {
-            "artifact": scientific_contract_fingerprint(first["parent"]),
-            "member": "sub-01_result.nii",
-        }
+    assert first["module:parent"] == second["feature:module:parent"]
+    assert first["module:child"] == second["feature:module:child"]
+    # Parents are cited by logical key; the registry prefix is storage identity.
+    assert first["module:child"]["inputs"] == [
+        {"artifact": "module:parent", "member": "sub-01_result.nii"}
     ]
 
 
@@ -70,7 +69,8 @@ def test_contracts_ignore_owned_locations_and_registry_keys(tmp_path):
 )
 def test_substantive_changes_still_invalidate_downstream_contracts(tmp_path, change):
     parent, child = graph(tmp_path)
-    before = scientific_contracts((parent, child))["child"]
+    original = scientific_contracts((parent, child))
+    before = original["child"]
     if change == "config":
         parent = parent.evolve(config_fingerprint="changed")
     elif change == "format":
@@ -85,7 +85,15 @@ def test_substantive_changes_still_invalidate_downstream_contracts(tmp_path, cha
         )
     else:
         parent = parent.evolve(processing={"algorithm": "different"})
-    assert scientific_contracts((parent, child))["child"] != before
+    after = scientific_contracts((parent, child))
+    # The child cites its parent by identity, so a parent change shows in the
+    # parent's own contract and in the child's ancestry fingerprint.
+    assert requested_closures(after)["child"] != requested_closures(original)["child"]
+    if change == "topology":
+        assert after["child"] != before
+    else:
+        assert after["child"] == before
+        assert after["parent"] != original["parent"]
 
 
 def test_runtime_changes_do_not_affect_scientific_contracts(tmp_path):

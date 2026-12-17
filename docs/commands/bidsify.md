@@ -145,13 +145,14 @@ release their workers while they wait.
    suggested `TASK/VARIANT` from the [standard event store](../event-files.md),
    or supply an events TSV and confirm that it contains no identifying text.
    For each BOLD acquisition, the wizard also asks for an SBRef and a pair of
-   opposite-encoding fieldmaps. Numbered candidates must have compatible
-   geometry, encoding, and readout time. You may answer `none`. Type `skip` to
-   leave the session for later or `q` to exit. Decisions you have completed
-   stay saved.
+   opposite-encoding fieldmaps. SBRef candidates must have matching geometry
+   and phase encoding. Their readout times may differ. Fieldmap pairs must also
+   have matching readout times. You may answer `none`. Type `skip` to leave the
+   session for later or `q` to exit. Decisions you have completed stay saved.
 5. **Organize and validate.** A worker organizes the sanitized images with
-   dcm2bids, writes the reviewed reference associations, and runs the
-   validator. If validation fails, the session cannot be approved.
+   dcm2bids, writes the reviewed reference associations, removes dcm2bids'
+   temporary output, and runs the validator. If validation fails, the session
+   cannot be approved.
 6. **Approve.** The next invocation lists the validated files with their
    SHA-256 hashes. Approve those exact files, edit your decisions, or leave the
    session staged. A worker publishes only after approval, and only after it
@@ -410,6 +411,15 @@ known refinements, such as telling an SBRef apart from BOLD data. Missing,
 derived, discarded, and unsupported guesses are proposed as ignored. The wizard
 reports each of these and asks you to confirm or replace it. An override runs
 preparation again before conversion continues.
+
+One source acquisition may produce several NIfTI images. nro keeps each image
+as a separate review item. It assigns `echo` from consistent echo numbers or
+echo-time order, and assigns `part` when the metadata distinguishes magnitude,
+phase, real, or imaginary components. If the metadata does not establish a
+unique BIDS destination, review must supply distinct `run` or `acq` entities.
+Bidsification preserves these outputs; it does not combine or denoise echoes.
+Scientific planning rejects BOLD files with `echo` or `part` entities until a
+multi-echo and complex-component processing workflow is available.
 
 ### Vendor metadata enrichment
 

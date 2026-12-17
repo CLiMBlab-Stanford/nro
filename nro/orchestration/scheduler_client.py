@@ -45,6 +45,8 @@ _OPERATION_NOTICES = {
     "settings": "Reading scheduler settings...",
     "stop_workers": "Requesting worker shutdown...",
     "server_shutdown": "Stopping scheduler services...",
+    "server_reload": "Reloading the scheduler...",
+    "scheduler_info": "Inspecting the scheduler...",
     "purge_snapshot": "Preparing purge...",
     "gc": "Scanning derivative namespaces...",
     "hotfix": "Inspecting historical repair candidates...",
@@ -228,18 +230,24 @@ def _start_service(endpoint: SchedulerEndpoint, *, options: dict | None = None) 
         return None
     try:
         if not endpoint.maintenance and implementation_path(endpoint.control).is_file():
-            # A worker pins the site and source of its own submission. Relaunch
-            # from the current binding so the new scheduler adopts site changes.
+            # A caller, such as a worker started before an upgrade, may pin an
+            # older source and site. A replacement scheduler always runs the
+            # installed release. When the binding cannot be read, for example
+            # while maintenance changes it, submit nothing: the scheduler would
+            # refuse any other source at startup, and callers retry later.
             try:
                 endpoint = _endpoint(
                     endpoint.control, endpoint.bids_root, allow_changed_checkout=True
                 )
             except ValueError as error:
                 print(
-                    f"WARNING: launching the scheduler from its caller's settings: {error}",
+                    f"WARNING: not starting a scheduler; the installed release is unavailable: "
+                    f"{error}",
                     file=sys.stderr,
                     flush=True,
                 )
+                release_launch(endpoint.control, claim.token)
+                return None
         values = settings(path=endpoint.site)[0]
         run_locally = os.environ.get("NRO_SCHEDULER_LOCAL") == "1"
         if run_locally:
@@ -713,9 +721,17 @@ def supply(
     )
     if not preflight["needed"]:
         return {"submitted_workers": []}
+    import getpass
+
     result = exchange(
         endpoint,
-        dict(operation="supply", checkout=str(checkout), request_ids=request_ids, options=options),
+        dict(
+            operation="supply",
+            checkout=str(checkout),
+            request_ids=request_ids,
+            options=options,
+            user=getpass.getuser(),
+        ),
         timeout=None if options["local"] else DEFAULT_RPC_TIMEOUT_SECONDS,
         require_service=True,
         start_epoch=True,
@@ -723,6 +739,79 @@ def supply(
     )
     if options["local"]:
         _wait_for_local_workers(Path(control), result["submitted_workers"])
+    return result
+
+
+def join_pool(control: Path, bids_root: Path) -> str | None:
+    """Start the calling user's submission agent so their fairshare joins the pool.
+
+    Returns the agent's Slurm job ID, or ``None`` when no agent applies. A
+    failure to start the agent does not stop the run; the scheduler falls back
+    to other agents or to its own user.
+    """
+    from nro.orchestration.submission_agent import ensure_agent
+    from nro.site.configuration import settings
+
+    endpoint = _endpoint(control, bids_root)
+    try:
+        return ensure_agent(
+            endpoint.control,
+            source=endpoint.source,
+            site=endpoint.site,
+            python=endpoint.python,
+            values=settings(path=endpoint.site)[0],
+        )
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"WARNING: could not start a submission agent: {error}", file=sys.stderr)
+        return None
+
+
+def stop_user(control: Path, bids_root: Path, *, checkout: Path, now: bool) -> dict:
+    """Remove the calling user from the pool and stop their nro jobs.
+
+    The scheduler stops routing to the user's agent, drains or stops the
+    user's workers, and hands off or retires the scheduler if the user owns
+    it. This process then cancels the user's own Slurm jobs, which only the
+    user may do.
+    """
+    import getpass
+
+    from nro.orchestration.scheduler_bus import read_active
+    from nro.orchestration.submission_agent import stop_agent
+    from nro.orchestration.submission_agents import job_owners, run_scancel
+
+    user = getpass.getuser()
+    result = {
+        "user": user,
+        "scheduler_active": False,
+        "handoff_user": None,
+        "retiring": False,
+        "cancelled_jobs": [],
+        "failures": [],
+        "agent_job": None,
+    }
+    if read_active(control) is not None:
+        reply = exchange(
+            _endpoint(control, bids_root, allow_changed_checkout=True),
+            {"operation": "stop_user", "checkout": str(checkout), "user": user, "now": now},
+            timeout=CONTROL_RPC_TIMEOUT_SECONDS,
+            durable=False,
+        )
+        result.update(
+            scheduler_active=True,
+            handoff_user=reply.get("handoff_user"),
+            retiring=bool(reply.get("retiring")),
+            scheduler_user=reply.get("scheduler_user"),
+        )
+        candidates = list(reply.get("job_ids", ())) + list(reply.get("queued_job_ids", ()))
+        owners = job_owners(dict.fromkeys(candidates))
+        own = [job_id for job_id in dict.fromkeys(candidates) if owners.get(job_id) == user]
+        for job_id, error in run_scancel(own).items():
+            if error is None:
+                result["cancelled_jobs"].append(job_id)
+            else:
+                result["failures"].append(f"{job_id}: {error}")
+    result["agent_job"] = stop_agent(control)
     return result
 
 
@@ -919,6 +1008,30 @@ def shutdown_service(
         ),
         {"operation": "server_shutdown", "checkout": str(checkout)},
         timeout=CONTROL_RPC_TIMEOUT_SECONDS,
+    )
+
+
+def reload_service(control: Path, bids_root: Path, *, checkout: Path) -> dict:
+    """Ask the active scheduler to re-execute as the installed release.
+
+    The request is never recorded in the inbox: a replay in the reloaded
+    process would otherwise reload it again.
+    """
+    return exchange(
+        _endpoint(control, bids_root, allow_changed_checkout=True, maintenance_checkout=checkout),
+        {"operation": "server_reload", "checkout": str(checkout)},
+        timeout=CONTROL_RPC_TIMEOUT_SECONDS,
+        durable=False,
+    )
+
+
+def service_info(control: Path, bids_root: Path, *, checkout: Path) -> dict:
+    """Return the active scheduler's source digest, generation and process id."""
+    return exchange(
+        _endpoint(control, bids_root, allow_changed_checkout=True, maintenance_checkout=checkout),
+        {"operation": "scheduler_info", "checkout": str(checkout)},
+        timeout=CONTROL_RPC_TIMEOUT_SECONDS,
+        durable=False,
     )
 
 

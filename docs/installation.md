@@ -150,7 +150,7 @@ or branch installation.
 The `definitions` setting selects the site-owned repository. It defaults to
 `/juice6/u/nlp/climblab/nro-definitions` when lab storage is accessible and to
 `~/nro/definitions` otherwise. Setup creates a missing store from generic
-starters and validates an existing one. New stores have no first-level models,
+starters and validates an existing one. New stores have no contrasts definitions,
 event tables, or configured Flywheel servers.
 
 Each installation also has a generated TOML locator that contains only the
@@ -508,6 +508,43 @@ pool is quiet. Pressing Ctrl-C after choosing an action leaves the maintenance
 barrier and the chosen action in place. Repeat `./install --maintain` to
 resume. Noninteractive maintenance refuses an active pool unless `--drain`
 authorizes a graceful drain.
+
+### Live upgrades
+
+`./install --maintain --live` installs a new release without draining the pool.
+The running scheduler reloads into the new release in its existing allocation,
+and idle workers re-execute into it before their next claim. Running work
+continues under the release it started with. Until the scheduler reloads, it
+keeps submitting workers from the previous release, even though the checkout
+has already moved. The installer waits until the scheduler reports the new
+release, with no deadline while the scheduler's lease stays fresh, so a long
+maintenance pass before the reload does not fail the install. If the reload fails before the registry is
+migrated, the installer restores the previous release and the scheduler keeps
+running it. After a migration, the new release stays installed and a
+replacement scheduler starts from it.
+
+The scheduler holds the pool for as long as a registry migration takes; there
+is no timeout. A migration that would invalidate running attempts is rejected
+before it replaces the registry, and the previous release resumes. Install such
+a release with a drain.
+
+A live upgrade is possible when the release changes only code or the scheduler
+registry schema. The installer refuses `--live`, and leaves everything
+unchanged, when the release changes the definitions or scientific registry
+schema, or when the running scheduler predates live upgrades. Run plain
+`./install --maintain` in those cases. When no scheduler is running, `--live`
+installs normally. The previous release's dependency environment is kept after
+a live upgrade, because old worker shells may still use it; the next
+installation removes it.
+
+To see which path a release needs before installing it, rehearse the upgrade:
+
+```bash
+./install --rehearse-upgrade
+```
+
+The report ends with the upgrade class. `code` and `schema` can be installed
+with `--live`; `drain` needs a drained installation.
 
 ### Upgrading to a new release
 

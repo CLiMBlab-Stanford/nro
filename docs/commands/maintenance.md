@@ -263,8 +263,18 @@ rejected too.
 For each accepted item, `freshen` moves output timestamps past those of the
 validated inputs and rebinds the completion records to the current upstream
 generations. It does not advance artifact generations or change file contents.
+
+An item can also be recorded as stale while its artifacts still validate as
+fresh under the current assessment, for example after an admission compared
+contracts incorrectly. The preview lists such an item as `REATTEST`, and
+`freshen` records the current assessment for it without touching any file.
+Run `freshen` before hotfixes that rewrite ownership receipts, so that they
+see the corrected states.
+
 Use it only to correct a wrong invalidation. After a scientific change, rerun
-the work instead.
+the work instead. A release that only changes how a parent's contract is
+normalized does not invalidate its consumers, because contracts cite parents by
+work-item key, so it needs no `freshen`.
 
 By default the command pages through the validation report and asks for
 confirmation. `--dry-run` stops after the preview, and `-f`/`--force` skips the
@@ -434,27 +444,37 @@ nro hotfix v0480-afni-oblique-grid -P PROJECT --dry-run
 nro hotfix v0480-afni-oblique-grid -P PROJECT
 ```
 
-`v0544-canonical-parent-references` is a record-repair hotfix that also
-rewrites ownership receipts. Before 0.54.4, a scientific contract cited each
-parent by the fingerprint of the parent's stored contract. A compatible change
-to a parent's recorded form then made every consumer look stale, although the
-parent stayed fresh. In December 2026 a new `clean` sidecar field caused
-`dynconn` and `networks` work to rerun this way. Since 0.54.4, contracts cite
-the parent's canonical fingerprint. The hotfix rewrites the citations in the
-scheduler's recorded contracts and in each work item's ownership receipt to
-that form. It recomputes nothing and changes no work-item state.
+`v0670-identity-parent-receipts` finishes the scheduler schema 30 migration in
+public ownership receipts. Before schema 30, a scientific contract cited each
+parent by a fingerprint of the parent's contract. That fingerprint depended on
+the release that computed it, so a release that normalized a parent's contract
+differently made every consumer look changed, and the next request reran them.
+In December 2026 this reran `func` work for `climb` participant `c005` after a
+release changed how `anat` contracts were fingerprinted. Contracts now cite
+each parent by its logical work-item key.
 
-The hotfix rewrites a citation only when it identifies the parent. Either it
-equals the fingerprint of a recorded form of the parent's contract, or the
-consumer recorded reading the parent's current work-item contract and the
-parent is still fresh. A receipt is rewritten only when its citations equal the
-recorded ones. Anything else is left alone and counted in the preview. Run it
-right after installing 0.54.4 and before submitting new requests, since an
-admission in between invalidates the consumers once more:
+The registry migration converts a citation only when it identifies the parent:
+it equals the fingerprint of a recorded form of the parent's contract, or the
+parent is fresh and the consumer read the parent's current generation or
+artifact. Anything else is left unchanged, and that consumer becomes stale at
+its next admission, as before. The migration keeps each replaced contract.
+This hotfix then rewrites each ownership receipt whose citations equal a
+replaced form of the same work item, writing receipts before it discards the
+replaced forms. A receipt can be older than every replaced form, when an
+admission before the migration rewrote the registry contract without writing a
+new receipt. Since 0.67.1, such a receipt is converted when the migration's
+rules identify each parent it cites from the current registry and the result
+equals the registry's citations. It skips work items with an active attempt and receipts that
+changed after the preview, and keeps the replaced forms of any work item whose
+receipt it could not locate or read, so a later run can retry them. It recomputes nothing and changes no work-item state. Run it
+after installing the release that brings schema 30. If an earlier admission
+marked valid work stale, run `nro freshen` for that work first, because a
+receipt whose parent is not fresh can only be matched by a recorded parent
+fingerprint:
 
 ```bash
-nro hotfix v0544-canonical-parent-references -P PROJECT --dry-run
-nro hotfix v0544-canonical-parent-references -P PROJECT
+nro hotfix v0670-identity-parent-receipts -P PROJECT --dry-run
+nro hotfix v0670-identity-parent-receipts -P PROJECT
 ```
 
 `v0545-networks-packaged-references` completes the 0.54.2 migration to

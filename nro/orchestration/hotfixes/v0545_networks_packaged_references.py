@@ -33,7 +33,10 @@ from nro.engine.references import (
     resolve_path_values,
 )
 from nro.orchestration import dependency_state
-from nro.orchestration.artifact_resolution import scientific_contract_fingerprint
+from nro.orchestration.artifact_resolution import (
+    is_identity_citation,
+    scientific_contract_fingerprint,
+)
 from nro.orchestration.catalog import canonical_contract
 from nro.orchestration.hotfixes import HotfixReport
 from nro.orchestration.registry import utcnow
@@ -285,7 +288,12 @@ def plan(database, registry, projects: tuple[str, ...]) -> Plan:
             if item.module == "networks":
                 target = migrate_networks(target, item.completion)
             cited = {final[parent] for parent in item.parents if parent in final}
-            if not cited <= set(target.get("dependencies", [])):
+            dependencies = target.get("dependencies", [])
+            # Since scheduler schema 30, a consumer cites its parents by work-item
+            # key, and a parent's migration leaves those citations unchanged.
+            if not all(is_identity_citation(value) for value in dependencies) and not (
+                cited <= set(dependencies)
+            ):
                 # A parent changed here but this consumer cites another form of it.
                 result.outcomes["left alone: a parent citation is unidentified"] += 1
                 final[work_item_id] = scientific_contract_fingerprint(item.payload)

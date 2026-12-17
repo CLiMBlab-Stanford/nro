@@ -34,9 +34,9 @@ and the safeguards on the shared store.
 
 Configurations are one kind of definition. Everything authored through
 `nro def` is implemented by `nro.definitions`: module configurations,
-workflows, models, markup, hardware descriptions, and bidsification policy. A
-resolved configuration is the validated runtime form compiled from those
-definitions. It is not a separate kind of site metadata.
+workflows, contrasts definitions, markup, hardware descriptions, and
+bidsification policy. A resolved configuration is the validated runtime form
+compiled from those definitions. It is not a separate kind of site metadata.
 
 The definitions store holds other material too. Its
 [standard event-file catalog](event-files.md) supplies task-name suggestions
@@ -58,13 +58,15 @@ belong to `nro.site`. They are set during site setup, not through `nro def`.
 | `microparcellation` | microparcellation | `microparcellation` | [Microparcellation](modules/microparcellation.md) |
 | `networks` | networks | `networks` | [Networks](modules/networks.md) |
 | `fcgradients` | fcgradients | `fcgradients` | [Functional-connectivity gradients](modules/fcgradients.md) |
-| `contrasts` | contrasts | `contrasts` | [First-level models](modules/contrasts.md) |
+| `contrasts` | contrasts | `contrasts` | [Contrasts](modules/contrasts.md) |
+| `isc` | isc | `isc` | [Intersubject correlation](modules/isc.md) |
 
-[First-level models](task-models.md) are separate from contrasts
-configurations. Models define event predictors, contrasts, and HRFs. The
+[Contrasts definitions](contrasts-definitions.md) are separate from contrasts
+configurations. Definitions declare event predictors, contrasts, and HRFs. The
 contrasts configuration supplies denoising, estimation, and run-aggregation
-choices. Analysis, task, model, and model-set selectors choose which work to
-run. Membership in a model set does not contribute to scientific fingerprints.
+choices. Analysis, task, contrasts, and contrasts-set selectors choose which
+work to run. Membership in a contrasts set does not contribute to scientific
+fingerprints.
 
 ## Site resources
 
@@ -151,7 +153,7 @@ derivative stale.
 The execution-only fields are:
 
 - the `overwrite` setting of anat, func, clean, dynconn, contrasts,
-  microparcellation, networks, and fcgradients;
+  microparcellation, networks, fcgradients, and isc;
 - the `verbose` setting of anat, func, and clean, and func `io_chunk_vols`;
 - contrasts `spatial_block_size`;
 - microparcellation `connectivity.temporal_block_size`;

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .image_paths import sidecar_json_path
+from .images import load_surface_timeseries, surface_timeseries_shape
 from .io import read_public_json
 
 
@@ -202,3 +203,52 @@ def load_retained_frame_mask(metadata: CleanedRunMetadata) -> np.ndarray:
             f"{int(retained.sum())} != {metadata.retained_frames} retained frames"
         )
     return retained
+
+
+def standardized_retained_frames(
+    run: tuple[Path, ...],
+    *,
+    domain: str,
+    spatial_shape: tuple[int, ...],
+    reference_affine: np.ndarray | None,
+) -> np.ndarray:
+    """Load one cleaned run's retained frames, centered and scaled per location.
+
+    The result has retained frames on rows and spatial locations on columns.
+    Each location is centered over the run's retained frames and scaled to unit
+    sum of squares. A location without variance in the run is set to zero.
+    Surface runs must have the vertex counts in ``spatial_shape``; volume runs
+    must have that grid shape and ``reference_affine``. Raise ValueError when
+    the geometry, the frame count, or the finiteness of the data is wrong.
+    """
+    metadata = load_cleaned_run_metadata(run)
+    retained = np.flatnonzero(load_retained_frame_mask(metadata))
+    if domain == "surface":
+        _, vertex_counts = surface_timeseries_shape(run)
+        if vertex_counts != spatial_shape:
+            raise ValueError(f"Cleaned surface geometry differs across runs: {run}")
+        data = load_surface_timeseries(run)
+        if data.shape != (metadata.total_frames, sum(vertex_counts)):
+            raise ValueError(f"Cleaned surface dimensions disagree with metadata: {run}")
+    else:
+        import nibabel as nib
+
+        image = nib.load(str(run[0]))
+        if tuple(image.shape[:3]) != spatial_shape or not np.allclose(
+            image.affine, reference_affine
+        ):
+            raise ValueError(f"Cleaned volume grids differ across runs: {run[0]}")
+        volume = np.asarray(image.dataobj, dtype=np.float32)
+        if volume.shape[-1] != metadata.total_frames:
+            raise ValueError(f"Cleaned volume dimensions disagree with metadata: {run[0]}")
+        data = np.moveaxis(volume, -1, 0).reshape(metadata.total_frames, -1)
+    data = np.asarray(data[retained], dtype=np.float32)
+    if not np.all(np.isfinite(data)):
+        raise ValueError(f"Cleaned data contain non-finite values: {run}")
+    mean = np.mean(data, axis=0, dtype=np.float64).astype(np.float32)
+    data -= mean
+    sum_squares = np.einsum("ti,ti->i", data, data, dtype=np.float64)
+    valid = sum_squares > 0
+    data[:, valid] /= np.sqrt(sum_squares[valid]).astype(np.float32)
+    data[:, ~valid] = 0.0
+    return data

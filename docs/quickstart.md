@@ -72,7 +72,7 @@ decline, the editor asks for each setting in turn.
 | `bids` | Directory containing one subdirectory per BIDS project. |
 | `work` | Temporary and resumable processing files. |
 | `registry` | Private scheduler state, logs, and source snapshots. |
-| `definitions` | Version-controlled repository of protected site settings, workflows, module configurations, task models, and event files. |
+| `definitions` | Version-controlled repository of protected site settings, workflows, module configurations, contrasts definitions, and event files. |
 | `development` | Isolated outputs for development branches. |
 | `images`, `templates`, `oslom` | Installed processing resources. |
 | `workbench` | Optional native scene viewer and renderer. |

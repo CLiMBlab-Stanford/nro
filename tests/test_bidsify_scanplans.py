@@ -7,6 +7,7 @@ import pytest
 from nro.bidsify.config import load_config
 from nro.bidsify.scanplans import (
     ScanPlan,
+    ScanPlanFile,
     ScanPlanRow,
     align_scanplan,
     apply_scanplan,
@@ -14,6 +15,7 @@ from nro.bidsify.scanplans import (
     drive_files,
     local_files,
     manual_selection,
+    materialize_scanplan,
     run_parser,
     scanplan_document,
 )
@@ -115,6 +117,29 @@ def test_alignment_uses_type_and_phase_encoding_but_not_task():
     assert record["acquisitions"][1]["entities"]["task"] == "language"
 
 
+def test_alignment_counts_multiple_outputs_as_one_source_acquisition():
+    plan = scanplan_document(ScanPlan((ScanPlanRow(1, "bold", phase_encoding="j", task="rest"),)))
+    acquisitions = [
+        {
+            "id": f"bold-{echo}",
+            "source_id": "bold",
+            "datatype": "func",
+            "suffix": "bold",
+            "classification": {"bids_guess": ["func", "_task-rest_bold"]},
+            "metadata": {"SeriesNumber": 1, "PhaseEncodingDirection": "j"},
+            "entities": {"echo": str(echo)},
+        }
+        for echo in (1, 2, 3)
+    ]
+
+    alignment = align_scanplan(plan, acquisitions)
+    assert alignment["complete"] is True
+    record = {"scanplan": {"plan": plan, "alignment": None}, "acquisitions": acquisitions}
+    apply_scanplan(record)
+    assert all(item["entities"]["task"] == "rest" for item in record["acquisitions"])
+    assert all(item["scanplan_ordinal"] == 1 for item in record["acquisitions"])
+
+
 def test_alignment_reports_sequence_differences_without_guessing():
     plan = scanplan_document(ScanPlan((ScanPlanRow(1, "bold"),)))
     acquisitions = [
@@ -164,8 +189,11 @@ def test_drive_source_recurses_and_paginates(monkeypatch):
         },
     }
 
+    requests = []
+
     class Files:
         def list(self, **kwargs):
+            requests.append(kwargs)
             folder = kwargs["q"].split("'", 2)[1]
             return SimpleNamespace(execute=lambda: responses[folder])
 
@@ -178,6 +206,38 @@ def test_drive_source_recurses_and_paginates(monkeypatch):
         ("file", "a.docx"),
         ("pdf", "nested/b.pdf"),
     ]
+    assert all(request["supportsAllDrives"] is True for request in requests)
+    assert all(request["includeItemsFromAllDrives"] is True for request in requests)
+
+
+def test_shared_drive_blob_download_declares_support(monkeypatch, tmp_path):
+    calls = []
+
+    class Files:
+        def get_media(self, **kwargs):
+            calls.append(kwargs)
+            return object()
+
+    class Downloader:
+        def __init__(self, stream, request):
+            self.stream = stream
+
+        def next_chunk(self):
+            self.stream.write(b"docx")
+            return None, True
+
+    monkeypatch.setattr(
+        "nro.bidsify.scanplans._drive_service",
+        lambda _: SimpleNamespace(files=lambda: Files()),
+    )
+    monkeypatch.setattr("googleapiclient.http.MediaIoBaseDownload", Downloader)
+    config = {"scanplans": {"credential_env": None}}
+    candidate = ScanPlanFile("file", "plan.docx", "revision", mime_type="application/docx")
+
+    with materialize_scanplan(config, candidate) as path:
+        assert path.read_bytes() == b"docx"
+
+    assert calls == [{"fileId": "file", "supportsAllDrives": True}]
 
 
 def test_scanplan_assignment_is_unique_within_source_location(tmp_path):

@@ -11,7 +11,7 @@ the internals for developers.
 
 A request names the work you want with selectors. Selectors narrow projects,
 participants, modules, workflows, runs, spaces, smoothing levels, tasks, and
-models. An omitted selector means all applicable values, with one exception:
+contrasts. An omitted selector means all applicable values, with one exception:
 when a new `nro run` request omits the workflow, nro selects `main`. A bare
 request therefore does not run every defined workflow.
 
@@ -23,8 +23,8 @@ nro compiles the requested terminal work items and everything they depend on.
 Selecting an endpoint together with one of its upstream modules does not
 create duplicate demand. A request that names no module takes its endpoints
 from each selected workflow. In `main`, the endpoints are `dynconn`,
-`networks`, and `contrasts`. Contrasts uses model set `main` unless the request
-selects another model or model set. The networks configuration chooses
+`networks`, and `contrasts`. Contrasts uses contrasts set `main` unless the
+request selects other contrasts or another set. The networks configuration chooses
 `dynconn` or `microparcellation` as its source, and that choice is fixed before
 planning.
 
@@ -66,7 +66,7 @@ each declared step and writes the completion record.
 
 Planning a participant can take time, so nro caches each participant's plan.
 The cache key covers the compiled workflow and module lineages, the relevant
-first-level models and markup, protected site definitions, the execution
+contrasts definitions and markup, protected site definitions, the execution
 source, and the participant's source-BIDS inventory and metadata. Repeating an
 equivalent request recovers the compiled dependency graph instead of
 rebuilding every module plan. Later requests also see cache entries and
@@ -118,6 +118,52 @@ freshness and publication rules. A claim records the current upstream
 generations. nro rejects completion if the work-item contract, its generation,
 or those captured dependencies changed while the work ran on either the CPU or
 the GPU.
+
+## Shared submission
+
+Slurm charges fairshare to the user who submits a job. So that one user's
+priority does not limit the whole pool, each user who runs work lends their
+fairshare to it. `nro run` starts a small Slurm job for you, called a
+submission agent, unless one is already queued or running. The agent asks
+the scheduler for work, submits worker jobs as you, and reports their job IDs.
+
+The scheduler spreads new workers across the live agents in proportion to each
+user's Slurm fairshare factor, which it reads from `sshare` and caches for a
+minute. Your fairshare can therefore pay for other users' work, and theirs for
+yours. A replacement worker that must wait for an earlier one goes to the
+earlier worker's owner when that user has an agent. Otherwise it is submitted
+without the dependency, because Slurm may refuse dependencies between users.
+When no agent is live, the scheduler submits workers as its own user.
+
+Workers that were submitted before a higher-priority user joined can stay
+queued behind other work. Every five minutes the scheduler checks workers
+that have been pending for at least ten minutes because of priority or
+resources. Using the parts of each job's Slurm priority reported by `sprio`, it
+estimates the priority the job would have if another user with an agent
+submitted it now. A resubmitted job loses the age priority it has accrued, so
+the estimate subtracts the job's age and fairshare parts and adds the other
+user's fairshare part. The job moves only when the estimate beats its current
+priority by at least 10% and by at least 5% of the cluster's fairshare weight.
+A long wait raises a job's age priority, so it becomes less likely to move.
+
+To move a job, the scheduler cancels it only if it is still pending, confirms
+that it is gone, and submits the same script through the other user's agent.
+The new job takes over the old job's worker slot, so concurrency limits are
+never exceeded. Each worker moves at most once an hour, and a pass moves at
+most ten workers. Moves are written to the scheduler log.
+
+An agent requests one CPU and 2 GB for the scheduler's wall time, on the
+scheduler's partition and account. Before its time limit it submits its own
+replacement. It exits after an hour with no active scheduler.
+
+`nro stop --user` takes you out of the pool, as described under
+[`nro stop`](commands/work.md#nro-stop). If you own the scheduler, the
+scheduler asks another user's agent to submit a replacement controller and
+keeps serving until the replacement is running. It then hands over its launch
+claim and exits, so no third controller can start in between. If the
+replacement has not started after 30 minutes, or you passed `--now`, the old
+scheduler hands over without waiting, and commands and workers wait for the
+replacement.
 
 ## Configuration and freshness
 
@@ -187,6 +233,7 @@ The configured private control root has this layout:
 CONTROL/
   shared/scheduler/registry.sqlite3
   shared/scheduler/service/{progress,status.json,status-static-*,status-dynamic-*}
+  shared/scheduler/service/agents/<user>.json
   branches/<branch-id>/registry.sqlite3
 ```
 

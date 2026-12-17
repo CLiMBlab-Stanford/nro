@@ -600,7 +600,7 @@ def _capture_worker_scripts(tmp_path, monkeypatch) -> list[dict]:
     monkeypatch.setattr(
         scheduler_service,
         "_submit_reserved",
-        lambda _registry, submission_id, _script, dependency=None: f"job-{submission_id}",
+        lambda _registry, submission_id, _script, **_options: f"job-{submission_id}",
     )
     return written
 
@@ -765,6 +765,7 @@ def test_direct_rpc_rejects_an_obsolete_scheduler_token() -> None:
 
 def test_worker_heartbeat_uses_direct_only_rpc(monkeypatch) -> None:
     client = object.__new__(WorkerSchedulerClient)
+    client.source_digest = "0" * 64
     client.endpoint = SimpleNamespace()
     client.worker_id = "worker"
     client.token = "token"
@@ -785,6 +786,7 @@ def test_worker_heartbeat_uses_direct_only_rpc(monkeypatch) -> None:
 
 def test_worker_checkin_combines_lease_and_cancellation_poll(monkeypatch) -> None:
     client = object.__new__(WorkerSchedulerClient)
+    client.source_digest = "0" * 64
     client.endpoint = SimpleNamespace()
     client.worker_id = "worker"
     client.token = "token"
@@ -862,6 +864,7 @@ def test_worker_polls_survive_scheduler_transport_delays(
     monkeypatch, capsys, method, arguments, expected
 ) -> None:
     client = object.__new__(WorkerSchedulerClient)
+    client.source_digest = "0" * 64
     client._last_poll_warning = 0.0
 
     def delayed(*_args, **_kwargs):
@@ -876,6 +879,7 @@ def test_worker_polls_survive_scheduler_transport_delays(
 
 def test_worker_poll_preserves_remote_errors(monkeypatch) -> None:
     client = object.__new__(WorkerSchedulerClient)
+    client.source_digest = "0" * 64
     client._last_poll_warning = 0.0
 
     def rejected(*_args, **_kwargs):
@@ -889,6 +893,7 @@ def test_worker_poll_preserves_remote_errors(monkeypatch) -> None:
 
 def test_worker_graph_signature_uses_durable_rpc(monkeypatch) -> None:
     client = object.__new__(WorkerSchedulerClient)
+    client.source_digest = "0" * 64
     client.endpoint = SimpleNamespace()
     client.worker_id = "worker"
     client.token = "token"
@@ -909,6 +914,7 @@ def test_worker_graph_signature_uses_durable_rpc(monkeypatch) -> None:
 
 def test_worker_resource_step_claim_uses_bound_worker_identity(monkeypatch) -> None:
     client = object.__new__(WorkerSchedulerClient)
+    client.source_digest = "0" * 64
     client.worker_id = "gpu-worker"
     calls = []
     monkeypatch.setattr(
@@ -925,6 +931,7 @@ def test_worker_resource_step_claim_uses_bound_worker_identity(monkeypatch) -> N
 
 def test_worker_preserves_completion_invalidation_across_scheduler_rpc(monkeypatch) -> None:
     client = object.__new__(WorkerSchedulerClient)
+    client.source_digest = "0" * 64
 
     def invalidated(*_args, **_kwargs):
         raise scheduler_client.SchedulerError(

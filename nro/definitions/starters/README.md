@@ -13,9 +13,11 @@ logs, and generated derivatives out of it.
 * `workflows/ID_workflow.yml`: the configuration selected for each
   configuration class.
 * `contrasts/ANALYSIS/VARIANT.yml`: contrast definitions, with source tasks,
-  predictors, contrasts, and model-set membership.
+  predictors, contrasts, and contrasts-set membership.
 * `froi/ANALYSIS/VARIANT.yml`: fROI definitions, with the selection map,
   criterion, evaluation maps, and set membership.
+* `isc/NAME.yml`: optional intersubject-correlation definitions, with matched
+  tasks, events fingerprint settings, and set membership.
 * `markup/ID_markup.yml`: optional anatomical selections and source
   exclusions, grouped by BIDS project and then by participant.
 * `hardware/gradient_unwarping.yml`: acquisition matching, gradient-unwarping
@@ -30,7 +32,7 @@ A new store inherits the packaged `main` configurations. Adding
 `configs/CLASS/main_CLASS.yml` overrides selected defaults for that class, and
 omitted settings still follow the package.
 
-New shared stores have no first-level models, event tables, or configured
+New shared stores have no contrasts definitions, event tables, or configured
 Flywheel servers. The starter hardware catalog is empty, so automatic gradient
 unwarping does nothing until the site adds a matching profile and coefficient
 resource. Add these definitions before you request work that needs them.

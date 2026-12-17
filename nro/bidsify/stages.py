@@ -11,10 +11,19 @@ from nro.orchestration.runner_graph import Step
 
 from .errors import BidsificationError
 from .flywheel import FlywheelSource
-from .images import command, prepare_image
+from .images import command, prepare_images
 from .paths import secure_directory
 from .publication import inventory, publish
 from .review import issues
+
+
+def _remove_dcm2bids_temporary_output(bids: Path) -> None:
+    temporary = bids / "tmp_dcm2bids"
+    if not temporary.exists() and not temporary.is_symlink():
+        return
+    if temporary.is_symlink() or not temporary.is_dir():
+        raise BidsificationError("dcm2bids temporary output is not a directory")
+    shutil.rmtree(temporary)
 
 
 def prefix(record: dict, item: dict) -> str:
@@ -26,7 +35,7 @@ def prefix(record: dict, item: dict) -> str:
     }
     return "_".join(
         f"{key}-{entities[key]}"
-        for key in ("sub", "ses", "task", "acq", "dir", "run", "echo")
+        for key in ("sub", "ses", "task", "acq", "dir", "run", "echo", "part")
         if key in entities
     )
 
@@ -65,7 +74,7 @@ def convert(record: dict) -> dict:
         selected = sbref_owners.get(item["id"], item)
         entities = "_".join(
             f"{key}-{selected['entities'][key]}"
-            for key in ("task", "acq", "dir", "run", "echo")
+            for key in ("task", "acq", "dir", "run", "echo", "part")
             if key in selected["entities"]
         )
         description = {
@@ -79,7 +88,7 @@ def convert(record: dict) -> dict:
             description["sidecar_changes"] = {"TaskName": selected["entities"]["task"]}
         config = root / f"{item['id']}-dcm2bids.json"
         atomic_write_text(config, json.dumps({"descriptions": [description]}))
-        helper = root / "helpers" / item["id"]
+        helper = root / "helpers" / item.get("helper", item["id"])
         from dcm2bids.dcm2bids_gen import Dcm2BidsGen
 
         Dcm2BidsGen(
@@ -143,6 +152,7 @@ def convert(record: dict) -> dict:
         bids / "dataset_description.json",
         json.dumps({"Name": record["project"], "BIDSVersion": "1.11.0", "DatasetType": "raw"}),
     )
+    _remove_dcm2bids_temporary_output(bids)
     command([*record["config"]["validator"], str(bids)])
     from importlib.metadata import version
 
@@ -180,31 +190,39 @@ def run_stage(record: dict, registry, *, source=None, branch_paths=None) -> dict
             binds=(),
             logger=logging.getLogger("bidsify"),
         )
+        groups = {}
         for item in record["acquisitions"]:
-            if (
+            source_id = item.get("source_id", item["id"])
+            groups.setdefault(source_id, []).append(item)
+        prepared = {}
+        for source_id, items in groups.items():
+            if all(
                 item["datatype"] == "ignore"
                 and item.get("confirmed")
                 and not item.get("classification_override")
+                for item in items
             ):
+                prepared[source_id] = items
                 continue
 
-            def action(item=item):
-                item["metadata"] = prepare_image(record, item, root / "helpers", source)
+            def action(source_id=source_id, items=items):
+                prepared[source_id] = prepare_images(record, items, root / "helpers", source)
 
             runner.add_step(
                 Step.python(
-                    name=f"Prepare acquisition {item['id']}",
+                    name=f"Prepare acquisition {source_id}",
                     action=action,
-                    outputs=(root / "helpers" / item["id"] / ".prepared.json",),
+                    outputs=(root / "helpers" / source_id / ".prepared.json",),
                     force=True,
                 )
             )
         runner.execute_graph()
+        acquisitions = [item for source_id in groups for item in prepared[source_id]]
         return {
             "state": "needs_input",
             "stage": "convert",
-            "acquisitions": record["acquisitions"],
-            "issues": issues(record, prepared=True),
+            "acquisitions": acquisitions,
+            "issues": issues({**record, "acquisitions": acquisitions}, prepared=True),
         }
     if record["stage"] == "convert":
         return convert(record)

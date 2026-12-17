@@ -175,6 +175,69 @@ class SeedCorrelation:
         return _scatter(np.asarray(correlations, dtype="<f4"), models)
 
 
+class IntersubjectSeeds:
+    """Compute intersubject seed maps from the ``isc`` factors of two participants.
+
+    Spatial factors and temporal tables are read on first use and kept for
+    the ``capacity`` most recently used outputs. The map is computed by
+    `nro.engine.intersubject.intersubject_map`.
+    """
+
+    def __init__(self, capacity: int = 16) -> None:
+        """Start with no factors in memory."""
+        self.capacity = capacity
+        self._lock = threading.Lock()
+        self._factors: OrderedDict[Path, tuple[np.ndarray, dict, list]] = OrderedDict()
+
+    def factors(self, layer: Layer) -> tuple[np.ndarray, dict, list]:
+        """Return the spatial factor, its cortical models, and the temporal runs."""
+        import nibabel as nib
+
+        from nro.engine.intersubject import manifest_temporal_runs
+        from nro.engine.scenes import read_manifest
+        from nro.viz.catalog import isc_manifest_path
+
+        path = layer.paths["LR"]
+        with self._lock:
+            if path in self._factors:
+                self._factors.move_to_end(path)
+                return self._factors[path]
+        manifest = isc_manifest_path(path) if layer.intersubject else None
+        if manifest is None:
+            raise ValueError(f"{layer.label} is not an isc spatial factor with a manifest")
+        spatial = np.asarray(nib.load(str(path)).get_fdata(dtype=np.float32), dtype=np.float64).T
+        runs = manifest_temporal_runs(read_manifest(manifest), manifest)
+        entry = (spatial, _cortical_models(path), runs)
+        with self._lock:
+            self._factors[path] = entry
+            while len(self._factors) > self.capacity:
+                self._factors.popitem(last=False)
+        return entry
+
+    def correlate(
+        self, source: Layer, target: Layer, hemisphere: str, vertex: int
+    ) -> tuple[dict[str, np.ndarray], dict[str, object]]:
+        """Return the target's map for a seed vertex of the source, and the pairing report.
+
+        Raises ValueError when the source factor does not address the vertex.
+        """
+        from nro.engine.intersubject import intersubject_map
+
+        source_spatial, source_models, source_runs = self.factors(source)
+        target_spatial, target_models, target_runs = self.factors(target)
+        if hemisphere not in source_models:
+            raise ValueError(f"The source factor has no {hemisphere} cortical vertices")
+        columns, vertices, _size = source_models[hemisphere]
+        matches = np.flatnonzero(vertices == vertex)
+        if not len(matches):
+            raise ValueError(
+                f"Vertex {vertex} has no data in this factor (for example, medial wall)"
+            )
+        seed = source_spatial[columns.start + int(matches[0])]
+        values, report = intersubject_map(source_runs, seed, target_runs, target_spatial)
+        return _scatter(np.asarray(values, dtype="<f4"), target_models), report.public()
+
+
 def concatenated(
     values: dict[str, np.ndarray], counts: dict[str, int]
 ) -> tuple[bytes, dict[str, int]]:

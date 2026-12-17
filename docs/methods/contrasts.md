@@ -2,10 +2,10 @@
 
 These equations define how nro estimates first-level task effects and combines
 them within a participant. They describe nro's own estimator. The Stats Models
-interchange format does not require them. For inputs, model registration,
+interchange format does not require them. For inputs, definition registration,
 processing, and outputs, see the [contrasts guide](../modules/contrasts.md).
 
-The [first-level model compiler](../task-models.md) combines event predictors
+The [contrasts definition compiler](../contrasts-definitions.md) combines event predictors
 with the nuisance design from the contrasts configuration. Exact outlier
 indicators do not enter nuisance PCA. Instead, the estimator drops the rows they
 mark and keeps the resulting gaps in the temporal covariance. Under a fixed
@@ -139,7 +139,7 @@ fixed run weights. Condition-specific precision weights need not commute.
 Nested equal-weight session summaries weight sessions equally, which need not
 weight every original run equally. To request equal run weighting, connect a
 Subject node directly to Run outputs. See the
-[first-level model guide](../task-models.md) for how nodes and edges are
+[contrasts definitions guide](../contrasts-definitions.md) for how nodes and edges are
 declared.
 
 ## Inference limits and validation

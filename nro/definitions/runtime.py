@@ -19,6 +19,7 @@ _RUNTIME_SUFFIX = {
     "fcgradients": "_fcgradients.yml",
     "contrasts": "_contrasts.yml",
     "froi": "_froi.yml",
+    "isc": "_isc.yml",
 }
 
 

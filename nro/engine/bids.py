@@ -478,6 +478,16 @@ def discover_raw_runs(subject_dir: Path, *, markup=None) -> tuple[BidsRun, ...]:
         *subject_dir.glob("ses-*/func/*_bold.nii*"),
     ]
     records = [_record(path) for path in sorted(paths) if not _is_excluded(path, markup)]
+    unsupported = sorted(
+        {entity for record in records for entity in ("echo", "part") if entity in record.entities}
+    )
+    if unsupported:
+        raise ValueError(
+            "Functional processing does not yet support raw BOLD "
+            + "/".join(unsupported)
+            + " entities; multi-echo and complex-component processing must be implemented "
+            "before these files can enter a scientific workflow"
+        )
     by_stem: dict[str, BidsRun] = {}
     for record in records:
         if record.stem in by_stem:

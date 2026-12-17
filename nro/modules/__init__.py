@@ -10,4 +10,5 @@ MODULE_NAMES: tuple[str, ...] = (
     "fcgradients",
     "contrasts",
     "froi",
+    "isc",
 )

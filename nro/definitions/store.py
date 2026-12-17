@@ -320,6 +320,7 @@ class ConfigStore:
             "model",
             "models",
             "task",
+            "contrasts_set",
             "model_set",
             "model_documents",
         }:

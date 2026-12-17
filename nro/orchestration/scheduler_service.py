@@ -9,7 +9,6 @@ import queue
 import signal
 import socket
 import sqlite3
-import subprocess
 import sys
 import threading
 import time
@@ -23,8 +22,10 @@ from pathlib import Path
 
 from nro.definitions.store import fingerprint
 from nro.orchestration.artifact_resolution import (
-    scientific_contract_fingerprint,
+    has_legacy_citations,
+    requested_closures,
     scientific_contracts,
+    without_legacy_contracts,
 )
 from nro.orchestration.branch_admission import _admit_resolved
 from nro.orchestration.branch_reconciliation import (
@@ -63,6 +64,16 @@ from nro.site.configuration import protected_site_fingerprint
 
 _STOP = False
 _PLANNING_STOP = threading.Event()
+# Set when this scheduler hands its launch claim to a replacement controller.
+_HANDOFF_TARGET: dict | None = None
+_HANDOFF = None
+# Set by a reload request: the serve loop stops, keeps its launch claim and
+# replaces this process with the installed release under the same token.
+_RELOAD: dict | None = None
+RELOAD_PREVIOUS_ENV = "NRO_RELOAD_PREVIOUS"
+# Set when a failed reload re-executes the previous release, which then keeps
+# the reloading lease fresh until it activates.
+RELOAD_RESTORING_ENV = "NRO_RELOAD_RESTORING"
 MAINTENANCE_INTERVAL_SECONDS = 30.0
 STATUS_PUBLISH_INTERVAL_SECONDS = 1.0
 # Building a snapshot reads every work item under the registry lock. While
@@ -278,6 +289,124 @@ def _request_stop(_signum, _frame) -> None:
     _PLANNING_STOP.set()
 
 
+def _request_handoff(target: dict | None) -> None:
+    """Stop serving so teardown can transfer the launch claim to ``target``."""
+    global _STOP, _HANDOFF_TARGET
+    _HANDOFF_TARGET = target
+    _STOP = True
+    _PLANNING_STOP.set()
+
+
+def _rejoin_pool(user: str | None) -> None:
+    """Return a running user to the pool and stop any retirement.
+
+    If the scheduler's own user has left, the scheduler stays up and moves to
+    the first agent that joins.
+    """
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is None:
+        return
+    if user:
+        broker.rejoin(str(user))
+    if broker.retiring:
+        broker.retiring = False
+        if _HANDOFF is not None:
+            _HANDOFF.retire_deadline = None
+        print("A new run arrived; the scheduler stopped retiring", flush=True)
+    _resume_handoff()
+
+
+def _resume_handoff() -> None:
+    """Hand off to a live agent if the scheduler's user left the pool."""
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    handoff = _HANDOFF
+    if (
+        broker is None
+        or handoff is None
+        or broker.retiring
+        or handoff.target is not None
+        or not broker.is_drained(broker.owner)
+        or not broker.ranked(exclude={broker.owner})
+    ):
+        return
+    threading.Thread(
+        target=handoff.start,
+        kwargs={"departing": broker.owner, "now": False},
+        name="scheduler-handoff-start",
+        daemon=True,
+    ).start()
+
+
+def _retirement_complete(registry) -> bool:
+    """Return whether a retiring scheduler may exit."""
+    from nro.orchestration.submission_agents import current_broker
+    from nro.orchestration.worker_control import active_pool_members
+
+    broker = current_broker()
+    if broker is None or not broker.retiring:
+        return False
+    deadline = _HANDOFF.retire_deadline if _HANDOFF is not None else None
+    if deadline is not None and time.monotonic() >= deadline:
+        return True
+    workers, jobs = active_pool_members(registry.worker_pool_activity())
+    return not workers and not jobs
+
+
+def _install_submission_broker(registry, control: Path, token: str, values: dict) -> None:
+    """Create this process's agent broker and handoff controller."""
+    global _HANDOFF
+    from nro.orchestration.scheduler_handoff import Handoff, scheduler_user
+    from nro.orchestration.submission_agents import (
+        SubmissionBroker,
+        fairshare_score,
+        install_broker,
+        load_drained_users,
+        save_drained_users,
+    )
+
+    broker = SubmissionBroker(
+        drained=load_drained_users(registry),
+        persist_drained=lambda users: save_drained_users(registry, users),
+        owner=scheduler_user(),
+        # Workers are submitted under the site account, so its fairshare counts.
+        score=lambda user: fairshare_score(user, values.get("account") or None),
+    )
+    install_broker(broker)
+
+    def write_controller(new_token: str) -> Path:
+        from nro.orchestration.scheduler_bus import write_controller_script
+        from nro.orchestration.scheduler_implementation import capture_worker_implementation
+
+        source, site, python = capture_worker_implementation(
+            control, registry.paths.bids_root, check_checkout=False
+        )
+        return write_controller_script(
+            control,
+            bids_root=registry.paths.bids_root,
+            token=new_token,
+            source=source,
+            site=site,
+            python=python,
+            partition=str(values["partition"]),
+            account=values.get("account") or None,
+            time_hours=int(values["scheduler_time"]),
+            memory_gb=int(values["scheduler_memory"]),
+            cpus=int(values["scheduler_cpus"]),
+        )
+
+    _HANDOFF = Handoff(
+        control=control,
+        token=token,
+        broker=broker,
+        write_controller=write_controller,
+        request_stop=_request_handoff,
+    )
+
+
 @contextmanager
 def _installation_access(checkout: Path, payloads: tuple[dict, ...]):
     """Hold one shared maintenance guard for an admission batch."""
@@ -365,12 +494,12 @@ def admit_many(
     requested_contracts: dict[str, set[str]] = {}
     for entry in entries:
         contracts = entry["payload"].get("contracts")
-        if not isinstance(contracts, dict):
+        if not isinstance(contracts, dict) or has_legacy_citations(contracts):
             requested_contracts = {}
             break
         project = entry["project"]
         requested_contracts.setdefault(project, set()).update(
-            scientific_contract_fingerprint(contract) for contract in contracts.values()
+            requested_closures(contracts).values()
         )
 
     candidate_cache = {}
@@ -524,6 +653,9 @@ def _admit(
     if context.project != registry.paths.project:
         raise ValueError("Compiled request belongs to another project")
     specs = tuple(decode_spec(value) for value in payload["specifications"])
+    # A checkout running a release before schema 30 cites parents by contract
+    # fingerprint. Compile the same specifications here instead.
+    payload = without_legacy_contracts(payload)
     contracts = payload.get("contracts")
     if contracts is None:
         contracts = scientific_contracts(specs)
@@ -978,6 +1110,7 @@ def _submit_current(
     memory_gb: int,
     profile: str | None,
     dependency: str | None = None,
+    dependency_owner: str | None = None,
 ) -> list[str]:
     """Write a current worker script and submit each reserved intent with it."""
     from nro.orchestration.execution_cache import cache_lock
@@ -991,37 +1124,52 @@ def _submit_current(
             for submission_id in submission_ids:
                 registry.update_submission(submission_id, state="error")
             raise
-        return [
-            _submit_reserved(registry, submission_id, script, dependency=dependency)
-            for submission_id in submission_ids
-        ]
+        submitted = []
+        for index, submission_id in enumerate(submission_ids):
+            try:
+                submitted.append(
+                    _submit_reserved(
+                        registry,
+                        submission_id,
+                        script,
+                        dependency=dependency,
+                        dependency_owner=dependency_owner,
+                    )
+                )
+            except BaseException:
+                # Unsubmitted reservations would otherwise hold slots until
+                # the next scheduler abandons them.
+                for remaining in submission_ids[index + 1 :]:
+                    registry.update_submission(remaining, state="error")
+                raise
+        return submitted
 
 
 def _submit_reserved(
-    registry, submission_id: int, script: Path, *, dependency: str | None = None
+    registry,
+    submission_id: int,
+    script: Path,
+    *,
+    dependency: str | None = None,
+    dependency_owner: str | None = None,
 ) -> str:
-    """Run sbatch outside a registry transaction and finalize its reserved intent."""
-    from nro.orchestration.scheduler_implementation import validate_worker_script
+    """Submit outside a registry transaction and finalize its reserved intent.
 
-    command = ["sbatch", "--parsable"]
-    if dependency:
-        command.append(f"--dependency=afterany:{dependency}")
-    command.append(str(script))
+    The submission runs on a user's agent when agents are live, and as the
+    scheduler's user otherwise.
+    """
+    from nro.orchestration.scheduler_implementation import validate_worker_script
+    from nro.orchestration.submission_agents import SubmissionRejected, submit
+
     try:
         validate_worker_script(registry.paths.control, script)
-        result = subprocess.run(command, check=True, text=True, capture_output=True)
-        job_id = result.stdout.strip().split(";", 1)[0]
-        if not job_id:
-            raise RuntimeError(f"sbatch returned no worker job ID: {result.stdout!r}")
+        job_id = submit(script, dependency=dependency, dependency_owner=dependency_owner)
         registry.update_submission(submission_id, state="submitted", slurm_job_id=job_id)
         return job_id
     except BaseException as error:
         registry.update_submission(submission_id, state="error")
-        if isinstance(error, subprocess.CalledProcessError):
-            detail = (error.stderr or error.stdout or "").strip()
-            raise RuntimeError(
-                f"Slurm rejected worker submission for {script}" + (f": {detail}" if detail else "")
-            ) from error
+        if isinstance(error, SubmissionRejected):
+            raise RuntimeError(f"Slurm rejected worker submission for {script}: {error}") from error
         raise
 
 
@@ -1095,6 +1243,12 @@ def _supply_requested_pool(registry, payload: dict) -> list[str]:
 
 def _drain_pool_expansions(registry) -> int:
     """Fulfill coalesced expansion intents without losing concurrent revisions."""
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is not None and broker.retiring:
+        # Keep the intents; a scheduler started by the next run fulfills them.
+        return 0
     handled = 0
     while rows := _pending_pool_expansions(registry):
         for key, value, payload in rows:
@@ -1112,6 +1266,48 @@ def _drain_pool_expansions(registry) -> int:
     return handled
 
 
+def _worker_drained(registry, worker_id: str, *, idle_only: bool = False) -> bool:
+    """Return whether a worker belongs to a user who left the pool.
+
+    With ``idle_only``, a worker that reports itself busy is not drained yet,
+    so an ingestion stage that polls for shutdown can finish.
+    """
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is None:
+        return False
+    if not broker.retiring and not broker.drained_users():
+        return False
+    with registry.connection() as db:
+        row = db.execute("SELECT user_name,state FROM workers WHERE id=?", (worker_id,)).fetchone()
+    if idle_only and (row is None or row[1] != "idle"):
+        return False
+    return broker.is_drained(row[0] if row else None)
+
+
+def agent_operation(registry, message: dict) -> object:
+    """Serve one submission agent poll or task report."""
+    from nro.orchestration.submission_agents import current_broker
+
+    broker = current_broker()
+    if broker is None:
+        raise RuntimeError("This scheduler does not accept submission agents")
+    if message["action"] == "poll":
+        return broker.poll(
+            user=str(message["user"]), token=str(message["token"]), job_id=str(message["job_id"])
+        )
+    if message["action"] == "report":
+        broker.report(
+            user=str(message["user"]),
+            token=str(message["token"]),
+            task_id=str(message["task_id"]),
+            result=dict(message["result"]),
+        )
+        return None
+    raise ValueError("Unknown agent operation")
+
+
 def worker_operation(registry, message: dict) -> object:
     """Apply one ordered worker event and return its acknowledgement or assignment."""
     action = message["action"]
@@ -1121,10 +1317,71 @@ def worker_operation(registry, message: dict) -> object:
     return result
 
 
+def _installed_source_digest(control: Path) -> str | None:
+    """Return the installed release's digest when this scheduler runs it."""
+    from nro.orchestration.scheduler_implementation import implementation_path
+
+    path = implementation_path(control)
+    try:
+        stat = path.stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size)
+        if _INSTALLED_DIGEST[0] != key:
+            _INSTALLED_DIGEST[:] = [key, json.loads(path.read_text())["source_digest"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    digest = _INSTALLED_DIGEST[1]
+    return digest if os.environ.get("NRO_EXECUTION_SOURCE_DIGEST") == digest else None
+
+
+_INSTALLED_DIGEST: list = [None, None]
+
+
+def _worker_upgrade(registry, message: dict) -> object | None:
+    """Answer a claim from a worker shell running another release.
+
+    Returns the claim result for an outdated shell, or None to claim normally.
+    A shell that understands the ``upgrade`` result re-executes into the
+    installed release; an older one gets no work and exits when idle.
+    """
+    from nro.orchestration.worker_protocol import UPGRADE, WORKER_PROTOCOL
+
+    version = int(message.get("worker_protocol") or 0)
+    installed = _installed_source_digest(registry.paths.control)
+    outdated = version < WORKER_PROTOCOL or (
+        installed is not None
+        and message.get("source_digest") is not None
+        and message["source_digest"] != installed
+    )
+    if not outdated:
+        return None
+    if message["action"] != "claim_ingestion":
+        if registry.current_worker_assignment(str(message["worker_id"])) is not None:
+            return None
+    return UPGRADE if version >= 1 else _NO_CLAIM
+
+
+_NO_CLAIM = object()
+
+
 def _apply_worker_operation(registry, message: dict) -> object:
     """Apply one worker operation after fencing and before sequence publication."""
+    from nro.orchestration.worker_protocol import CLAIM_ACTIONS, accepted
+
     action = message["action"]
     worker_id = str(message["worker_id"])
+    version = int(message.get("worker_protocol") or 0)
+    if not accepted(version):
+        raise ValueError(f"Unsupported worker protocol {version}; the worker must be restarted")
+    if action in CLAIM_ACTIONS and _worker_drained(registry, worker_id):
+        # The worker's user left the pool: finish the current attempt, claim
+        # nothing new, and exit at the next idle check.
+        return None
+    if action == "shutdown_requested" and _worker_drained(registry, worker_id, idle_only=True):
+        return True
+    if action in CLAIM_ACTIONS:
+        upgrade = _worker_upgrade(registry, message)
+        if upgrade is not None:
+            return None if upgrade is _NO_CLAIM else upgrade
     if action == "register":
         registry.register_worker(
             worker_id,
@@ -1256,6 +1513,8 @@ def _apply_worker_operation(registry, message: dict) -> object:
         kind = message["kind"]
         resource_class = str(message["resource_class"])
         if kind == "successor":
+            if _worker_drained(registry, worker_id):
+                return None
             reservation = registry.reserve_worker_successor(
                 worker_id=worker_id, resource_class=resource_class, memory_gb=memory
             )
@@ -1263,7 +1522,7 @@ def _apply_worker_operation(registry, message: dict) -> object:
                 return None
             with registry.connection() as db:
                 row = db.execute(
-                    "SELECT slurm_job_id FROM workers WHERE id=?", (worker_id,)
+                    "SELECT slurm_job_id,user_name FROM workers WHERE id=?", (worker_id,)
                 ).fetchone()
             return _submit_current(
                 registry,
@@ -1272,6 +1531,7 @@ def _apply_worker_operation(registry, message: dict) -> object:
                 memory_gb=memory,
                 profile=message.get("profile"),
                 dependency=row[0] if row else None,
+                dependency_owner=row[1] if row else None,
             )[0]
         if kind == "adaptive":
             reservation = registry.reserve_adaptive_worker(
@@ -1303,8 +1563,25 @@ def _apply_worker_operation(registry, message: dict) -> object:
 
 def dispatch(registry, message: dict, *, values: dict, message_id: str) -> object:
     """Apply one validated command through the service's registry authority."""
-    global _STOP
-    if message["operation"] == "server_shutdown":
+    global _STOP, _RELOAD
+    if message["operation"] == "server_reload":
+        _RELOAD = {"requested_at": time.time()}
+        _PLANNING_STOP.set()
+        result = {"reloading": True, "source_digest": _running_source_digest()}
+    elif message["operation"] == "scheduler_info":
+        from nro.orchestration.branch_registry import SCHEMA_VERSION as BRANCH_SCHEMA_VERSION
+        from nro.orchestration.registry_schema import SCHEMA_VERSION
+        from nro.orchestration.worker_protocol import WORKER_PROTOCOL
+
+        result = {
+            "schema_version": SCHEMA_VERSION,
+            "branch_schema_version": BRANCH_SCHEMA_VERSION,
+            "worker_protocol": WORKER_PROTOCOL,
+            "source_digest": _running_source_digest(),
+            "generation": int(os.environ.get("NRO_SCHEDULER_GENERATION") or 0),
+            "pid": os.getpid(),
+        }
+    elif message["operation"] == "server_shutdown":
         from nro.orchestration.scheduler_bus import publish_shutdown
 
         publish_shutdown(
@@ -1317,6 +1594,20 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
         result = {"stopping": True}
     elif message["operation"] == "worker":
         result = worker_operation(registry, message)
+    elif message["operation"] == "agent":
+        result = agent_operation(registry, message)
+    elif message["operation"] == "stop_user":
+        from nro.orchestration.scheduler_handoff import scheduler_user, stop_user
+
+        if _HANDOFF is None:
+            raise RuntimeError("This scheduler cannot remove users from the pool")
+        result = stop_user(
+            registry,
+            user=str(message["user"]),
+            now=bool(message.get("now")),
+            handoff=_HANDOFF,
+            scheduler_user=scheduler_user(),
+        )
     elif message["operation"] == "admit":
         request_id = admit(
             registry,
@@ -1435,6 +1726,10 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
             message_id=message_id,
             progress=progress,
         )
+        if execution["kind"] == "installed":
+            from nro.orchestration.release_plan_check import record_planning
+
+            record_planning(registry, request_ids, argv=request["argv"], checkout=checkout)
         progress("Reconciling worker pool")
         result = supply(
             registry,
@@ -1451,6 +1746,7 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
             resumed=planned["resumed"],
         )
     elif message["operation"] == "supply":
+        _rejoin_pool(message.get("user"))
         result = supply(
             registry,
             message["request_ids"],
@@ -1848,6 +2144,8 @@ def _message_response(record: dict, *, values: dict) -> dict:
 
 def _quiet_message(record: dict) -> bool:
     payload = record["payload"]
+    if payload.get("operation") == "agent" and payload.get("action") == "poll":
+        return True
     return payload.get("operation") == "worker" and payload.get("action") in {
         "check_in",
         "heartbeat",
@@ -2116,17 +2414,21 @@ def publish_status_snapshot(registry, *, generation: int, active: bool) -> None:
         workers = [
             dict(row)
             for row in db.execute(
-                """SELECT id,state,resource_class,memory_gb,slurm_job_id,updated_at
-                   FROM workers
-                   WHERE state IN ('idle','running','draining','shutdown_requested')
-                      OR updated_at >= ?""",
+                """SELECT w.id,w.state,w.resource_class,w.memory_gb,w.slurm_job_id,
+                          w.updated_at,w.user_name,w.hostname,w.pid,w.started_at,
+                          (SELECT COUNT(*) FROM attempts a
+                           WHERE a.worker_id=w.id AND a.state='running') AS attempts
+                   FROM workers w
+                   WHERE w.state IN ('idle','running','draining','shutdown_requested')
+                      OR w.updated_at >= ?""",
                 (recent_worker_cutoff,),
             )
         ]
         submissions = [
             dict(row)
             for row in db.execute(
-                "SELECT id,state,slurm_job_id,memory_gb FROM scheduler_submissions "
+                "SELECT id,state,slurm_job_id,memory_gb,resource_class,submitted_at "
+                "FROM scheduler_submissions "
                 "WHERE state IN ('prepared','submitted','running','cancel_requested')"
             )
         ]
@@ -2177,6 +2479,94 @@ def _snapshot_ready(
     ) or now - last_snapshot >= STATUS_MAX_STALENESS_SECONDS
 
 
+def _replan_for_release(registry, control: Path, launch_token: str) -> None:
+    """Replan active work for this scheduler's release before granting claims.
+
+    Startup holds the launch claim and has not published a lease, so clients
+    wait and no claim can be granted during the pass. A failed pass is logged
+    and startup continues: periodic maintenance still assesses active attempts,
+    and the next startup retries the pass.
+    """
+    from nro.orchestration.release_replanning import replan_for_release
+    from nro.orchestration.scheduler_bus import publish_startup_progress
+
+    digest = os.environ.get("NRO_EXECUTION_SOURCE_DIGEST")
+    if not digest:
+        from nro.orchestration.artifact_resolution import fingerprint_canonicalization
+
+        digest = fingerprint_canonicalization()
+    try:
+        result = replan_for_release(
+            registry,
+            source_digest=digest,
+            progress=lambda message: publish_startup_progress(control, launch_token, message),
+        )
+    except Exception as error:  # noqa: BLE001 - replanning must not block startup.
+        print(
+            f"Release replanning failed ({type(error).__name__}: {error}); "
+            "periodic maintenance will assess active attempts",
+            flush=True,
+        )
+        return
+    if not result["skipped"]:
+        print(
+            f"Replanned {result['assessed']:,} active work item(s) for this release; "
+            f"cancelled {result['changed']:,} attempt(s) with changed contracts and "
+            f"{result['cancelled']:,} downstream of them",
+            flush=True,
+        )
+
+
+def _start_plan_checks(registry, executor, signals) -> None:
+    """Check requests held for a new release in the background.
+
+    Each finished check wakes the scheduler, so released demand reaches the
+    worker pool without waiting for the next poll.
+    """
+    from nro.orchestration.release_plan_check import pending_requests, run_pending_checks
+    from nro.orchestration.scheduler_client import command
+
+    if not pending_requests(registry):
+        return
+    try:
+        # The checks run the bound snapshot, which a checkout moved ahead of
+        # installation does not change.
+        endpoint = command(
+            registry.paths.control, registry.paths.bids_root, allow_changed_checkout=True
+        )
+    except ValueError as error:
+        print(f"Cannot check held requests against this release: {error}", flush=True)
+        return
+
+    def wake() -> None:
+        for signal_ in signals:
+            signal_.set()
+
+    def run() -> None:
+        try:
+            outcomes = run_pending_checks(
+                registry,
+                source=endpoint.source,
+                python=endpoint.python,
+                on_change=wake,
+                stop=_PLANNING_STOP,
+            )
+        except Exception as error:  # noqa: BLE001 - checks retry at the next startup.
+            print(f"Release plan checks stopped: {type(error).__name__}: {error}", flush=True)
+            return
+        for outcome in outcomes:
+            if "error" in outcome:
+                print(f"Request {outcome['request']} stays held: {outcome['error']}", flush=True)
+            elif not outcome.get("skipped"):
+                print(
+                    f"Request {outcome['request']} checked against this release: "
+                    f"{outcome['released']:,} released, {outcome['dropped']:,} cancelled",
+                    flush=True,
+                )
+
+    executor.submit(run)
+
+
 def serve(
     *,
     launch_token: str,
@@ -2197,12 +2587,21 @@ def serve(
     from nro.orchestration.scheduler_requests import RequestCoordinator, prepare
     from nro.site.configuration import settings
 
-    global _STOP
+    global _STOP, _RELOAD, _HANDOFF_TARGET
     _STOP = False
+    _RELOAD = None
+    _HANDOFF_TARGET = None
     _PLANNING_STOP.clear()
     _install_diagnostics()
     values = settings()[0]
     control = Path(values["registry"])
+    from nro.orchestration.scheduler_handoff import await_handoff
+
+    await_handoff(
+        control,
+        launch_token,
+        progress=lambda phase: publish_startup_progress(control, launch_token, phase),
+    )
     publish_startup_progress(control, launch_token, "Validating scheduler implementation")
     require_worker_source(control)
     publish_startup_progress(control, launch_token, "Opening scheduler registry")
@@ -2214,7 +2613,17 @@ def serve(
     port = int(listener.getsockname()[1])
     registry_session = registry.scheduler_session()
     registry_session_open = False
+    migrated = False
+    reload_heartbeat = (
+        _ReloadHeartbeat(control, launch_token)
+        if os.environ.get(RELOAD_PREVIOUS_ENV) or os.environ.get(RELOAD_RESTORING_ENV)
+        else None
+    )
     try:
+        if reload_heartbeat is not None:
+            reload_heartbeat.start()
+        if os.environ.get(RELOAD_PREVIOUS_ENV):
+            migrated = _migrate_for_reload(registry, control, launch_token, reload_heartbeat)
         registry_session.__enter__()
         registry_session_open = True
         publish_startup_progress(control, launch_token, "Validating scheduler registry")
@@ -2223,6 +2632,9 @@ def serve(
         # database insert and sbatch. No submission task exists yet in this
         # new process, so every remaining prepared row is abandoned.
         registry.abandon_prepared_submissions()
+        if reload_heartbeat is not None:
+            reload_heartbeat.phase = "Replanning active work for the new release"
+        _replan_for_release(registry, control, launch_token)
         with registry.connection(write=True) as db:
             row = db.execute(
                 "SELECT value FROM metadata WHERE key='scheduler_generation'"
@@ -2233,13 +2645,29 @@ def serve(
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (str(generation),),
             )
+        if reload_heartbeat is not None:
+            reload_heartbeat.stop()
         active = activate(control, launch_token, generation, host=host, port=port)
     except BaseException as error:
+        if reload_heartbeat is not None:
+            reload_heartbeat.stop()
         if registry_session_open:
             registry_session.__exit__(*sys.exc_info())
             registry_session_open = False
-        publish_startup_error(control, launch_token, f"{type(error).__name__}: {error}")
+        message = f"{type(error).__name__}: {error}"
+        if os.environ.get(RELOAD_PREVIOUS_ENV) and not migrated:
+            # Before a migration commits the previous release can still serve.
+            # After it, only this release can read the registry, so the
+            # reloading lease expires and a replacement starts from the binding.
+            _restore_previous_scheduler(control, launch_token, message)
+        publish_startup_error(control, launch_token, message)
+        if migrated:
+            # Let clients start a replacement from the binding right away.
+            deactivate(control, launch_token)
         raise
+    os.environ.pop(RELOAD_PREVIOUS_ENV, None)
+    os.environ.pop(RELOAD_RESTORING_ENV, None)
+    _install_submission_broker(registry, control, launch_token, values)
     os.environ["NRO_SCHEDULER_TOKEN"] = launch_token
     os.environ["NRO_SCHEDULER_GENERATION"] = str(generation)
     signal.signal(signal.SIGTERM, _request_stop)
@@ -2288,6 +2716,16 @@ def serve(
     changed_event = _ActivitySignal()
     capacity_event = _ActivitySignal()
     request_activity = _ActivitySignal()
+
+    def note_agent_join(_user: str) -> None:
+        # Capacity deferred while no agent was live can now be supplied.
+        capacity_event.set()
+        _resume_handoff()
+
+    from nro.orchestration.submission_agents import current_broker
+
+    if current_broker() is not None:
+        current_broker().on_join = note_agent_join
     listener_stop = threading.Event()
     coordinator = RequestCoordinator(
         registry,
@@ -2318,6 +2756,18 @@ def serve(
                 flush=True,
             )
         changed_event.set()
+
+    def note_rebalance_completion(future) -> None:
+        try:
+            moved = int(future.result())
+        except BaseException as error:
+            print(
+                f"WARNING: worker rebalancing failed: {type(error).__name__}: {error}",
+                flush=True,
+            )
+            return
+        if moved:
+            changed_event.set()
 
     def note_reconciliation_completion(future) -> None:
         try:
@@ -2373,6 +2823,16 @@ def serve(
     )
     watchdog = _StallWatchdog(getattr(registry, "session_mutex", lambda: None)())
     idle_since = None
+    last_retirement_check = time.monotonic()
+    from nro.orchestration.submission_rebalance import REBALANCE_INTERVAL_SECONDS, Rebalancer
+
+    rebalancer = (
+        Rebalancer(registry, current_broker(), control=control)
+        if current_broker() is not None
+        else None
+    )
+    last_rebalance = time.monotonic()
+    rebalance_future = None
     capacity_future = None
     maintenance_future = None
     reconciliation_future = None
@@ -2397,7 +2857,8 @@ def serve(
         listener_thread.start()
         watchdog.start()
         capacity_event.set()
-        while not _STOP:
+        _start_plan_checks(registry, executors["planner"], (capacity_event, changed_event))
+        while not _STOP and _RELOAD is None:
             now = time.monotonic()
             changed = False
             handled_direct = request_activity.consume()
@@ -2467,6 +2928,21 @@ def serve(
                 publish_status_snapshot(registry, generation=generation, active=True)
                 last_snapshot = time.monotonic()
                 snapshot_pending = False
+            if (
+                rebalancer is not None
+                and now - last_rebalance >= REBALANCE_INTERVAL_SECONDS
+                and (capacity_future is None or capacity_future.done())
+                and (rebalance_future is None or rebalance_future.done())
+            ):
+                # The capacity lane serializes moves with new reservations.
+                last_rebalance = now
+                rebalance_future = executors["capacity"].submit(rebalancer.run_pass)
+                rebalance_future.add_done_callback(note_rebalance_completion)
+            if now - last_retirement_check >= 10.0:
+                last_retirement_check = now
+                if _retirement_complete(registry):
+                    print("The worker pool is empty; the retiring scheduler exits", flush=True)
+                    break
             if handled_direct or _registry_busy(registry):
                 idle_since = None
             elif idle_since is None:
@@ -2490,6 +2966,23 @@ def serve(
         heartbeat_stop.set()
         if heartbeat_thread.ident is not None:
             heartbeat_thread.join()
+        reloading = _RELOAD is not None and not _STOP
+        if reloading:
+            from nro.orchestration.scheduler_bus import (
+                RELOAD_STARTUP_GRACE_SECONDS,
+                publish_reloading,
+            )
+
+            try:
+                publish_reloading(
+                    control,
+                    token=launch_token,
+                    phase="Starting the new release",
+                    grace=RELOAD_STARTUP_GRACE_SECONDS,
+                )
+            except (OSError, RuntimeError, ValueError) as error:
+                print(f"Scheduler reload abandoned: {error}", flush=True)
+                reloading = False
         listener_stop.set()
         if listener_thread.ident is not None:
             listener_thread.join()
@@ -2501,10 +2994,208 @@ def serve(
         for executor in executors.values():
             executor.shutdown(wait=True, cancel_futures=False)
         try:
-            deactivate(control, launch_token)
+            if not reloading:
+                _release_or_hand_off(control, launch_token)
         finally:
+            from nro.orchestration.submission_agents import install_broker
+
+            install_broker(None)
             if registry_session_open:
                 registry_session.__exit__(*sys.exc_info())
+            if not reloading:
+                _RELOAD = None
+
+
+def _release_or_hand_off(control: Path, launch_token: str) -> None:
+    """Release the launch claim, or give it to a pending replacement controller."""
+    from nro.orchestration.scheduler_bus import deactivate
+    from nro.orchestration.scheduler_handoff import transfer_launch
+
+    target = _HANDOFF_TARGET
+    if target is not None:
+        try:
+            transfer_launch(
+                control,
+                from_token=launch_token,
+                to_token=str(target["token"]),
+                job_id=str(target["job_id"]),
+            )
+            return
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"Scheduler handoff failed: {error}", flush=True)
+    # A replacement still waiting for this scheduler sees the handoff record
+    # disappear and exits instead of waiting for its timeout.
+    from nro.orchestration.scheduler_handoff import abandon_handoff
+
+    abandon_handoff(control, launch_token)
+    deactivate(control, launch_token)
+
+
+class _ReloadHeartbeat:
+    """Keep a reloading lease fresh while the re-executed scheduler starts.
+
+    The thread writes only ``service/active.json``. It holds the lease for as
+    long as startup takes, however long a migration runs, and stops before
+    activation replaces the lease with a normal one.
+    """
+
+    INTERVAL_SECONDS = 5.0
+
+    def __init__(self, control: Path, token: str) -> None:
+        self.control = control
+        self.token = token
+        self.phase = "Starting the new release"
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="reload-heartbeat", daemon=True)
+
+    def start(self) -> None:
+        self.beat()
+        self._thread.start()
+
+    def beat(self) -> None:
+        from nro.orchestration.scheduler_bus import publish_reloading
+
+        try:
+            publish_reloading(self.control, token=self.token, phase=self.phase)
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"Could not renew the reloading lease: {error}", flush=True)
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread.ident is not None:
+            self._thread.join()
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.INTERVAL_SECONDS):
+            self.beat()
+
+
+def _migrate_for_reload(registry, control: Path, launch_token: str, heartbeat=None) -> bool:
+    """Migrate an older registry schema before a reloaded scheduler opens it.
+
+    Returns whether a migration committed. ``migrate_database`` is atomic, so
+    a failure leaves the previous schema for the previous release.
+    """
+    from nro.orchestration.migration_inflight import check_inflight_attempts
+    from nro.orchestration.registry_schema import SCHEMA, SCHEMA_VERSION
+    from nro.orchestration.scheduler_bus import publish_startup_progress
+
+    stored = registry.stored_schema_version()
+    if stored == SCHEMA_VERSION:
+        return False
+    if stored > SCHEMA_VERSION or not SCHEMA.supports(stored):
+        raise RuntimeError(f"A live reload cannot migrate scheduler schema {stored}")
+    publish_startup_progress(control, launch_token, "Migrating scheduler registry")
+    if heartbeat is not None:
+        heartbeat.phase = f"Migrating scheduler schema {stored} to {SCHEMA_VERSION}"
+        heartbeat.beat()
+    backup = registry.migrate_schema(validate=check_inflight_attempts)
+    from nro.engine.io import atomic_write_json
+    from nro.orchestration.control_paths import ControlPaths
+
+    # The installer must keep the new binding from here on.
+    atomic_write_json(
+        ControlPaths(control).service / f"reload-migrated-{launch_token}.json",
+        {"token": launch_token, "schema": SCHEMA_VERSION, "backup": str(backup)},
+    )
+    print(
+        f"Migrated scheduler schema {stored} to {SCHEMA_VERSION}; backup: {backup}",
+        flush=True,
+    )
+    return True
+
+
+def _running_source_digest() -> str:
+    """Return the source digest this scheduler process executes."""
+    digest = os.environ.get("NRO_EXECUTION_SOURCE_DIGEST")
+    if digest:
+        return digest
+    from nro.orchestration.artifact_resolution import fingerprint_canonicalization
+
+    return fingerprint_canonicalization()
+
+
+def _reload_command(control: Path, bids_root: Path, launch_token: str) -> list[str]:
+    """Build the installed release's scheduler command for this launch token."""
+    from nro.orchestration.scheduler_client import command
+
+    endpoint = command(control, bids_root, allow_changed_checkout=True)
+    return list(
+        endpoint.source.command(
+            (
+                str(endpoint.python),
+                "-m",
+                "nro.orchestration.scheduler_service",
+                "--serve",
+                "--launch-token",
+                launch_token,
+                "--bids-root",
+                str(bids_root),
+            ),
+            site=endpoint.site,
+        )
+    )
+
+
+def exec_reload(*, launch_token: str, bids_root: Path) -> None:
+    """Replace this stopped scheduler with the installed release.
+
+    The launch claim and reloading lease stay under ``launch_token``, so the
+    new process activates without a new Slurm allocation. If the installed
+    release cannot even be resolved, the claim is released and clients start
+    a scheduler normally.
+    """
+    from nro.orchestration.scheduler_bus import deactivate
+    from nro.site.configuration import settings
+
+    control = Path(settings()[0]["registry"])
+    previous = list(getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv])
+    try:
+        argv = _reload_command(control, bids_root, launch_token)
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"Scheduler reload failed; stopping instead: {error}", flush=True)
+        deactivate(control, launch_token)
+        return
+    environment = {
+        **os.environ,
+        "NRO_PROCESS_ROLE": "scheduler",
+        RELOAD_PREVIOUS_ENV: json.dumps(previous),
+    }
+    environment.pop("NRO_EXECUTION_SOURCE_DIGEST", None)
+    print(f"Reloading scheduler: {' '.join(argv)}", flush=True)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    try:
+        os.execvpe(argv[0], argv, environment)
+    except OSError as error:
+        print(f"Scheduler reload failed; stopping instead: {error}", flush=True)
+        deactivate(control, launch_token)
+
+
+def _restore_previous_scheduler(control: Path, launch_token: str, error: str) -> None:
+    """Return a failed reload to the command that was serving before it."""
+    from nro.engine.io import atomic_write_json
+    from nro.orchestration.control_paths import ControlPaths
+
+    previous = json.loads(os.environ.pop(RELOAD_PREVIOUS_ENV))
+    atomic_write_json(
+        ControlPaths(control).service / f"reload-failed-{launch_token}.json",
+        {"token": launch_token, "error": error, "created_at": time.time()},
+    )
+    print(f"Scheduler reload failed; restoring the previous release: {error}", flush=True)
+    from nro.orchestration.scheduler_bus import RELOAD_STARTUP_GRACE_SECONDS, publish_reloading
+
+    try:
+        publish_reloading(
+            control,
+            token=launch_token,
+            phase="Restoring the previous release",
+            grace=RELOAD_STARTUP_GRACE_SECONDS,
+        )
+    except (OSError, RuntimeError, ValueError):
+        pass
+    sys.stdout.flush()
+    os.execvpe(previous[0], previous, {**os.environ, RELOAD_RESTORING_ENV: "1"})
 
 
 def run_once(*, launch_token: str, bids_root: Path) -> int:
@@ -2603,13 +3294,14 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("scheduler_service must be started through the scheduler bus")
     if args.once:
         raise SystemExit(run_once(launch_token=args.launch_token, bids_root=args.bids_root))
-    raise SystemExit(
-        serve(
-            launch_token=args.launch_token,
-            bids_root=args.bids_root,
-            idle_grace=args.idle_grace,
-        )
+    status = serve(
+        launch_token=args.launch_token,
+        bids_root=args.bids_root,
+        idle_grace=args.idle_grace,
     )
+    if _RELOAD is not None and not _STOP:
+        exec_reload(launch_token=args.launch_token, bids_root=args.bids_root)
+    raise SystemExit(status)
 
 
 if __name__ == "__main__":
