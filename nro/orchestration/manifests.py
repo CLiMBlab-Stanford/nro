@@ -702,8 +702,13 @@ def _assess_direct_inputs(
                 definition = (
                     json.loads(row["artifact_contract_json"])
                     .get("processing", {})
-                    .get("isc_definition", {})
+                    .get("isc_definition")
                 )
+                if definition is None:
+                    # 0.72.2 dropped the definition from stored contracts; read
+                    # the one the work item names from the definitions store.
+                    name = json.loads(row["entities_json"])["isc"]
+                    definition = descriptor.select_isc_definitions((name,), ())[name]
                 tasks = set(definition["tasks"])
                 expected_runs = tuple(
                     run for run in expected_runs if run.entities.get("task") in tasks

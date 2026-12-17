@@ -289,6 +289,22 @@ def test_server_returns_layer_values_after_login(served) -> None:
     assert status == 404
 
 
+def test_catalog_shows_existing_outputs_of_stale_items(tmp_path: Path) -> None:
+    row, _prefix = _contrasts_row(tmp_path)
+    stale = {**row, "status": "Stale"}
+    queued = {**row, "participant": "02", "status": "Queued", "output_root": str(tmp_path / "none")}
+
+    catalog = Catalog([stale, queued])
+
+    assert [item["participant"] for item in catalog.participants()] == ["01"]
+    assert len(catalog.view("demo", "01").layers) == 3
+    removed = Path(json.loads(next(Path(row["output_root"]).rglob("*manifest*")).read_text())[
+        "public_outputs"
+    ][0])
+    removed.unlink()
+    assert len(Catalog([stale]).view("demo", "01").layers) == 2
+
+
 def test_server_keeps_branch_catalogs_separate_and_refreshes_one() -> None:
     rows = {
         "": [{"project": "demo", "participant": "01", "module": "anat", "status": "Success"}],

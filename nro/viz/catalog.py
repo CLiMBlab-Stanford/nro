@@ -1,4 +1,4 @@
-"""Index completed derivatives that the browser viewer can display.
+"""Index existing derivatives that the browser viewer can display.
 
 The catalog reads one branch's cached registry snapshot and the publication
 manifests it names. It exposes files through opaque identifiers so the server
@@ -604,9 +604,9 @@ class Catalog:
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def participants(self) -> list[dict[str, object]]:
-        """List projects and participants with at least one completed derivative."""
+        """List projects and participants with at least one existing derivative."""
         found: dict[tuple[str, str], set[str]] = {}
-        for row in self._completed():
+        for row in self._derivatives():
             found.setdefault((str(row["project"]), str(row["participant"])), set()).add(
                 str(row["module"])
             )
@@ -618,7 +618,7 @@ class Catalog:
     def view(self, project: str, participant: str) -> ParticipantView:
         """Return the cached view for one participant, reading manifests on first use.
 
-        Raises KeyError when the participant has no completed derivatives.
+        Raises KeyError when the participant has no existing derivatives.
         """
         key = (project, participant)
         with self._lock:
@@ -626,11 +626,11 @@ class Catalog:
                 return self._views[key]
         rows = [
             row
-            for row in self._completed()
+            for row in self._derivatives()
             if row.get("project") == project and row.get("participant") == participant
         ]
         if not rows:
-            raise KeyError(f"No completed derivatives for {project} sub-{participant}")
+            raise KeyError(f"No derivatives for {project} sub-{participant}")
         from nro.bin.scene import _collect
 
         data, surface_sources, _lesion = _collect(rows, include_heavy=True)
@@ -643,13 +643,14 @@ class Catalog:
                     source.directory_label,
                 )
                 for source, entities in data
-                if not source.path.name.endswith(".pconn.nii")
+                if not source.path.name.endswith(".pconn.nii") and source.path.is_file()
             ),
             participant,
         )
         surfaces = build_surfaces(
             (source.module, source.path, source.space, source.output_root)
             for source in surface_sources
+            if source.path.is_file()
         )
         view = ParticipantView(project, participant, surfaces, layers)
         with self._lock:
@@ -685,12 +686,21 @@ class Catalog:
         with self._lock:
             return self._layers[identifier]
 
-    def _completed(self) -> Iterable[dict]:
-        # Participant views ignore project-scope items, which have no participant.
+    def _derivatives(self) -> Iterable[dict]:
+        """Yield participant items that completed or have an output directory.
+
+        A stale, held, or rerunning item still shows the files its last run
+        published; views read only manifests and files that exist.
+        Participant views ignore project-scope items, which have no participant.
+        """
         return (
             row
             for row in self.rows
-            if row.get("status") in {"Success", "success"} and row.get("participant")
+            if row.get("participant")
+            and (
+                row.get("status") in {"Success", "success"}
+                or (row.get("output_root") and Path(str(row["output_root"])).is_dir())
+            )
         )
 
 

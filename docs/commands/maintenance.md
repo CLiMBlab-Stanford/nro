@@ -497,6 +497,25 @@ nro hotfix v0545-networks-packaged-references -P PROJECT --dry-run
 nro hotfix v0545-networks-packaged-references -P PROJECT
 ```
 
+`v0724-isc-definitions` restores the isc definition that freshness checks
+before 0.72.3 removed from recorded `isc` contracts. Planning records the
+matched tasks, stimulus columns, and timing resolution as
+`processing.isc_definition`; the scientific contract kept them, but the
+work-item contract and its completion lost them. Without them, `isc` items
+became stale with "Could not reassess selected raw run universe", and the next
+replan would rerun them. The hotfix copies the definition from each item's
+scientific contract into its work-item contract and, when the completion
+matches that contract, into the completion, recomputing both fingerprints. An
+item marked stale for the missing definition becomes fresh again when its
+completion is the current generation, no attempt is active, its published files
+are unchanged, and its parents are fresh. Run it after installing 0.72.4 and
+before submitting new `isc` requests:
+
+```bash
+nro hotfix v0724-isc-definitions -P PROJECT --dry-run
+nro hotfix v0724-isc-definitions -P PROJECT
+```
+
 ## `nro publish`
 
 `nro publish` copies the public outputs of a completed request into a new

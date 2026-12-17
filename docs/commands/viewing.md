@@ -185,9 +185,11 @@ pick up new analysis tabs.
 ### What the page shows
 
 The page lists every registered branch. It starts on the branch of the
-server's checkout, or on `main` when that branch has no completed derivatives.
-For the selected branch it lists every project and participant with completed
-derivatives. For each participant, the viewer draws complete bilateral families
+server's checkout, or on `main` when that branch has no derivatives to show.
+For the selected branch it lists every project and participant with existing
+derivatives. These include outputs of items that are stale, held, or running
+again: the page shows the files that an item's last run published, as long as
+they are still on disk. For each participant, the viewer draws complete bilateral families
 of display surfaces and lists the maps whose vertex counts match the selected
 surfaces. These maps include GIFTI metrics and labels, CIFTI dense scalars and
 labels, and dense time series. Volume images and parcel-connectivity matrices

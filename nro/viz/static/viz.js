@@ -1583,7 +1583,7 @@ async function loadBranch(preferredProject, preferredParticipants = []) {
   fillSelect($("project"), projects, preferredProject);
   refreshParticipants(preferredParticipants);
   if (!state.participants.length) {
-    setStatus(`Branch ${branch()} has no completed derivatives.`, true);
+    setStatus(`Branch ${branch()} has no derivatives to show.`, true);
     return;
   }
   await loadParticipants();
