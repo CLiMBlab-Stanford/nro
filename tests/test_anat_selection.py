@@ -183,3 +183,14 @@ def test_pin_pass_collects_unique_candidates_and_skips_ambiguous_participants(
 
     assert result == ("written",)
     assert written == {("climb", "c035"): {"T1w": "ses-a/anat/sub-c035_ses-a_T1w.nii.gz"}}
+
+
+def test_numeric_participant_labels_are_quoted_and_matched() -> None:
+    added = pin_markup_text(MARKUP, "ev", "1089", {"T1w": "anat/a_T1w.nii.gz"})
+    assert f'\n  "1089":\n    T1w: anat/a_T1w.nii.gz  # {PIN_COMMENT}\n' in added
+    assert _compiled(added)["ev"]["1089"]["T1w"] == ("anat/a_T1w.nii.gz",)
+
+    quoted = MARKUP + '  "774":\n    exclude:\n      - ses-a\n'
+    updated = pin_markup_text(quoted, "ev", "774", {"T1w": "anat/b_T1w.nii.gz"})
+    assert updated.count('"774":') == 1
+    assert _compiled(updated)["ev"]["774"]["T1w"] == ("anat/b_T1w.nii.gz",)
