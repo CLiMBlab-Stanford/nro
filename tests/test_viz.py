@@ -298,9 +298,11 @@ def test_catalog_shows_existing_outputs_of_stale_items(tmp_path: Path) -> None:
 
     assert [item["participant"] for item in catalog.participants()] == ["01"]
     assert len(catalog.view("demo", "01").layers) == 3
-    removed = Path(json.loads(next(Path(row["output_root"]).rglob("*manifest*")).read_text())[
-        "public_outputs"
-    ][0])
+    removed = Path(
+        json.loads(next(Path(row["output_root"]).rglob("*manifest*")).read_text())[
+            "public_outputs"
+        ][0]
+    )
     removed.unlink()
     assert len(Catalog([stale]).view("demo", "01").layers) == 2
 
