@@ -1842,7 +1842,7 @@ def test_run_status_stop_roundtrip_without_submission(tmp_path: Path, capsys) ->
 
     status_main(["-p", "01", "-P", "demo", "--json"])
     report = json.loads(capsys.readouterr().out)
-    assert set(report) == {"work_items", "errors", "blocked_work_items", "bidsification"}
+    assert set(report) == {"work_items", "errors", "holds", "blocked_work_items", "bidsification"}
     assert {row["status"] for row in report["work_items"]} == {"Queued", "Waiting"}
     assert report["errors"] == []
     assert report["blocked_work_items"] == []
@@ -2305,3 +2305,24 @@ def test_every_storage_and_resource_setting_is_settable() -> None:
         for key in SITE_SECTIONS[section]:
             assert f"{section}.{key}" in SITE_SETTINGS, f"{section}.{key} cannot be set"
     assert canonical_key("storage.study_results") == "storage.study_results"
+
+
+def test_status_report_groups_holds_by_reason() -> None:
+    reason = (
+        "The definitions store changed schema in this release, so the original release "
+        "cannot replan this request. Run `nro run --resume` to replan it."
+    )
+    report = _render_report(
+        [],
+        holds=[
+            {
+                "reason": reason,
+                "work_items": 3,
+                "modules": {"climb/dynconn": 2, "climb/networks": 1},
+            }
+        ],
+        color=False,
+    )
+    assert "\nHolds\n- 3 work item(s)\n" in report
+    assert f"  Reason: {reason}\n" in report
+    assert "  Held: climb/dynconn 2, climb/networks 1\n" in report

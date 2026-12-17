@@ -778,3 +778,22 @@ def test_intersubject_endpoint_returns_the_engine_map_and_pairing(tmp_path: Path
     assert (pairing["paired_runs"], pairing["shared_frames"]) == (1, 12)
     assert (unpaired["paired_runs"], unpaired["shared_frames"]) == (0, 0)
     assert unpaired["skipped"][0]["reason"] == "no target run with matching events"
+
+
+def test_cifti_summary_skips_large_vertex_lists_without_changing_results(tmp_path: Path) -> None:
+    from nro.viz import catalog
+
+    rng = np.random.default_rng(0)
+    masks = {"L": rng.random(40_000) > 0.1, "R": rng.random(38_000) > 0.1}
+    models = nib.cifti2.BrainModelAxis.from_mask(
+        masks["L"], name="CortexLeft"
+    ) + nib.cifti2.BrainModelAxis.from_mask(masks["R"], name="CortexRight")
+    header = nib.cifti2.Cifti2Header.from_axes((nib.cifti2.ScalarAxis(["beta", "t"]), models))
+    columns = int(masks["L"].sum() + masks["R"].sum())
+    path = tmp_path / "sub-01_space-fsnative_stat-t_statmap.dscalar.nii"
+    nib.save(nib.cifti2.Cifti2Image(np.ones((2, columns), np.float32), header), str(path))
+    assert len(catalog._cifti_xml(path)) > catalog._HEAD_BYTES
+
+    expected = ({"L": 40_000, "R": 38_000}, ("beta", "t"))
+    assert catalog._fast_cifti_summary(path) == expected
+    assert cifti_summary(path) == expected

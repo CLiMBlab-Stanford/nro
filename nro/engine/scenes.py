@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
 import shutil
 import subprocess
+import threading
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
@@ -191,17 +194,43 @@ def incompatible_surface_data(
     return invalid
 
 
-def read_manifest(path: Path) -> dict[str, object]:
-    """Read a JSON or YAML manifest and require a mapping."""
+_MANIFESTS: "OrderedDict[tuple[str, int, int], dict[str, object]]" = OrderedDict()
+_MANIFESTS_LOCK = threading.Lock()
+_MANIFEST_CACHE_SIZE = 512
 
+
+def read_manifest(path: Path) -> dict[str, object]:
+    """Read a JSON or YAML manifest and require a mapping.
+
+    Resolved manifests are cached while a file keeps its size and modification
+    time, because one participant view reads each manifest several times.
+    Callers receive their own copy.
+    """
+
+    path = Path(path)
     try:
-        text = Path(path).read_text(encoding="utf-8")
-        value = json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
-    except (OSError, ValueError, yaml.YAMLError) as error:
+        status = path.stat()
+    except OSError as error:
         raise ValueError(f"Cannot read derivative manifest: {path}") from error
-    if not isinstance(value, dict):
-        raise ValueError(f"Derivative manifest is not a mapping: {path}")
-    return resolve_public_payload(path, value)
+    key = (str(path), status.st_size, status.st_mtime_ns)
+    with _MANIFESTS_LOCK:
+        cached = _MANIFESTS.get(key)
+        if cached is not None:
+            _MANIFESTS.move_to_end(key)
+    if cached is None:
+        try:
+            text = path.read_text(encoding="utf-8")
+            value = json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            raise ValueError(f"Cannot read derivative manifest: {path}") from error
+        if not isinstance(value, dict):
+            raise ValueError(f"Derivative manifest is not a mapping: {path}")
+        cached = resolve_public_payload(path, value)
+        with _MANIFESTS_LOCK:
+            _MANIFESTS[key] = cached
+            while len(_MANIFESTS) > _MANIFEST_CACHE_SIZE:
+                _MANIFESTS.popitem(last=False)
+    return copy.deepcopy(cached)
 
 
 def manifest_paths(value: object, manifest: Path) -> tuple[Path, ...]:
