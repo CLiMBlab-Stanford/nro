@@ -696,7 +696,15 @@ def _assess_direct_inputs(
                     entities=json.loads(row["entities_json"]),
                 )
             if row["module"] == "isc":
-                tasks = set(module_config.get("tasks") or ())
+                # The matched tasks come from the isc definition that the work
+                # item names, which planning records in the contract; the module
+                # configuration does not list them.
+                definition = (
+                    json.loads(row["artifact_contract_json"])
+                    .get("processing", {})
+                    .get("isc_definition", {})
+                )
+                tasks = set(definition["tasks"])
                 expected_runs = tuple(
                     run for run in expected_runs if run.entities.get("task") in tasks
                 )
