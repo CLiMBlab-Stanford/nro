@@ -3770,3 +3770,84 @@ def test_slurm_available_requires_commands_and_controller(monkeypatch) -> None:
         slurm_jobs.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0)
     )
     assert slurm_jobs.slurm_available() is True
+
+
+def test_isc_freshness_counts_the_runs_of_its_definitions_tasks(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    _disable_ownership_writes(monkeypatch)
+    bids = tmp_path / "bids"
+    raw_dir = bids / "demo" / "sub-01" / "func"
+    raw_dir.mkdir(parents=True)
+
+    def _write_raw(task, run):
+        (raw_dir / f"sub-01_task-{task}_run-{run}_bold.nii.gz").write_text("raw")
+        (raw_dir / f"sub-01_task-{task}_run-{run}_bold.json").write_text("{}")
+
+    _write_raw("story", "1")
+    _write_raw("rest", "1")
+    registry = Registry.for_project("demo", bids_root=bids)
+    workflow = ConfigStore().resolve("main")
+    registered = registry.register_workflow(workflow)
+    clean_base = _spec(
+        key="clean:" + "9" * 64,
+        module="clean",
+        lineage=registered.lineages["clean"],
+        config_fingerprint=workflow.configuration("clean").fingerprint,
+        runtime_config=registry.runtime_config_path(registered, "clean"),
+        output=(
+            bids
+            / "demo/derivatives/nro/clean"
+            / registered.directories["clean"]
+            / "sub-01/clean.txt"
+        ),
+    )
+    clean = clean_base.evolve(
+        entities={"task": "story", "run": "1"},
+        command=(*clean_base.command, "nro.modules.clean"),
+    )
+    isc = _spec(
+        key="isc:" + "a" * 64,
+        module="isc",
+        lineage=registered.lineages["isc"],
+        config_fingerprint=workflow.configuration("isc").fingerprint,
+        runtime_config=registry.runtime_config_path(registered, "isc"),
+        output=(
+            bids / "demo/derivatives/nro/isc" / registered.directories["isc"] / "sub-01/isc.txt"
+        ),
+        dependencies=(clean.key,),
+        processing={"isc_definition": {"tasks": ["story"]}},
+    )
+    registry.create_request(
+        registered=registered,
+        target_module="isc",
+        selectors={},
+        work_items=(clean, isc),
+        terminal_work_item_keys=(isc.key,),
+        concurrency=1,
+        partition=None,
+    )
+    Worker(registry, resource_class="large", idle_timeout=0.1, poll_interval=0.01).run()
+    isc_row = next(row for row in registry.work_item_rows() if row["module"] == "isc")
+    from nro.orchestration import manifests
+
+    universe = {}
+    original = manifests._assess_direct_inputs
+
+    def spy(workspace, row, parents, **options):
+        result = original(workspace, row, parents, **options)
+        universe[int(row["id"])] = result[1]
+        return result
+
+    monkeypatch.setattr(manifests, "_assess_direct_inputs", spy)
+
+    # A run of a task outside the definition does not change the isc universe,
+    # and the recorded definition survives reassessment.
+    assert assess_registry(registry)[isc_row["id"]][0] == "fresh"
+    assert universe[isc_row["id"]] is None
+
+    _write_raw("story", "2")
+    assess_registry(registry)
+
+    assert "expected 2 run(s), dependency graph records 1" in universe[isc_row["id"]]

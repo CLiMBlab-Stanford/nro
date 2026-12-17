@@ -297,6 +297,9 @@ BUILTIN_MODULES = (
         plan=plan_isc_work_items,
         select_isc_definitions=select_isc_definitions,
         processing_contract=_isc_processing_contract,
+        # Planning records the scientific values of the work item's isc
+        # definition; freshness keeps them instead of the module defaults.
+        dynamic_processing_keys=("isc_definition",),
         run_selection="tasks",
         default_endpoint=False,
     ),
