@@ -81,7 +81,7 @@ def test_schema_two_moves_flywheel_keys_out_of_tracked_site_metadata(tmp_path, m
     )
 
     migrated = yaml.safe_load(site.read_text())
-    assert migrated["version"] == 5
+    assert migrated["version"] == 6
     assert migrated["bidsify"]["servers"]["cni"] == {
         "host": "cni.example.org",
         "projects": ["lab/study"],
@@ -142,7 +142,7 @@ SourceStore(applications).capture(checkout)
         check=True,
     )
 
-    assert yaml.safe_load(site.read_text())["version"] == 5
+    assert yaml.safe_load(site.read_text())["version"] == 6
     validate_store(root, require_site=True)
 
 
@@ -183,7 +183,7 @@ def test_schema_four_removes_site_pycicada_path(tmp_path):
     )
 
     migrated = yaml.safe_load(site.read_text())
-    assert migrated["version"] == 5
+    assert migrated["version"] == 6
     assert "pycicada" not in migrated["resources"]
     assert "cicada_cmd" not in yaml.safe_load(config.read_text())
 
@@ -231,10 +231,17 @@ def test_schema_six_moves_slurm_and_pool_defaults_into_site_policy(tmp_path):
     )
 
     migrated = yaml.safe_load(site.read_text())
-    assert migrated["version"] == 5
+    assert migrated["version"] == 6
     assert migrated["execution"]["concurrency"] == 50
     assert migrated["execution"]["gpu_concurrency"] == 1
-    assert migrated["slurm"]["scheduler"] == {"time_hours": 24, "memory_gb": 8, "cpus": 4}
+    # Schema 12 moves the scheduler off the lab's default partition and
+    # shortens the former 24-hour default.
+    assert migrated["slurm"]["scheduler"] == {
+        "partition": "john",
+        "time_hours": 8,
+        "memory_gb": 8,
+        "cpus": 4,
+    }
     assert "planner" not in migrated["slurm"]
     assert migrated["slurm"]["worker"] == {
         "time_hours": 24,
@@ -301,6 +308,7 @@ def test_schema_nine_moves_planning_into_scheduler_resources(tmp_path):
     value = yaml.safe_load(site.read_text())
     value["version"] = 4
     value["slurm"]["scheduler"]["memory_gb"] = 4
+    cpus = value["slurm"]["scheduler"]["cpus"]
     value["slurm"]["planner"] = {"time_hours": 24, "memory_gb": 8, "cpus": 2}
     site.write_text(MANAGED_NOTICE + yaml.safe_dump(value, sort_keys=False))
     (root / MANIFEST).write_text(_manifest_text(root, 8))
@@ -310,9 +318,40 @@ def test_schema_nine_moves_planning_into_scheduler_resources(tmp_path):
     )
 
     migrated = yaml.safe_load(site.read_text())
-    assert migrated["version"] == 5
-    assert migrated["slurm"]["scheduler"] == {"time_hours": 24, "memory_gb": 8, "cpus": 4}
+    assert migrated["version"] == 6
+    assert migrated["slurm"]["scheduler"]["memory_gb"] == 8
+    assert migrated["slurm"]["scheduler"]["cpus"] == cpus
     assert "planner" not in migrated["slurm"]
+
+
+@pytest.mark.parametrize(
+    ("partition", "time_hours", "expected_partition", "expected_time"),
+    [("sphinx", 24, "john", 8), ("other", 24, "", 8), ("sphinx", 12, "john", 12)],
+)
+def test_schema_twelve_gives_the_scheduler_its_own_partition(
+    tmp_path, partition, time_hours, expected_partition, expected_time
+):
+    root = create_store(tmp_path / "definitions")
+    site = root / "site/site.yml"
+    value = yaml.safe_load(site.read_text())
+    value["version"] = 5
+    value["slurm"]["partition"] = partition
+    value["slurm"]["scheduler"] = {"time_hours": time_hours, "memory_gb": 8, "cpus": 8}
+    site.write_text(MANAGED_NOTICE + yaml.safe_dump(value, sort_keys=False))
+    (root / MANIFEST).write_text(_manifest_text(root, 11))
+
+    assert migrate_store(
+        root, validate=lambda candidate: validate_store(candidate, require_site=True)
+    )
+
+    migrated = yaml.safe_load(site.read_text())
+    assert migrated["version"] == 6
+    assert migrated["slurm"]["scheduler"] == {
+        "partition": expected_partition,
+        "time_hours": expected_time,
+        "memory_gb": 8,
+        "cpus": 8,
+    }
 
 
 def test_direct_changes_are_rejected_but_explicit_apply_can_adopt_them(tmp_path):

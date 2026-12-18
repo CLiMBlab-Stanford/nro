@@ -43,6 +43,7 @@ _COORDINATION_SITE_KEYS = frozenset(
         "gpu_concurrency",
         "worker_idle_timeout",
         "worker_drain_minutes",
+        "scheduler_partition",
         "scheduler_time",
         "scheduler_memory",
         "scheduler_cpus",

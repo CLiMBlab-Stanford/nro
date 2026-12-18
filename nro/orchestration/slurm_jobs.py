@@ -257,3 +257,36 @@ def job_details(job_ids: list[str]) -> dict[str, dict[str, str]] | None:
         if len(fields) == len(_JOB_FIELDS):
             details[fields[0]] = dict(zip(_JOB_FIELDS, fields, strict=True))
     return details
+
+
+def duration_seconds(value: str) -> float | None:
+    """Parse a Slurm duration such as ``1-02:03:04``, ``02:03:04``, or ``03:04``."""
+    value = value.strip()
+    days = 0
+    if "-" in value:
+        head, value = value.split("-", 1)
+        if not head.isdigit():
+            return None
+        days = int(head)
+    parts = value.split(":")
+    if not 1 <= len(parts) <= 3 or not all(part.isdigit() for part in parts):
+        return None
+    seconds = 0
+    for part in parts:
+        seconds = seconds * 60 + int(part)
+    if len(parts) == 1:
+        seconds *= 60
+    return days * 86400.0 + seconds
+
+
+def time_window(job_id: str) -> tuple[float, float] | None:
+    """Return a running job's time limit and elapsed time in seconds, if known."""
+    details = job_details([job_id])
+    row = (details or {}).get(str(job_id))
+    if not row:
+        return None
+    limit = duration_seconds(row.get("limit", ""))
+    elapsed = duration_seconds(row.get("elapsed", ""))
+    if limit is None or elapsed is None:
+        return None
+    return limit, elapsed

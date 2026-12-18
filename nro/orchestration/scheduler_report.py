@@ -19,9 +19,12 @@ from nro.orchestration.control_paths import ControlPaths
 from nro.orchestration.scheduler_bus import (
     LEASE_SECONDS,
     read_active,
+    read_launch,
+    read_launch_failures,
     read_snapshot,
     shutdown_pending,
 )
+from nro.orchestration.scheduler_handoff import read_handoff
 from nro.orchestration.slurm_jobs import job_details
 
 ACTIVE_WORKER_STATES = frozenset({"idle", "running", "draining", "shutdown_requested"})
@@ -75,6 +78,14 @@ def report(control: Path, *, now: float | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     scheduler = _lease(control, now)
     scheduler["shutdown_requested"] = shutdown_pending(control)
+    scheduler["launch_failures"] = read_launch_failures(control)
+    if scheduler.get("live"):
+        # A renewing scheduler names its successor in the handoff record.
+        launch_job = str((read_handoff(control) or {}).get("job_id") or "")
+    else:
+        launch_job = str((read_launch(control) or {}).get("job_id") or "")
+    if launch_job and launch_job != scheduler.get("job_id"):
+        scheduler["launch_job_id"] = launch_job
     try:
         snapshot = read_snapshot(control)
         snapshot_error = None
@@ -89,6 +100,8 @@ def report(control: Path, *, now: float | None = None) -> dict[str, Any]:
     jobs = [str(row["slurm_job_id"]) for row in (*workers, *submissions) if row.get("slurm_job_id")]
     if scheduler.get("job_id"):
         jobs.append(scheduler["job_id"])
+    if scheduler.get("launch_job_id"):
+        jobs.append(scheduler["launch_job_id"])
     slurm = job_details(jobs)
     if slurm is not None:
         for row in (*workers, *submissions):
@@ -97,6 +110,8 @@ def report(control: Path, *, now: float | None = None) -> dict[str, Any]:
                 row["slurm"] = job
         if scheduler.get("job_id") in slurm:
             scheduler["slurm"] = slurm[scheduler["job_id"]]
+        if scheduler.get("launch_job_id") in slurm:
+            scheduler["launch_slurm"] = slurm[scheduler["launch_job_id"]]
     return {
         "scheduler": scheduler,
         "snapshot": {
@@ -155,6 +170,22 @@ def render(value: dict[str, Any]) -> str:
         lines.append(f"Scheduler: not running (lease expired; {detail})")
     else:
         lines.append("Scheduler: not running (no controller lease)")
+    launch_job = scheduler.get("launch_job_id")
+    if launch_job:
+        queued = scheduler.get("launch_slurm") or {}
+        state = queued.get("state") or "not in the queue"
+        reason = queued.get("reason")
+        detail = f"{state} ({reason})" if reason and reason != "None" else state
+        role = "Successor" if scheduler.get("live") else "Starting"
+        lines.append(f"  {role} scheduler job {launch_job}: {detail}")
+    failures = scheduler.get("launch_failures") or {}
+    if failures.get("retry_at") is not None:
+        retry = time.strftime("%H:%M:%S", time.localtime(failures["retry_at"]))
+        lines.append(
+            f"  {failures['count']} scheduler launches in a row ended before serving "
+            f"(last: job {failures['job_id']}); the next launch waits until {retry}. "
+            "Check the last job's log under the service directory."
+        )
     if scheduler.get("shutdown_requested"):
         lines.append("  An intentional shutdown is in force; requests will not restart it.")
     published = value["snapshot"]["published_at"]

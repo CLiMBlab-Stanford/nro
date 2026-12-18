@@ -213,7 +213,7 @@ slurm:
   partition: compute
   viewing_partition: interactive
   account: ''
-  scheduler: {time_hours: 24, memory_gb: 8, cpus: 4}
+  scheduler: {partition: '', time_hours: 8, memory_gb: 8, cpus: 8}
   worker: {time_hours: 24, memory_gb: 32, max_memory_gb: 256, cpus: 2}
   long_worker: {time_hours: 48, cpus: 8}
   viewer: {time_hours: 12, memory_gb: 32, cpus: 2}
@@ -232,7 +232,8 @@ The resources `qunex`, `synthstrip`, `synbold`, `gradient_unwarp`,
 `synthstroke_data`, and `mni_template` are optional overrides.
 When they are omitted, nro derives them from `images` or `templates`. The
 optional `lesion` Python extra supplies automatic stroke-lesion masking. An
-empty `account` is valid for Slurm sites that do not use accounts.
+empty `account` is valid for Slurm sites that do not use accounts. An empty
+`scheduler.partition` runs the scheduler on `partition`.
 
 ### Branch definitions stores
 

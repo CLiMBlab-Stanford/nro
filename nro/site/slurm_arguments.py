@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from typing import Iterable, Mapping
 
-from nro.site.configuration import DEFAULTS
+from nro.site.configuration import DEFAULTS, scheduler_partition
 from nro.site.policy import SITE_SETTINGS
 
 PREFIX = "slurm."
@@ -94,7 +94,7 @@ def scheduler_options(values: Mapping[str, object]) -> dict:
     """Return the scheduler allocation options used when a command starts one."""
     values = {**DEFAULTS, **values}
     return {
-        "partition": values["partition"],
+        "partition": scheduler_partition(values),
         "account": values["account"] or None,
         "time": int(values["scheduler_time"]),
         "memory": int(values["scheduler_memory"]),

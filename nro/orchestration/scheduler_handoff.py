@@ -27,6 +27,7 @@ from nro.orchestration.submission_agents import (
     NoSubmissionAgent,
     SubmissionBroker,
     SubmissionRejected,
+    run_scancel,
     valid_job_id,
     valid_user,
 )
@@ -37,6 +38,16 @@ HANDOFF_TIMEOUT_SECONDS = 30 * 60.0
 HANDOFF_WAIT_MARGIN_SECONDS = 15 * 60.0
 # A retiring scheduler stops waiting for workers to exit after this long.
 RETIRE_NOW_TIMEOUT_SECONDS = 5 * 60.0
+# A scheduler submits its successor after this fraction of its time limit.
+RENEWAL_FRACTION = 0.75
+# A renewing scheduler hands its claim to a still-queued successor this long
+# before its own limit, so clients wait for the successor instead of
+# submitting another controller.
+RENEWAL_MARGIN_SECONDS = 10 * 60.0
+# After a successor fails or cannot be submitted, renewal retries this much later.
+RENEWAL_RETRY_SECONDS = 10 * 60.0
+# Renewal stops after this many successors end before taking over.
+RENEWAL_FAILURE_LIMIT = 3
 
 
 def _ready_path(control: Path, token: str) -> Path:
@@ -92,6 +103,8 @@ def transfer_launch(control: Path, *, from_token: str, to_token: str, job_id: st
     record = read_launch(control)
     if not record or record.get("token") != from_token:
         raise RuntimeError("Controller launch ownership changed before the handoff")
+    # The replacement has not served yet; its own activation marks it.
+    record.pop("activated_at", None)
     record.update(
         token=to_token,
         job_id=valid_job_id(job_id),
@@ -159,6 +172,7 @@ class Handoff:
         self.retire_deadline: float | None = None
         self._starting = threading.Lock()
         self.starter: threading.Thread | None = None
+        self.renewal_failures = 0
 
     def start(self, *, departing: str, now: bool) -> str | None:
         """Submit a replacement controller through another user's agent.
@@ -241,6 +255,90 @@ class Handoff:
             time.sleep(2.0)
         print(f"Handing the scheduler to {target['user']} (job {target['job_id']})", flush=True)
         self.request_stop(target)
+
+    def renew(self, *, submit: Callable[[Path], str], deadline: float) -> bool:
+        """Submit this user's successor controller and hand off when it starts.
+
+        ``submit`` runs ``sbatch`` for a controller script and returns its job
+        ID. ``deadline`` is the monotonic time at which the claim passes to the
+        successor even if it is still queued. Returns whether a successor was
+        submitted.
+        """
+        if not self._starting.acquire(blocking=False):
+            return False
+        try:
+            if self.target is not None or self.broker.retiring:
+                return False
+            new_token = uuid.uuid4().hex
+            owner = self.broker.owner
+            try:
+                script = self.write_controller(new_token)
+                _write_handoff(
+                    self.control,
+                    {"from": self.token, "to": new_token, "user": owner, "job_id": ""},
+                )
+                job_id = valid_job_id(submit(script))
+            except (OSError, RuntimeError, ValueError) as error:
+                print(f"WARNING: could not submit a successor scheduler: {error}", flush=True)
+                clear_handoff(self.control, new_token)
+                return False
+            self.target = {"token": new_token, "job_id": job_id, "user": owner, "renewal": True}
+            _write_handoff(
+                self.control,
+                {"from": self.token, "to": new_token, "user": owner, "job_id": job_id},
+            )
+            print(f"Submitted successor scheduler (job {job_id})", flush=True)
+            self.thread = threading.Thread(
+                target=self._wait_for_successor,
+                args=(deadline,),
+                name="scheduler-renewal",
+                daemon=True,
+            )
+            self.thread.start()
+            return True
+        finally:
+            self._starting.release()
+
+    def _wait_for_successor(self, deadline: float) -> None:
+        target = self.target
+        assert target is not None
+        while time.monotonic() < deadline:
+            if self.target is not target:
+                return
+            if _ready_path(self.control, target["token"]).exists():
+                print(
+                    f"Handing the scheduler to its successor (job {target['job_id']})", flush=True
+                )
+                self.request_stop(target)
+                return
+            if slurm_jobs.job_terminal(target["job_id"]) is True:
+                print(
+                    f"WARNING: successor scheduler job {target['job_id']} ended before taking over",
+                    flush=True,
+                )
+                clear_handoff(self.control, target["token"])
+                self.renewal_failures += 1
+                self.target = None
+                return
+            time.sleep(2.0)
+        if self.target is target:
+            print(
+                f"Handing the launch claim to queued successor job {target['job_id']} "
+                "before this scheduler's time limit",
+                flush=True,
+            )
+            self.request_stop(target)
+
+    def cancel_renewal(self) -> None:
+        """Cancel a successor that will not receive the claim."""
+        target = self.target
+        if not target or not target.get("renewal"):
+            return
+        self.target = None
+        clear_handoff(self.control, target["token"])
+        error = run_scancel([target["job_id"]]).get(target["job_id"])
+        if error:
+            print(f"WARNING: could not cancel successor job {target['job_id']}: {error}")
 
     def retire(self, *, now: bool) -> None:
         """Stop supplying workers and exit once the pool is empty."""

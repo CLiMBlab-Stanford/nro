@@ -8,10 +8,13 @@ tolerated because a module can recreate them when needed.
 
 from __future__ import annotations
 
+import errno
 import json
+import os
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
+from stat import S_ISREG
 from typing import Iterable
 
 import yaml
@@ -35,18 +38,35 @@ from nro.orchestration.assessment import (
 from nro.orchestration.contract_migrations import retired_input
 from nro.orchestration.ownership import missing_work_item_ownership, write_work_item_ownership
 from nro.orchestration.registry import Registry
+from nro.site.configuration import with_site_read_cache
 
 
-def _same_file(record: dict) -> tuple[bool, str | None]:
-    path = Path(record["path"])
-    if not path.is_file():
+def _file_state(record: dict, stat: os.stat_result | None) -> tuple[bool, str | None]:
+    path = record["path"]
+    if stat is None:
         return False, f"Missing file: {path}"
-    stat = path.stat()
     if stat.st_size != record.get("size"):
         return False, f"File size changed: {path}"
     if stat.st_mtime_ns != record.get("mtime_ns"):
         return False, f"File modification time changed: {path}"
     return True, None
+
+
+def _regular_file_stat(path: str) -> os.stat_result | None:
+    # One stat per artifact: a thorough update checks tens of thousands of
+    # files on a shared filesystem.
+    try:
+        stat = os.stat(path)
+    except OSError as error:
+        # The same errors Path.is_file treats as "not a file".
+        if error.errno in {errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP}:
+            return None
+        raise
+    return stat if S_ISREG(stat.st_mode) else None
+
+
+def _same_file(record: dict) -> tuple[bool, str | None]:
+    return _file_state(record, _regular_file_stat(str(record["path"])))
 
 
 def _same_existing_private_file(record: dict) -> tuple[bool, str | None]:
@@ -56,9 +76,10 @@ def _same_existing_private_file(record: dict) -> tuple[bool, str | None]:
     existing file whose recorded state changes, however, is direct evidence of
     interference and should make the owning work item stale.
     """
-    if not Path(record["path"]).is_file():
+    stat = _regular_file_stat(str(record["path"]))
+    if stat is None:
         return True, None
-    return _same_file(record)
+    return _file_state(record, stat)
 
 
 def _current_contract(row: dict, completion: dict | None = None) -> tuple[dict, str, bool]:
@@ -440,14 +461,20 @@ def assess_registry(
     captured state. Persistent contention raises AssessmentConflict rather than
     overwriting a newer result with an outdated assessment.
     """
+    from nro.orchestration import assessment_pool
+
     work_item_ids = None if work_item_ids is None else tuple(work_item_ids)
     projects = None if projects is None else tuple(projects)
+    # A retry re-evaluates only the dependency components whose records changed.
+    results = assessment_pool.ComponentResults()
     for attempt in range(3):
         snapshot = capture_assessment(registry, work_item_ids=work_item_ids, projects=projects)
-        report = (
-            evaluate_assessment(snapshot, compiled=True, recover_public=recover_public)
-            if compiled
-            else evaluate_assessment(snapshot, recover_public=recover_public)
+        report = assessment_pool.evaluate(
+            snapshot,
+            compiled=compiled,
+            recover_public=recover_public,
+            results=results,
+            inline=evaluate_assessment,
         )
         try:
             states = apply_assessment(registry, snapshot, report)
@@ -750,6 +777,7 @@ def _assess_direct_inputs(
     return direct_universe_error, multirun_error
 
 
+@with_site_read_cache
 def evaluate_assessment(
     snapshot: AssessmentSnapshot, *, compiled: bool = False, recover_public: bool = False
 ) -> AssessmentReport:

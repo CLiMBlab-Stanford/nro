@@ -356,6 +356,44 @@ def _retirement_complete(registry) -> bool:
     return not workers and not jobs
 
 
+def _renewal_schedule() -> tuple[float, float] | None:
+    """Return monotonic times to submit a successor and to hand off at the latest.
+
+    Returns ``None`` outside Slurm or when the job's time limit is unknown.
+    """
+    from nro.orchestration import slurm_jobs
+    from nro.orchestration.scheduler_handoff import RENEWAL_FRACTION, RENEWAL_MARGIN_SECONDS
+
+    job_id = os.environ.get("SLURM_JOB_ID")
+    if not job_id or os.environ.get("NRO_SCHEDULER_LOCAL") == "1":
+        return None
+    window = slurm_jobs.time_window(job_id)
+    if window is None:
+        print("WARNING: scheduler time limit unknown; it will not renew itself", flush=True)
+        return None
+    limit, elapsed = window
+    now = time.monotonic()
+    return (
+        now + max(0.0, RENEWAL_FRACTION * limit - elapsed),
+        now + max(0.0, limit - elapsed - RENEWAL_MARGIN_SECONDS),
+    )
+
+
+def _start_renewal(deadline: float) -> None:
+    """Submit a successor controller in the background."""
+    from nro.orchestration.scheduler_bus import submit_controller
+
+    handoff = _HANDOFF
+    if handoff is None:
+        return
+    threading.Thread(
+        target=handoff.renew,
+        kwargs={"submit": submit_controller, "deadline": deadline},
+        name="scheduler-renewal-start",
+        daemon=True,
+    ).start()
+
+
 def _install_submission_broker(registry, control: Path, token: str, values: dict) -> None:
     """Create this process's agent broker and handoff controller."""
     global _HANDOFF
@@ -380,10 +418,14 @@ def _install_submission_broker(registry, control: Path, token: str, values: dict
     def write_controller(new_token: str) -> Path:
         from nro.orchestration.scheduler_bus import write_controller_script
         from nro.orchestration.scheduler_implementation import capture_worker_implementation
+        from nro.site.configuration import scheduler_partition, settings
 
         source, site, python = capture_worker_implementation(
             control, registry.paths.bids_root, check_checkout=False
         )
+        # The replacement uses the site's current scheduler resources, not the
+        # values this process started with.
+        current = settings(path=site)[0]
         return write_controller_script(
             control,
             bids_root=registry.paths.bids_root,
@@ -391,11 +433,11 @@ def _install_submission_broker(registry, control: Path, token: str, values: dict
             source=source,
             site=site,
             python=python,
-            partition=str(values["partition"]),
-            account=values.get("account") or None,
-            time_hours=int(values["scheduler_time"]),
-            memory_gb=int(values["scheduler_memory"]),
-            cpus=int(values["scheduler_cpus"]),
+            partition=scheduler_partition(current),
+            account=current.get("account") or None,
+            time_hours=int(current["scheduler_time"]),
+            memory_gb=int(current["scheduler_memory"]),
+            cpus=int(current["scheduler_cpus"]),
         )
 
     _HANDOFF = Handoff(
@@ -1698,7 +1740,7 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
             stop=_PLANNING_STOP,
             threads=min(
                 2,
-                int(os.environ.get("SLURM_CPUS_PER_TASK", values["scheduler_cpus"])),
+                int(os.environ.get("SLURM_CPUS_PER_TASK") or values.get("scheduler_cpus") or 1),
             ),
         )
         required = {
@@ -2600,6 +2642,13 @@ def serve(
     _install_diagnostics()
     values = settings()[0]
     control = Path(values["registry"])
+    from nro.orchestration import assessment_pool
+
+    assessment_pool.configure(
+        assessment_pool.assessment_processes(
+            int(os.environ.get("SLURM_CPUS_PER_TASK") or values.get("scheduler_cpus") or 1)
+        )
+    )
     from nro.orchestration.scheduler_handoff import await_handoff
 
     await_handoff(
@@ -2837,6 +2886,10 @@ def serve(
         else None
     )
     last_rebalance = time.monotonic()
+    from nro.orchestration.scheduler_handoff import RENEWAL_FAILURE_LIMIT, RENEWAL_RETRY_SECONDS
+
+    renewal = _renewal_schedule()
+    next_renewal = renewal[0] if renewal else None
     rebalance_future = None
     capacity_future = None
     maintenance_future = None
@@ -2948,6 +3001,24 @@ def serve(
                 if _retirement_complete(registry):
                     print("The worker pool is empty; the retiring scheduler exits", flush=True)
                     break
+                if (
+                    renewal is not None
+                    and next_renewal is not None
+                    and now >= next_renewal
+                    and now < renewal[1]
+                    and _HANDOFF is not None
+                    and _HANDOFF.target is None
+                ):
+                    if _HANDOFF.renewal_failures >= RENEWAL_FAILURE_LIMIT:
+                        print(
+                            f"WARNING: {_HANDOFF.renewal_failures} successor schedulers ended "
+                            "before taking over; this scheduler stops renewing itself",
+                            flush=True,
+                        )
+                        next_renewal = None
+                    else:
+                        _start_renewal(renewal[1])
+                        next_renewal = now + RENEWAL_RETRY_SECONDS
             if handled_direct or _registry_busy(registry):
                 idle_since = None
             elif idle_since is None:
@@ -2998,6 +3069,11 @@ def serve(
         checkins.close()
         for executor in executors.values():
             executor.shutdown(wait=True, cancel_futures=False)
+        assessment_pool.shutdown()
+        if _HANDOFF is not None and _HANDOFF_TARGET is None:
+            # A stop, idle exit, or reload keeps this claim, so a queued
+            # successor would never receive it.
+            _HANDOFF.cancel_renewal()
         try:
             if not reloading:
                 _release_or_hand_off(control, launch_token)

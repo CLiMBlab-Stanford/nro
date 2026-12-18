@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 from pathlib import Path
@@ -64,8 +65,9 @@ def read_json_mapping(path: str | Path) -> dict | None:
 
 def is_control_artifact(path: str | Path, control_root: str | Path) -> bool:
     """Return whether a path belongs to private orchestration control state."""
-    try:
-        Path(path).resolve().relative_to(Path(control_root).resolve())
-        return True
-    except ValueError:
-        return False
+    return Path(path).resolve().is_relative_to(_resolved(str(control_root)))
+
+
+@functools.lru_cache(maxsize=16)
+def _resolved(path: str) -> Path:
+    return Path(path).resolve()
