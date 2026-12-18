@@ -253,7 +253,7 @@ def _private_flywheel_credentials(root: Path) -> None:
     if not path.is_file():
         return
     value = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict) or value.get("version") not in {1, 2, 3, 4, 5}:
+    if not isinstance(value, dict) or value.get("version") not in {1, 2, 3, 4, 5, 6}:
         raise ValueError(
             f"Definitions schema 1 requires site definition version 1, 2, or 3: {path}"
         )
@@ -289,7 +289,7 @@ def _managed_pycicada_dependency(root: Path) -> None:
     if not path.is_file():
         return
     value = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict) or value.get("version") not in {2, 3, 4, 5}:
+    if not isinstance(value, dict) or value.get("version") not in {2, 3, 4, 5, 6}:
         raise ValueError(f"Definitions schema 3 requires site definition version 2 or 3: {path}")
     resources = value.get("resources")
     if not isinstance(resources, dict):
@@ -338,7 +338,7 @@ def _unified_site_policy(root: Path) -> None:
     if not path.is_file():
         return
     value = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict) or value.get("version") not in {2, 3, 4, 5}:
+    if not isinstance(value, dict) or value.get("version") not in {2, 3, 4, 5, 6}:
         raise ValueError(f"Definitions schema 5 requires site definition version 2 or 3: {path}")
     if value["version"] >= 4:
         return
@@ -418,9 +418,9 @@ def _scheduler_owned_planning(root: Path) -> None:
     if not path.is_file():
         return
     value = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict) or value.get("version") not in {4, 5}:
+    if not isinstance(value, dict) or value.get("version") not in {4, 5, 6}:
         raise ValueError(f"Definitions schema 9 requires site definition version 4: {path}")
-    if value["version"] == 5:
+    if value["version"] >= 5:
         return
     slurm = value.get("slurm")
     if not isinstance(slurm, dict) or not isinstance(slurm.get("scheduler"), dict):
@@ -478,6 +478,36 @@ def _markup_anatomical_selection(root: Path) -> None:
         config.write_text(normalize_managed_text(config, retained), encoding="utf-8")
 
 
+def _scheduler_partition(root: Path) -> None:
+    """Give the scheduler its own partition and an 8-hour renewal period.
+
+    Sites on the lab's default partition move the scheduler to ``john``; other
+    sites keep it on their default partition. The scheduler now hands off to a
+    successor before its limit, so the former 24-hour default becomes 8 hours.
+    """
+    path = root / "site/site.yml"
+    if not path.is_file():
+        return
+    value = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict) or value.get("version") not in {5, 6}:
+        raise ValueError(f"Definitions schema 12 requires site definition version 5: {path}")
+    if value["version"] == 6:
+        return
+    slurm = value.get("slurm")
+    if not isinstance(slurm, dict) or not isinstance(slurm.get("scheduler"), dict):
+        raise ValueError(f"Invalid site Slurm settings: {path}")
+    scheduler = slurm["scheduler"]
+    partition = "john" if slurm.get("partition") == "sphinx" else ""
+    slurm["scheduler"] = {"partition": partition, **scheduler}
+    if scheduler.get("time_hours") == 24:
+        slurm["scheduler"]["time_hours"] = 8
+    value["version"] = 6
+    path.write_text(
+        normalize_managed_text(path, yaml.safe_dump(value, sort_keys=False)),
+        encoding="utf-8",
+    )
+
+
 MIGRATIONS = (
     Migration(0, 1, "0.13.0", _adopt_unversioned),
     Migration(1, 2, "0.14.4", _private_flywheel_credentials),
@@ -490,6 +520,7 @@ MIGRATIONS = (
     Migration(8, 9, "0.35.4", _scheduler_owned_planning),
     Migration(9, 10, "0.64.0", _module_named_definitions),
     Migration(10, 11, "0.72.0", _markup_anatomical_selection),
+    Migration(11, 12, "0.74.0", _scheduler_partition),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].destination
 

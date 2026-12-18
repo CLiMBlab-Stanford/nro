@@ -60,7 +60,7 @@ def _checkout() -> Path:
 
 CHECKOUT = _checkout()
 RECORD_NAME = ".nro-installation.json"
-SITE_DEFINITION_VERSION = 5
+SITE_DEFINITION_VERSION = 6
 SITE_DEFINITION = Path("site/site.yml")
 LAB = Path("/juice6/u/nlp/climblab")
 DEFAULTS = {
@@ -85,9 +85,10 @@ DEFAULTS = {
     "gpu_concurrency": 1,
     "worker_idle_timeout": 30,
     "worker_drain_minutes": 15,
-    "scheduler_time": 24,
+    "scheduler_partition": "john",
+    "scheduler_time": 8,
     "scheduler_memory": 8,
-    "scheduler_cpus": 4,
+    "scheduler_cpus": 8,
     "planner_time": 24,
     "planner_memory": 8,
     "planner_cpus": 2,
@@ -174,6 +175,7 @@ SITE_SECTIONS = {
 SLURM_SCALARS = ("partition", "viewing_partition", "account")
 SLURM_GROUPS = {
     "scheduler": {
+        "partition": "scheduler_partition",
         "time_hours": "scheduler_time",
         "memory_gb": "scheduler_memory",
         "cpus": "scheduler_cpus",
@@ -232,8 +234,14 @@ def generic_defaults(parent: Path | None = None) -> dict:
         "binds": [],
         "partition": "",
         "viewing_partition": "",
+        "scheduler_partition": "",
         "account": "",
     }
+
+
+def scheduler_partition(values: dict) -> str:
+    """Return the scheduler's partition; an empty setting means the default partition."""
+    return str(values.get("scheduler_partition") or values.get("partition") or "")
 
 
 def default_parent_paths(parent: Path) -> dict[str, str]:
@@ -389,7 +397,7 @@ def validate_site_document(value: object) -> tuple[dict, dict]:
         raise ValueError(
             "site/site.yml requires version, storage, resources, execution, slurm, and bidsify"
         )
-    if value["version"] not in {2, 3, 4, SITE_DEFINITION_VERSION}:
+    if value["version"] not in {2, 3, 4, 5, SITE_DEFINITION_VERSION}:
         raise ValueError(f"Unsupported site definition version: {value['version']!r}")
     if value["version"] == 2:
         value = dict(value)
@@ -433,6 +441,14 @@ def validate_site_document(value: object) -> tuple[dict, dict]:
     else:
         slurm = value["slurm"]
         groups = dict(SLURM_GROUPS)
+        if value["version"] <= 5:
+            # Before version 6 the scheduler used the default partition.
+            groups["scheduler"] = {
+                name: key
+                for name, key in groups["scheduler"].items()
+                if key != "scheduler_partition"
+            }
+            settings_values["scheduler_partition"] = ""
         if value["version"] == 4:
             groups["planner"] = {
                 "time_hours": "planner_time",
@@ -606,6 +622,7 @@ def validate_setting(key: str, value: object) -> None:
             "account",
             "partition",
             "viewing_partition",
+            "scheduler_partition",
             "flywheel_server",
             "flywheel_project",
         }

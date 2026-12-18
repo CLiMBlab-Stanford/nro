@@ -182,6 +182,8 @@ def ensure_agent(
     if os.environ.get("NRO_SCHEDULER_LOCAL") == "1" or not slurm_jobs.slurm_available():
         return None
     from nro.orchestration.registry import ensure_shared_directory
+    from nro.orchestration.scheduler_bus import SCHEDULER_TIME_HOURS
+    from nro.site.configuration import scheduler_partition
 
     user = getpass.getuser()
     ensure_shared_directory(ControlPaths(control).service_agents)
@@ -200,9 +202,9 @@ def ensure_agent(
             source=source,
             site=site,
             python=python,
-            partition=str(values.get("partition") or ""),
+            partition=scheduler_partition(values),
             account=values.get("account") or None,
-            time_hours=int(values.get("scheduler_time") or 24),
+            time_hours=int(values.get("scheduler_time") or SCHEDULER_TIME_HOURS),
         )
         job_id = run_sbatch(script)
         _write_record(

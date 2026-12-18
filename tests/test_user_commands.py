@@ -110,10 +110,13 @@ def test_slurm_options_override_site_values_and_check_minimums() -> None:
     from nro.site.slurm_arguments import scheduler_options
 
     values = site_settings()[0]
-    args = start_parser().parse_args(["--partition", "gpu", "--scheduler-memory-gb", "16"])
+    args = start_parser().parse_args(
+        ["--partition", "gpu", "--scheduler-partition", "short", "--scheduler-memory-gb", "16"]
+    )
     effective = apply_slurm_arguments(args, values)
+    assert effective["partition"] == "gpu"
     assert scheduler_options(effective) == {
-        "partition": "gpu",
+        "partition": "short",
         "account": values["account"] or None,
         "time": values["scheduler_time"],
         "memory": 16,

@@ -208,6 +208,26 @@ have been idle for the configured grace period, which defaults to 12 hours.
 Installation and repair stop it through a deliberate shutdown barrier before
 they start offline maintenance.
 
+### Renewal before the time limit
+
+A controller renews itself instead of running until Slurm ends its job. After
+75% of its time limit it submits a successor under its own user, written from
+the site's current scheduler settings, so changes to `slurm.scheduler` take
+effect at the next renewal. The successor uses the handoff described for
+`nro stop --user`: when it starts, the old controller stops serving and
+transfers its launch claim. Only the startup work that needs the registry,
+such as replanning, remains between the two. If the successor is still queued
+10 minutes before the limit, the old controller transfers the claim to it
+anyway, so clients wait for that job rather than submitting another. A
+successor that ends before it takes over is retried 10 minutes later, up to
+three times. A controller that stops, exits idle, or reloads cancels its
+queued successor. The default limit is 8 hours on the `john` partition.
+
+Clients start a controller when none holds the launch claim. If three
+controllers in a row end before they serve, launches back off for 5 minutes,
+doubling with each further failure up to an hour, and `nro status --scheduler`
+reports the failures and the next attempt.
+
 ### Live reloads
 
 `./install --maintain` replaces a running controller's code without stopping
@@ -457,6 +477,17 @@ coordinator. It runs an authoritative assessment, updates the registry, and
 publishes a new snapshot, and it can cancel an attempt whose registered contract
 is obsolete. `run` and worker events also assess artifacts and grow the worker
 pool.
+
+The scheduler serves requests from threads of one Python process, so a long
+assessment in a thread would compete with worker check-ins for one interpreter.
+Assessments of 200 or more work items therefore run in child processes inside
+the scheduler's allocation. The scheduler captures a snapshot under the registry
+lock, splits it into independent dependency components, evaluates groups of
+components in the children, and applies the merged result under the lock. Three
+of `slurm.scheduler.cpus` stay with the main process and the planner, and the
+rest set the number of children, with at least one. If the registry changes
+before the result is applied, the retry re-evaluates only the components whose
+captured records changed.
 
 `set`, `stop`, `purge`, and `publish` are explicit mutation commands, each with
 its own job. `scene` discovers files directly and does not need a live

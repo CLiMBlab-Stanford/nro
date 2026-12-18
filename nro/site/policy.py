@@ -183,6 +183,12 @@ SITE_SETTINGS = {
         "viewing_partition", "str", "new viewer", "Slurm partition for interactive viewers"
     ),
     "slurm.account": _setting("account", "optional_str", "new allocation", "Slurm account"),
+    "slurm.scheduler.partition": _setting(
+        "scheduler_partition",
+        "optional_str",
+        "next scheduler",
+        "Scheduler partition; empty uses slurm.partition",
+    ),
     "slurm.scheduler.time_hours": _setting(
         "scheduler_time", "int", "next scheduler", "Scheduler wall time", minimum=1
     ),

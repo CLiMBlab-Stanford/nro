@@ -492,13 +492,26 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
                         study=args.study,
                     )
                 )
-            result = status(
-                Path(values["registry"]),
-                bids_root,
-                checkout=site.CHECKOUT,
-                mode="verify",
-                work_item_ids=selected_ids,
-            )
+            from nro.orchestration.scheduler_client import SchedulerError
+
+            try:
+                result = status(
+                    Path(values["registry"]),
+                    bids_root,
+                    checkout=site.CHECKOUT,
+                    mode="verify",
+                    work_item_ids=selected_ids,
+                )
+            except SchedulerError as error:
+                if "did not respond within" not in str(error):
+                    raise
+                # The scheduler finishes the reassessment and records it after
+                # the client stops waiting.
+                raise SystemExit(
+                    f"{error}. The scheduler continues the reassessment and records "
+                    "its result when it finishes; run nro status later to see it, "
+                    "or narrow the update with -P, -m, or -p."
+                ) from error
         else:
             from nro.orchestration.scheduler_bus import read_branch_snapshot
 

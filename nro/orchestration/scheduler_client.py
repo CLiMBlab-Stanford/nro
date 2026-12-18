@@ -219,7 +219,7 @@ def _start_service(endpoint: SchedulerEndpoint, *, options: dict | None = None) 
         update_launch_job,
         write_controller_script,
     )
-    from nro.site.configuration import settings
+    from nro.site.configuration import scheduler_partition, settings
 
     options = dict(options or {})
     unexpected = set(options) - {"partition", "account", "time", "memory", "cpus"}
@@ -292,7 +292,7 @@ def _start_service(endpoint: SchedulerEndpoint, *, options: dict | None = None) 
                 source=endpoint.source,
                 site=endpoint.site,
                 python=endpoint.python,
-                partition=str(options.get("partition") or values["partition"]),
+                partition=str(options.get("partition") or scheduler_partition(values)),
                 account=options.get("account", values.get("account") or None),
                 time_hours=int(options.get("time", values["scheduler_time"])),
                 memory_gb=int(options.get("memory", values["scheduler_memory"])),

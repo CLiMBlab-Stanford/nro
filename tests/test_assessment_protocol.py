@@ -624,3 +624,77 @@ def test_narrow_capture_matches_the_filtered_full_capture(graph):
     )
     by_project = capture_assessment(registry, projects=["demo"])
     assert {row["id"] for row in by_project.work_items} == set(ids.values())
+
+
+def test_assessment_components_split_independent_work(graph):
+    from nro.orchestration import assessment_pool
+
+    registry, _, ids = graph
+    snapshot = capture_assessment(registry, work_item_ids=list(ids.values()))
+    assert assessment_pool.components(snapshot) == sorted(
+        [tuple(sorted((ids["root"], ids["leaf"]))), (ids["unrelated"],)]
+    )
+    restricted = assessment_pool.restrict(snapshot, {ids["unrelated"]})
+    assert [row["id"] for row in restricted.work_items] == [ids["unrelated"]]
+    assert restricted.dependencies == ()
+
+
+def test_pooled_assessment_matches_inline_assessment(graph, monkeypatch):
+    from nro.orchestration import assessment_pool
+
+    registry, _, ids = graph
+    snapshot = capture_assessment(registry, work_item_ids=list(ids.values()))
+    inline = manifests.evaluate_assessment(snapshot)
+    monkeypatch.setattr(assessment_pool, "MINIMUM_POOLED_WORK_ITEMS", 1)
+    import functools
+
+    from nro.site import configuration
+
+    assessment_pool.configure(
+        1,
+        child_setup=functools.partial(
+            _test_site_in_child,
+            lab=str(configuration.LAB),
+            checkout=str(configuration.CHECKOUT),
+            defaults=dict(configuration.DEFAULTS),
+        ),
+    )
+    try:
+        pooled = assessment_pool.evaluate(snapshot, compiled=False, recover_public=False)
+    finally:
+        assessment_pool.shutdown()
+    assert pooled == inline
+
+
+def test_assessment_retry_reevaluates_only_changed_components(graph, monkeypatch):
+    registry, _, ids = graph
+    evaluate = manifests.evaluate_assessment
+    evaluated = []
+
+    def concurrent(snapshot, **options):
+        report = evaluate(snapshot, **options)
+        evaluated.append({row["id"] for row in snapshot.work_items})
+        if len(evaluated) == 1:
+            with registry.connection(write=True) as db:
+                db.execute("UPDATE work_items SET current_generation=1 WHERE id=?", (ids["root"],))
+        return report
+
+    monkeypatch.setattr(manifests, "evaluate_assessment", concurrent)
+    result = manifests.assess_registry(registry, work_item_ids=list(ids.values()))
+    assert set(result) == set(ids.values())
+    assert evaluated == [set(ids.values()), {ids["root"], ids["leaf"]}]
+
+
+def _test_site_in_child(*, lab, checkout, defaults):
+    # Spawned children do not inherit this process's conftest patches.
+    from nro.site import configuration
+
+    configuration.LAB = Path(lab)
+    configuration.CHECKOUT = Path(checkout)
+    configuration.DEFAULTS.clear()
+    configuration.DEFAULTS.update(defaults)
+    configuration.installation_record = _no_installation
+
+
+def _no_installation():
+    return {}

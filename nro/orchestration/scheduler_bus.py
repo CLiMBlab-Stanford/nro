@@ -28,9 +28,15 @@ HEARTBEAT_SECONDS = 5.0
 LEASE_SECONDS = 30.0
 STARTING_GRACE_SECONDS = 30.0
 DEFAULT_IDLE_GRACE_SECONDS = 12 * 60 * 60.0
-SCHEDULER_CPUS = 4
-SCHEDULER_TIME_HOURS = 24
+SCHEDULER_CPUS = 8
+SCHEDULER_TIME_HOURS = 8
 SCHEDULER_MEMORY_GB = 4
+# After this many consecutive controllers fail before activating, launches
+# wait LAUNCH_BACKOFF_SECONDS, doubling with each further failure up to
+# LAUNCH_BACKOFF_MAX_SECONDS, instead of resubmitting at once.
+LAUNCH_FAILURE_LIMIT = 3
+LAUNCH_BACKOFF_SECONDS = 5 * 60.0
+LAUNCH_BACKOFF_MAX_SECONDS = 60 * 60.0
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,159}")
 _STATUS_FORMAT = 2
 _STATUS_READ_ATTEMPTS = 32
@@ -370,6 +376,63 @@ def _launch_abandoned(record: dict[str, Any] | None) -> bool:
         return False
 
 
+def _failures_path(control: Path) -> Path:
+    return ControlPaths(control).service / "launch-failures.json"
+
+
+def read_launch_failures(control: Path) -> dict[str, Any]:
+    """Return consecutive controller startup failures and the current backoff.
+
+    ``retry_at`` is a POSIX time, or ``None`` when launches are not backing off.
+    """
+    try:
+        value = read_json(_failures_path(control))
+    except (FileNotFoundError, ValueError, OSError):
+        value = {}
+    count = int(value.get("count") or 0) if isinstance(value, dict) else 0
+    if count < LAUNCH_FAILURE_LIMIT:
+        job_id = value.get("job_id") if count else None
+        return {"count": count, "job_id": job_id, "retry_at": None}
+    delay = min(
+        LAUNCH_BACKOFF_MAX_SECONDS,
+        LAUNCH_BACKOFF_SECONDS * 2 ** (count - LAUNCH_FAILURE_LIMIT),
+    )
+    return {
+        "count": count,
+        "job_id": value.get("job_id"),
+        "retry_at": float(value.get("failed_at") or 0.0) + delay,
+    }
+
+
+def _record_launch_outcome(control: Path, record: dict[str, Any]) -> None:
+    """Count a terminal controller that never activated; reset after one that did."""
+    job_id = str(record.get("job_id") or "")
+    if record.get("activated_at") or not job_id or job_id.startswith("local-"):
+        _failures_path(control).unlink(missing_ok=True)
+        return
+    previous = read_launch_failures(control)
+    if previous["job_id"] == job_id:
+        return
+    count = previous["count"] + 1
+    atomic_write_json(
+        _failures_path(control),
+        {"count": count, "job_id": job_id, "failed_at": time.time()},
+        sort_keys=True,
+        mode=0o664,
+    )
+    if count >= LAUNCH_FAILURE_LIMIT:
+        print(
+            f"WARNING: {count} scheduler launches in a row ended before serving "
+            f"(last: job {job_id}); later launches back off",
+            flush=True,
+        )
+
+
+def _launch_backing_off(control: Path) -> bool:
+    retry_at = read_launch_failures(control)["retry_at"]
+    return retry_at is not None and time.time() < retry_at
+
+
 @dataclass(frozen=True)
 class LaunchClaim:
     """A unique claim that may submit and activate one controller."""
@@ -412,6 +475,10 @@ def claim_launch(control: Path) -> LaunchClaim | None:
                 return None
             if not recovery.owned():
                 return None
+            if record is not None and record.get("created_at") != "invalid":
+                _record_launch_outcome(control, record)
+                if _launch_backing_off(control):
+                    return None
             stale = paths.service / f"launch.stale-{uuid.uuid4().hex}"
             try:
                 launch.rename(stale)
@@ -481,6 +548,16 @@ def activate(control: Path, token: str, generation: int, *, host: str, port: int
         host=host,
         port=port,
     )
+    # A controller that served once does not count as a startup failure.
+    claim["activated_at"] = utcnow()
+    atomic_write_json(
+        ControlPaths(control).service_launch / "owner.json",
+        claim,
+        sort_keys=True,
+        mode=0o664,
+        durable=True,
+    )
+    _failures_path(control).unlink(missing_ok=True)
     clear_startup_progress(control, token)
     return record
 
