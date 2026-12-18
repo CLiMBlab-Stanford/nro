@@ -3,6 +3,7 @@
 import json
 import sys
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 from nro.orchestration.branch_store import BranchStore
@@ -150,8 +151,13 @@ def status(
     mode: str,
     current_rows: list[dict] | None = None,
     current_dependencies: list[tuple[int, int]] | None = None,
+    work_item_ids: Iterable[int] | None = None,
 ) -> dict:
-    """Report this branch's registered selections, retaining upstream error details."""
+    """Report this branch's registered selections, retaining upstream error details.
+
+    In verify mode, work_item_ids limits reassessment to those visible work items
+    and their downstream work items, whose states depend on them.
+    """
     branches = BranchStore(registry.paths.control)
     topology = branches.read().topology
     name = topology.registered_checkout(checkout)
@@ -200,10 +206,25 @@ def status(
                 )
             )
     if mode == "verify":
+        assessed = visible
+        if work_item_ids is not None:
+            with registry.connection() as db:
+                assessed = visible & {
+                    int(row[0])
+                    for row in db.execute(
+                        """WITH RECURSIVE closure(id) AS (
+                                SELECT value FROM json_each(?)
+                                UNION SELECT edge.work_item_id
+                                FROM work_item_dependencies edge
+                                JOIN closure parent ON parent.id=edge.upstream_work_item_id
+                            ) SELECT id FROM closure""",
+                        (json.dumps(sorted({int(value) for value in work_item_ids})),),
+                    )
+                }
         registry.reconcile_attempt_timeouts()
         assess_registry(
             registry,
-            work_item_ids=visible,
+            work_item_ids=assessed,
             compiled=False,
             recover_public=True,
         )

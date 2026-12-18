@@ -847,15 +847,31 @@ def _wait_for_local_workers(control: Path, worker_ids: list[str]) -> None:
         raise SchedulerError("Local scheduler worker exited before registration")
 
 
-def status(control: Path, bids_root: Path, *, checkout: Path, mode: str) -> dict:
-    """Read the cached snapshot or request an authoritative update barrier."""
+def status(
+    control: Path,
+    bids_root: Path,
+    *,
+    checkout: Path,
+    mode: str,
+    work_item_ids: list[int] | None = None,
+) -> dict:
+    """Read the cached snapshot or request an authoritative update barrier.
+
+    work_item_ids limits verification to those work items and their downstream
+    work items; None verifies every visible work item.
+    """
     if mode == "cached":
         return _cached_status(control, checkout)
     if mode != "verify":
         raise ValueError("Unknown status mode")
     return exchange(
         _endpoint(control, bids_root),
-        dict(operation="status", checkout=str(checkout), mode=mode),
+        dict(
+            operation="status",
+            checkout=str(checkout),
+            mode=mode,
+            **({} if work_item_ids is None else {"work_item_ids": list(work_item_ids)}),
+        ),
         timeout=UPDATED_STATUS_TIMEOUT_SECONDS,
         durable=False,
     )

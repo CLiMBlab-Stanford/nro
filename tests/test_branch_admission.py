@@ -967,6 +967,15 @@ def test_central_status_and_stop_are_branch_scoped(setup, monkeypatch):
             "recover_public": True,
         }
     ]
+    assessments.clear()
+    status(
+        registry,
+        checkout=one[0],
+        mode="verify",
+        work_item_ids=[*visible_one, *second["visible_ids"]],
+    )
+    status(registry, checkout=one[0], mode="verify", work_item_ids=[])
+    assert [call["work_item_ids"] for call in assessments] == [set(visible_one), set()]
     result = stop(registry, checkout=one[0], selection={"force": True})
     assert result["requests"] == 1
     with registry.connection() as db:

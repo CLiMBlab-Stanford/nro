@@ -473,8 +473,31 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
                 refresh([row for row in current["rows"] if row["id"] in visible], selection)
             except (ValueError, RuntimeError, OSError) as error:
                 raise SystemExit(str(error)) from error
+            # Reassessing the whole registry can outlast the request timeout, so
+            # a narrowed status assesses only the work items it reports.
+            selected_ids = None
+            if projects or participants or modules or workflows or lineages or selectors:
+                selected_ids = sorted(
+                    int(row["id"])
+                    for row in current["rows"]
+                    if row["id"] in visible
+                    and (not projects or row["project"] in selected_project_set)
+                    and _matches_request(
+                        row,
+                        participants=participants,
+                        modules=modules,
+                        workflows=workflows,
+                        lineages=lineages,
+                        selectors=selectors,
+                        study=args.study,
+                    )
+                )
             result = status(
-                Path(values["registry"]), bids_root, checkout=site.CHECKOUT, mode="verify"
+                Path(values["registry"]),
+                bids_root,
+                checkout=site.CHECKOUT,
+                mode="verify",
+                work_item_ids=selected_ids,
             )
         else:
             from nro.orchestration.scheduler_bus import read_branch_snapshot
