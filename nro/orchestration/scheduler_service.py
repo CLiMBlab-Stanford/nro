@@ -1761,7 +1761,12 @@ def dispatch(registry, message: dict, *, values: dict, message_id: str) -> objec
             checkout=Path(message["checkout"]),
         )
     elif message["operation"] == "status":
-        result = status(registry, checkout=Path(message["checkout"]), mode=message["mode"])
+        result = status(
+            registry,
+            checkout=Path(message["checkout"]),
+            mode=message["mode"],
+            work_item_ids=message.get("work_item_ids"),
+        )
     elif message["operation"] == "stop":
         result = stop(registry, checkout=Path(message["checkout"]), selection=message["selection"])
     elif message["operation"] in {
