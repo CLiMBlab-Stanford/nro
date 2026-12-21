@@ -1385,3 +1385,13 @@ def test_scheduler_startup_failure_stops_service_threads(monkeypatch, tmp_path):
     ]
     assert service_threads == []
     assert deactivated == [(tmp_path, "launch")]
+
+
+def test_an_idle_scheduler_exits_at_renewal_and_a_busy_one_renews(tmp_path) -> None:
+    registry = Registry.for_project("demo", bids_root=tmp_path / "BIDS")
+    registry.initialize()
+
+    assert scheduler_service._idle_at_renewal(registry)
+
+    scheduler_service._queue_pool_expansion(registry, _capacity_event("first", 1))
+    assert not scheduler_service._idle_at_renewal(registry)

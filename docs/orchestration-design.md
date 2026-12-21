@@ -211,7 +211,8 @@ they start offline maintenance.
 ### Renewal before the time limit
 
 A controller renews itself instead of running until Slurm ends its job. After
-75% of its time limit it submits a successor under its own user, written from
+75% of its time limit, if any request, attempt, worker, submission, or capacity
+request is outstanding, it submits a successor under its own user, written from
 the site's current scheduler settings, so changes to `slurm.scheduler` take
 effect at the next renewal. The successor uses the handoff described for
 `nro stop --user`: when it starts, the old controller stops serving and
@@ -220,8 +221,9 @@ such as replanning, remains between the two. If the successor is still queued
 10 minutes before the limit, the old controller transfers the claim to it
 anyway, so clients wait for that job rather than submitting another. A
 successor that ends before it takes over is retried 10 minutes later, up to
-three times. A controller that stops, exits idle, or reloads cancels its
-queued successor. The default limit is 8 hours on the `john` partition.
+three times. With nothing outstanding, the controller exits instead of
+renewing, and the next client starts a new one. A controller that stops,
+exits idle, or reloads cancels its queued successor. The default limit is 8 hours on the `john` partition.
 
 Clients start a controller when none holds the launch claim. If three
 controllers in a row end before they serve, launches back off for 5 minutes,
