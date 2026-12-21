@@ -2506,6 +2506,15 @@ def _registry_busy(registry) -> bool:
         return any(db.execute(query).fetchone() for query in queries)
 
 
+def _idle_at_renewal(registry) -> bool:
+    """Return whether the scheduler should exit at renewal instead of renewing.
+
+    A successor starts its idle grace period from zero, so renewing an idle
+    scheduler would keep the chain running indefinitely.
+    """
+    return not _registry_busy(registry)
+
+
 def _background_ready(coordinator, *, last_request_activity: float, now: float) -> bool:
     """Return whether low-priority registry work may run without delaying a request."""
     return (
@@ -3009,6 +3018,13 @@ def serve(
                     and _HANDOFF is not None
                     and _HANDOFF.target is None
                 ):
+                    if _idle_at_renewal(registry):
+                        print(
+                            "No work is pending at renewal; the scheduler exits "
+                            "instead of submitting a successor",
+                            flush=True,
+                        )
+                        break
                     if _HANDOFF.renewal_failures >= RENEWAL_FAILURE_LIMIT:
                         print(
                             f"WARNING: {_HANDOFF.renewal_failures} successor schedulers ended "
