@@ -33,6 +33,7 @@ from nro.modules.networks.config import (
 from nro.modules.networks.features import reduce_features
 from nro.modules.networks.ica import ica_membership
 from nro.modules.networks.labeling import (
+    max_marginals,
     network_map_names,
     project_references_to_cifti,
     rank_reference_candidates,
@@ -563,13 +564,70 @@ def test_candidate_labels_rank_each_reference_independently() -> None:
     networks = np.asarray([[1, 0, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0]], dtype=np.float32)
     references = {atlas.identifier: networks[0].copy() for atlas in REFERENCE_ATLASES}
 
-    records = rank_reference_candidates(networks, references, 1)
+    records = rank_reference_candidates(networks, references, 1, "independent")
     names = network_map_names(3, records)
 
     assert len(records) == len(REFERENCE_ATLASES)
     assert {record["network"] for record in records if record["similarity_rank"] == 1} == {1}
     assert "lana001" in names[0] and "aud001" in names[0]
     assert names[2] == "Network 003"
+
+
+def test_one_to_one_labels_give_each_reference_a_distinct_network() -> None:
+    networks = np.asarray([[1, 0, 0, 0, 1], [0, 1, 0, 1, 0], [0, 0, 1, 1, 0]], dtype=np.float32)
+    # Both references prefer network 1 on their own; the assignment moves "b"
+    # to its next best network.
+    references = {
+        "a": np.asarray([1, 0, 0, 0, 1], dtype=np.float32),
+        "b": np.asarray([1, 0.2, 0, 0.4, 0.8], dtype=np.float32),
+    }
+
+    records = rank_reference_candidates(networks, references, 3, "one_to_one")
+    first = {r["reference"]: r["network"] for r in records if r["similarity_rank"] == 1}
+
+    assert first == {"a": 1, "b": 2}
+    # Pairing "b" with network 1 would push "a" onto a poor match, so that
+    # network ranks last by max-marginal total despite its high correlation.
+    assert [r["network"] for r in records if r["reference"] == "b"] == [2, 3, 1]
+    assert [r["similarity_rank"] for r in records if r["reference"] == "a"] == [1, 2, 3]
+
+
+def test_max_marginals_match_brute_force_assignments() -> None:
+    import itertools
+
+    rng = np.random.default_rng(0)
+    scores = rng.normal(size=(3, 4))
+    assigned, totals = max_marginals(scores)
+
+    for reference, network in itertools.product(range(3), range(4)):
+        best = max(
+            sum(scores[r, n] for r, n in enumerate(columns))
+            for columns in itertools.permutations(range(4), 3)
+            if columns[reference] == network
+        )
+        assert totals[reference, network] == pytest.approx(best)
+    assert all(totals[r, assigned[r]] == pytest.approx(totals.max()) for r in range(3))
+
+
+def test_one_to_one_leaves_extra_references_without_a_first_label() -> None:
+    networks = np.asarray([[1, 0, 0, 1], [0, 1, 1, 0]], dtype=np.float32)
+    references = {
+        "a": np.asarray([1, 0, 0, 1], dtype=np.float32),
+        "b": np.asarray([0, 1, 1, 0], dtype=np.float32),
+        "c": np.asarray([1, 0.1, 0, 0.9], dtype=np.float32),
+    }
+
+    records = rank_reference_candidates(networks, references, 3, "one_to_one")
+
+    by_reference = {
+        identifier: [
+            (r["similarity_rank"], r["network"]) for r in records if r["reference"] == identifier
+        ]
+        for identifier in references
+    }
+    assert by_reference["a"] == [(1, 1), (2, 2)]
+    assert by_reference["b"] == [(1, 2), (2, 1)]
+    assert by_reference["c"] == [(2, 1)]
 
 
 def test_rejects_pconn_with_different_spatial_parcel_mapping(tmp_path: Path) -> None:
@@ -605,7 +663,9 @@ def test_projects_mni_reference_onto_volumetric_cifti(tmp_path: Path, monkeypatc
     reference_path = tmp_path / "reference.nii.gz"
     nib.save(nib.Nifti1Image(reference_data, np.eye(4)), reference_path)
     monkeypatch.setitem(
-        references_module._BY_IDENTIFIER, "test", ReferenceAtlas("test", str(reference_path))
+        references_module._BY_IDENTIFIER,
+        "test",
+        ReferenceAtlas("test", "volume", (str(reference_path),)),
     )
 
     projected = project_references_to_cifti(
@@ -632,7 +692,9 @@ def test_native_reference_projection_loads_ants_composite_transform(
     transform_path = tmp_path / "mni_to_t1w.h5"
     transform_path.touch()
     monkeypatch.setitem(
-        references_module._BY_IDENTIFIER, "test", ReferenceAtlas("test", str(reference_path))
+        references_module._BY_IDENTIFIER,
+        "test",
+        ReferenceAtlas("test", "volume", (str(reference_path),)),
     )
 
     calls: list[tuple[str, str | None]] = []

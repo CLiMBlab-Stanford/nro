@@ -3,8 +3,14 @@
  "steps": [
   {
    "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
@@ -24,6 +30,12 @@
      "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/features.dtseries.nii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5"
     ],
@@ -57,8 +69,14 @@
   },
   {
    "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
@@ -84,6 +102,12 @@
      "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/features.dtseries.nii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
      "$NRO_WORK/nro/networks/main/sub-01/initialize/initialized.complete"
@@ -102,8 +126,14 @@
   },
   {
    "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
@@ -139,8 +169,14 @@
   },
   {
    "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
@@ -179,8 +215,14 @@
   },
   {
    "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
@@ -203,6 +245,12 @@
      "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/features.dtseries.nii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5"
     ],
@@ -211,15 +259,21 @@
     "outputs": [
      "$NRO_WORK/nro/networks/main/sub-01/labels/sub-01_space-fsnative_smoothing-2mm_network_labels.json"
     ],
-    "scientific_signature": "{\"candidates_per_reference\":3,\"enabled\":false,\"labeling_references\":1,\"references\":[\"lana\",\"aud\",\"cgop\",\"datna\",\"datnb\",\"dna\",\"dnb\",\"fpna\",\"fpnb\",\"lang\",\"pmppr\",\"salpmn\",\"smota\",\"smotb\",\"visc\",\"visp\"]}"
+    "scientific_signature": "{\"assignment\":\"one_to_one\",\"candidates_per_reference\":3,\"enabled\":false,\"labeling_references\":2,\"references\":[\"aud\",\"cgop\",\"datna\",\"datnb\",\"dna\",\"dnb\",\"fpna\",\"fpnb\",\"lang\",\"pmppr\",\"salpmn\",\"smota\",\"smotb\",\"visc\",\"visp\"]}"
    },
    "name": "Assign Heuristic Network Labels",
    "resource_class": null
   },
   {
    "closure_paths": [
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+    "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
     "<ROOT>/BIDS/demo/derivatives/nro/anat/manifest.yaml",
@@ -257,6 +311,12 @@
      "<ROOT>/BIDS/demo/derivatives/nro/dynconn/sub-01/features.dtseries.nii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/L.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/R.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.white.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.pial.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/L.sphere.reg.surf.gii",
+     "<ROOT>/BIDS/demo/derivatives/nro/anat/R.sphere.reg.surf.gii",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/T1w.nii.gz",
      "<ROOT>/BIDS/demo/derivatives/nro/anat/from-MNI_to-T1w.h5",
      "$NRO_WORK/nro/networks/main/sub-01/inputs/sub-01_space-fsnative_smoothing-2mm_input_state.npz",

@@ -10,7 +10,7 @@ from nro.definitions.store import ConfigStore
 from nro.modules.contrasts.compiler import compile_model
 from nro.modules.contrasts.task_models import (
     load_task_model,
-    register_model,
+    register_contrasts,
     select_models,
     validate_task_model,
 )
@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> None:
                 )
             )
         elif args.command == "register":
-            print(register_model(args.contrasts, args.file))
+            print(register_contrasts(args.contrasts, args.file))
         else:
             from nro.modules.contrasts.task_models import model_path
 

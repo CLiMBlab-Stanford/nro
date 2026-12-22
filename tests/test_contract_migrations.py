@@ -9,6 +9,7 @@ from nro.modules import MODULE_NAMES
 from nro.modules.anat.lesion_policy import synthsr_scaffold_contract
 from nro.orchestration.catalog import canonical_contract
 from nro.orchestration.contract_migrations import (
+    CHAINS,
     INDETERMINATE,
     AddField,
     AddFieldWhen,
@@ -88,7 +89,11 @@ def test_current_anatomy_contract_uses_current_nonlesion_default() -> None:
     assert configuration["t1w_fallback"] == "synthesize_from_t2w"
 
 
-@pytest.mark.parametrize("module", MODULE_NAMES)
+@pytest.mark.parametrize(
+    "module",
+    # A newest migration that rewrites configuration changes the fingerprint on purpose.
+    [module for module in MODULE_NAMES if not CHAINS[module].migrations[-1].configuration],
+)
 def test_runtime_reclassification_recomputes_recorded_configuration_fingerprint(
     module: str,
 ) -> None:
@@ -664,7 +669,7 @@ MANIFEST_FIELD_SCHEMA_DIGESTS = {
     "clean": "78f2198eb135ef7c",
     "dynconn": "3fd2b4bd275fe2c1",
     "microparcellation": "13893a2daf8217ef",
-    "networks": "1f93978f16bfc96d",
+    "networks": "4fdb23ccbfd3f2b2",
     "fcgradients": "5b6c5c57fbc9e6e6",
     "contrasts": "aea4517a0762f8b6",
     "froi": "2234b834671186df",

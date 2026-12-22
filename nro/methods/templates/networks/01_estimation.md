@@ -1,6 +1,6 @@
 ---
 section: Individualized network estimation
-context_version: 1
+context_version: 2
 requires: [observed, participants, spaces, smoothing_mm, low_rank_source, strategy, n_networks, maximum_dimensions, reduction_oversampling, reduction_power_iterations, ica_max_iterations, ica_tolerance, ica_upper_quantile, clustering_repetitions, clustering_n_init, clustering_max_iterations, clustering_batch_size, clustering_max_no_improvement, clustering_reassignment_ratio]
 ---
 {% if observed %}

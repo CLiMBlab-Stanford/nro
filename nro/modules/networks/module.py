@@ -180,6 +180,7 @@ def build_module(
                 cfg.inputs.features,
                 cfg.inputs.spatial_reference,
                 *cfg.inputs.source_surfaces,
+                *cfg.inputs.labeling_surfaces,
                 *(
                     (cfg.inputs.anatomical_reference,)
                     if cfg.inputs.anatomical_reference is not None
@@ -774,12 +775,17 @@ def build_module(
                 source_surfaces=cfg.inputs.source_surfaces,
                 anatomical_reference=cfg.inputs.anatomical_reference,
                 mni_to_t1w_transform=cfg.inputs.mni_to_t1w_transform,
+                labeling_surfaces=cfg.inputs.labeling_surfaces,
+                wb_command=cfg.inputs.wb_command,
+                run_command=runner.run_child,
+                work_directory=labeling_path.parent,
                 identifiers=cfg.labeling.references,
             )
             records = rank_reference_candidates(
                 vertex_stability.T,
                 references,
                 cfg.labeling.candidates_per_reference,
+                cfg.labeling.assignment,
             )
         else:
             records = []
@@ -805,6 +811,7 @@ def build_module(
                         network_state_path,
                         spatial_reference_path,
                         *cfg.inputs.source_surfaces,
+                        *cfg.inputs.labeling_surfaces,
                         *(
                             (cfg.inputs.anatomical_reference,)
                             if cfg.inputs.anatomical_reference
@@ -981,7 +988,12 @@ def build_module(
             writer.writeheader()
             writer.writerows(label_records)
         label_metadata = {
-            "method": "independent spatial correlation with population reference maps",
+            "method": (
+                "one-to-one assignment by spatial correlation with population reference maps"
+                if cfg.labeling.assignment == "one_to_one"
+                else "independent spatial correlation with population reference maps"
+            ),
+            "assignment": cfg.labeling.assignment,
             "candidates_per_reference": cfg.labeling.candidates_per_reference,
             "references": list(cfg.labeling.references) if cfg.labeling.enabled else [],
             "reference_digests": reference_digests(cfg.labeling.references)

@@ -39,6 +39,7 @@ from nro.modules.networks.config import (
 )
 from nro.modules.networks.module import build_module
 from nro.modules.networks.paths import fixed_output_paths
+from nro.modules.networks.references import reference_atlases
 from nro.modules.networks.targets import (
     DynconnTarget,
     MicroparcellationTarget,
@@ -68,6 +69,8 @@ def _target_module_config(
     anatomical_reference: Path | None,
     mni_to_t1w_transform: Path | None,
     source_surfaces: tuple[Path, ...],
+    labeling_surfaces: tuple[Path, ...] = (),
+    wb_command: str | None = None,
 ) -> ModuleConfig:
     oslom = config["oslom"].copy()
     oslom["executable"] = optional_path(oslom.get("executable"))
@@ -99,6 +102,8 @@ def _target_module_config(
             anatomical_manifest=anatomical_manifest,
             anatomical_reference=anatomical_reference,
             mni_to_t1w_transform=mni_to_t1w_transform,
+            labeling_surfaces=labeling_surfaces,
+            wb_command=wb_command,
         ),
         output=OutputConfig(
             directory=output,
@@ -116,6 +121,38 @@ def _target_module_config(
         consensus=ConsensusConfig(**config["consensus"]),
         labeling=LabelingConfig(**config["labeling"]),
     )
+
+
+def _labeling_geometry(
+    config: dict,
+    space: str,
+    anatomical_manifest: Path | None,
+    participant: str,
+) -> tuple[tuple[Path, ...], str | None]:
+    """Return the native surfaces and Workbench that surface references need.
+
+    Surface references reach native targets through the participant's white,
+    pial, and registration-sphere surfaces. Nothing is needed when labeling is
+    off or selects only volume references.
+    """
+    labeling = config["labeling"]
+    if not labeling["enabled"] or not any(
+        atlas.kind == "surface" for atlas in reference_atlases(labeling["references"])
+    ):
+        return (), None
+    from nro.site.configuration import settings
+
+    # The labeling step resolves the executable when it runs.
+    wb_command = str(settings()[0]["workbench"])
+    # validate_config rejects a native target that lacks these surfaces.
+    if space not in {"T1w", "fsnative", "MNI152NLin2009cAsym"} or anatomical_manifest is None:
+        return (), wb_command
+    surfaces: list[Path] = []
+    for kind in ("white", "pial", "sphere.reg"):
+        surfaces.extend(
+            anatomical_surface_paths(anatomical_manifest.parent, participant, kind, "fsnative")
+        )
+    return tuple(surfaces), wb_command
 
 
 def make_target_config(
@@ -177,6 +214,9 @@ def make_target_config(
             )
     else:
         source_surfaces = ()
+    labeling_surfaces, wb_command = _labeling_geometry(
+        config, target.space, anatomical_manifest, participant
+    )
     output_base, work_base = module_output_roots(
         "networks", networks_id, project=project, execution_context=execution_context
     )
@@ -204,6 +244,8 @@ def make_target_config(
             anatomical_reference=anatomical_reference,
             mni_to_t1w_transform=mni_to_t1w_transform,
             source_surfaces=source_surfaces,
+            labeling_surfaces=labeling_surfaces,
+            wb_command=wb_command,
         ),
     )
 

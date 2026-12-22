@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from .annotation_levels import ANNOTATION_LEVELS
-from .network_references import REFERENCE_IDENTIFIERS
+from .network_references import LABELING_ASSIGNMENTS, REFERENCE_IDENTIFIERS
 from .parsing import DefinitionError
 
 
@@ -399,6 +399,7 @@ SCHEMAS = {
         },
         "labeling": {
             "enabled": BOOL,
+            "assignment": enum(*LABELING_ASSIGNMENTS),
             "candidates_per_reference": COUNT,
             "references": Field("list", item=enum(*REFERENCE_IDENTIFIERS), nonempty=True),
         },
