@@ -1,9 +1,7 @@
 """First-level analysis definitions and execution-only model-set membership."""
 
 import json
-import os
 import re
-import tempfile
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -11,7 +9,6 @@ from pathlib import Path
 import yaml
 
 from nro.definitions.parsing import parse_mapping
-from nro.engine.io import atomic_write_text
 from nro.site.configuration import definitions_roots
 
 
@@ -230,16 +227,36 @@ def model_ids_in_sets(sets: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(_selected_models(model_sets=sets))
 
 
-def register_model(identifier: str, source: Path, *, root: Path | None = None) -> Path:
-    """Validate and atomically register YAML; an existing identifier is an error."""
-    from nro.site.configuration import definition_write
+def register_contrasts(
+    identifier: str,
+    source: Path,
+    *,
+    store: Path | None = None,
+    validate=None,
+) -> Path:
+    """Validate YAML and publish it as ``contrasts/ANALYSIS/VARIANT.yml``.
 
-    destination = model_path(identifier, root)
+    ``store`` defaults to the selected definitions store and ``validate`` to the
+    checks of ``nro def apply``. Publication is one store transaction, so the
+    store's integrity manifest records the new file. Raises FileExistsError
+    when the identifier is already registered, and ValueError when the store
+    has direct changes or the candidate store fails validation.
+    """
+    from nro.definitions.migrations import update_store
+    from nro.definitions.repository import store_validator
+    from nro.site import configuration as site
+
+    root = Path(store) if store is not None else site.definitions_root()
+    destination = model_path(identifier, root / "contrasts")
+    relative = destination.relative_to(root)
     model = validate_task_model(parse_mapping(Path(source).read_text(), source=str(source)))
-    with definition_write(destination):
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=".register-", dir=destination.parent) as temporary:
-            staged = Path(temporary) / "model.yml"
-            atomic_write_text(staged, yaml.safe_dump(model, sort_keys=False))
-            os.link(staged, destination)
+    with site.definition_write(destination):
+        if destination.exists():
+            raise FileExistsError(f"Contrasts definition already exists: {relative}")
+        site.require_definition_write(destination)
+        update_store(
+            root,
+            {relative: yaml.safe_dump(model, sort_keys=False).encode()},
+            validate=validate if validate is not None else store_validator(root),
+        )
     return destination

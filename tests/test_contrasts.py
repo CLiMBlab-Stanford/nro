@@ -30,7 +30,7 @@ from nro.modules.contrasts.statistics import (
     linear_combination,
     percent_signal_change,
 )
-from nro.modules.contrasts.task_models import load_task_model, register_model
+from nro.modules.contrasts.task_models import load_task_model, register_contrasts
 
 
 def load_model(identifier, config=None):
@@ -430,15 +430,37 @@ def test_zero_duration_hrf_events_have_tr_independent_unit_area():
     assert_allclose(areas, [1.0, 1.0, 1.0], rtol=0.04)
 
 
-def test_registration_unique_task_variant(tmp_path):
+def test_registration_publishes_through_the_store_manifest(tmp_path, monkeypatch):
+    import contextlib
+
     import yaml
 
+    from nro.definitions.migrations import validate_store_integrity
+    from nro.definitions.repository import create_store, validate_store
+    from nro.site import configuration as site
+
+    store = create_store(tmp_path / "store")
+    monkeypatch.setattr(site, "definition_write", lambda path: contextlib.nullcontext())
+    monkeypatch.setattr(site, "require_definition_write", lambda path: None)
     source = tmp_path / "model.yml"
     source.write_text(yaml.safe_dump(load_task_model("langlocSN/main")))
-    destination = register_model("langlocSN/alternative", source, root=tmp_path / "models")
-    assert destination == tmp_path / "models/langlocSN/alternative.yml"
+
+    def register():
+        return register_contrasts(
+            "langlocSN/alternative",
+            source,
+            store=store,
+            validate=lambda candidate: validate_store(candidate, published=store),
+        )
+
+    destination = register()
+    assert destination == store / "contrasts/langlocSN/alternative.yml"
+    validate_store_integrity(store)
+    assert load_task_model("langlocSN/alternative", root=store / "contrasts") == load_task_model(
+        "langlocSN/main"
+    )
     with pytest.raises(FileExistsError):
-        register_model("langlocSN/alternative", source, root=tmp_path / "models")
+        register()
 
 
 def _synthetic_project(tmp_path, domain):
