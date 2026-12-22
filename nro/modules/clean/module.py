@@ -690,10 +690,7 @@ def build_module(
                         ),
                         inputs=(clean_input, gm_mask, *projection_inputs),
                         force=bool(args.overwrite),
-                        action=lambda source=clean_input,
-                        output=out_path,
-                        mask_path=gm_mask,
-                        quality=quality_path: (
+                        action=lambda source=clean_input, output=out_path, mask_path=gm_mask, quality=quality_path: (
                             _clean_volume_data(
                                 in_img=source,
                                 out_img=output,
@@ -720,12 +717,7 @@ def build_module(
                             *task_inputs,
                         ),
                         force=bool(args.overwrite),
-                        action=lambda path=metadata_path,
-                        source=volume,
-                        cleaned=clean_input,
-                        desc=input_desc,
-                        mask_path=gm_mask,
-                        quality=quality_path: (
+                        action=lambda path=metadata_path, source=volume, cleaned=clean_input, desc=input_desc, mask_path=gm_mask, quality=quality_path: (
                             write_public_json(
                                 path,
                                 cleaning_metadata(
@@ -810,10 +802,7 @@ def build_module(
                             ),
                             inputs=(clean_input, *projection_inputs),
                             force=bool(args.overwrite),
-                            action=lambda source=clean_input,
-                            output=out_path,
-                            scans=counts[surface],
-                            quality=quality_path: (
+                            action=lambda source=clean_input, output=out_path, scans=counts[surface], quality=quality_path: (
                                 _clean_surface_data(
                                     in_img=source,
                                     out_img=output,
@@ -840,11 +829,7 @@ def build_module(
                                 *task_inputs,
                             ),
                             force=bool(args.overwrite),
-                            action=lambda path=metadata_path,
-                            source=surface,
-                            cleaned=clean_input,
-                            desc=input_desc,
-                            quality=quality_path: (
+                            action=lambda path=metadata_path, source=surface, cleaned=clean_input, desc=input_desc, quality=quality_path: (
                                 write_public_json(
                                     path,
                                     cleaning_metadata(
