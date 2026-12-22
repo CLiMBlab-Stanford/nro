@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from nro.definitions.network_references import REFERENCE_IDENTIFIERS
+from nro.definitions.network_references import (
+    DEFAULT_REFERENCE_IDENTIFIERS,
+    VERSION_1_REFERENCE_IDENTIFIERS,
+)
 from nro.modules import MODULE_NAMES
 
 from .anat import CHAIN as ANAT_CHAIN
@@ -16,6 +19,7 @@ from .core import (
     ContractMigration,
     ContractMigrationChain,
     FillFromInputs,
+    MapListItems,
     MapValues,
     RemoveField,
     RemoveInputs,
@@ -83,8 +87,8 @@ NETWORKS_CHAIN = _source_selection_chain(
         configuration=(
             AddField(
                 "labeling.references",
-                default=list(REFERENCE_IDENTIFIERS),
-                historical=list(REFERENCE_IDENTIFIERS),
+                default=list(DEFAULT_REFERENCE_IDENTIFIERS),
+                historical=list(VERSION_1_REFERENCE_IDENTIFIERS),
             ),
         ),
     ),
@@ -125,6 +129,25 @@ _CHAINS = {
     for module in MODULE_NAMES
 }
 CHAINS = {module: _without_manifest_schemas(chain) for module, chain in _CHAINS.items()}
+
+# Version-2 labeling references give the DU15 identifiers to the empirical
+# maps. Recorded selections keep naming the DU15 volumes they used, and the
+# new assignment rule makes earlier networks stale, which refits them.
+CHAINS["networks"] = ContractMigrationChain(
+    module="networks",
+    baseline_version=CHAINS["networks"].baseline_version,
+    migrations=(
+        *CHAINS["networks"].migrations,
+        ContractMigration(
+            destination=CHAINS["networks"].current_version + 1,
+            summary="Label networks one to one against the empirical reference atlas",
+            configuration=(
+                MapListItems("labeling.references", VERSION_1_REFERENCE_IDENTIFIERS),
+                AddField("labeling.assignment", default="one_to_one", historical="independent"),
+            ),
+        ),
+    ),
+)
 
 
 def current_contract_schema(module: str) -> int:
@@ -167,6 +190,7 @@ __all__ = [
     "ContractMigration",
     "ContractMigrationChain",
     "FillFromInputs",
+    "MapListItems",
     "MapValues",
     "RemoveField",
     "RemoveInputs",

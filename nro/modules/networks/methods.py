@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from nro.definitions.network_references import SURFACE_REFERENCE_IDENTIFIERS
 from nro.methods.context import ManifestRecord, ModuleMethods, participants
 from nro.methods.report import MethodsReportError
-from nro.modules.networks.references import REFERENCE_ATLASES, REFERENCE_IDENTIFIERS
+from nro.modules.networks.references import REFERENCE_ATLASES
 
 TITLE = "Individualized networks"
-CONTEXT_VERSION = 1
+CONTEXT_VERSION = 2
 
 CONTEXT_FIELDS = {
     "observed": "boolean",
@@ -34,7 +35,8 @@ CONTEXT_FIELDS = {
     "clustering_reassignment_ratio": "number",
     "labeling": "boolean",
     "candidates_per_reference": "integer",
-    "all_references": "boolean",
+    "one_to_one": "boolean",
+    "empirical_references": "string_list",
     "du15_references": "string_list",
     "language_reference": "boolean",
 }
@@ -59,7 +61,8 @@ CONFIGURATION_FIELDS = {
     "clustering.reassignment_ratio": "clustering_reassignment_ratio",
     "labeling.enabled": "labeling",
     "labeling.candidates_per_reference": "candidates_per_reference",
-    "labeling.references": "all_references",
+    "labeling.assignment": "one_to_one",
+    "labeling.references": "empirical_references",
 }
 
 METHODS_SILENT = {
@@ -74,9 +77,13 @@ SUPPORTED_STRATEGIES = ("ica", "ica_correlation", "clustering")
 
 # Network abbreviations as they appear in the packaged DU15 file names.
 _DU15_NAMES = {
-    atlas.identifier: atlas.filename.removeprefix("DU15_").split(".")[0].replace("_", "-")
+    atlas.identifier: atlas.filenames[0].removeprefix("DU15_").split(".")[0].replace("_", "-")
     for atlas in REFERENCE_ATLASES
-    if atlas.filename.startswith("DU15_")
+    if atlas.filenames[0].startswith("DU15_")
+}
+# The empirical maps carry the DU15 network names without the prefix.
+_EMPIRICAL_NAMES = {
+    identifier: _DU15_NAMES[f"du15_{identifier}"] for identifier in SURFACE_REFERENCE_IDENTIFIERS
 }
 
 
@@ -134,7 +141,12 @@ def methods(
         "clustering_reassignment_ratio": float(clustering["reassignment_ratio"]),
         "labeling": bool(labeling["enabled"]),
         "candidates_per_reference": int(labeling["candidates_per_reference"]),
-        "all_references": list(selected) == list(REFERENCE_IDENTIFIERS),
+        "one_to_one": labeling["assignment"] == "one_to_one",
+        "empirical_references": [
+            _EMPIRICAL_NAMES[identifier]
+            for identifier in selected
+            if identifier in _EMPIRICAL_NAMES
+        ],
         "du15_references": [
             _DU15_NAMES[identifier] for identifier in selected if identifier in _DU15_NAMES
         ],

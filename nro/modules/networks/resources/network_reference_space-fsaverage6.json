@@ -1,0 +1,30 @@
+{
+  "references": [
+    "aud",
+    "cgop",
+    "datna",
+    "datnb",
+    "dna",
+    "dnb",
+    "fpna",
+    "fpnb",
+    "lang",
+    "pmppr",
+    "salpmn",
+    "smota",
+    "smotb",
+    "visc",
+    "visp"
+  ],
+  "space": "fsaverage6",
+  "vertices_per_hemisphere": 40962,
+  "mask_vertices": 75049,
+  "participants": 1296,
+  "project": "ev",
+  "study": "network_reference/reference_atlas",
+  "study_commit": "07a9bda36adfe70af5cc72af9b56b7e2f831dcf2",
+  "published": "2026-12-19T12:15:32+00:00",
+  "source_sha256": "def40cde57c94a80bd28c0ea5ecb1c91c6aa496528f06474a97e2ef616f9755b",
+  "atlas": "z-scored mean binary network core per reference, over the vertices in mask",
+  "core": "map value > 0.5, plus the top 1% of masked vertices"
+}

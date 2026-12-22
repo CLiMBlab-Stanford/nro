@@ -9,6 +9,7 @@ from nro.engine.cifti import INDEXED_CIFTI_SCHEMA
 
 NETWORK_LABEL_METADATA_FIELDS = {
     "method": "string",
+    "assignment": {"kind": "string", "default": "independent"},
     "candidates_per_reference": "integer",
     "references": "string_list",
     "reference_digests": {"kind": "mapping", "default": {}},

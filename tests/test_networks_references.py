@@ -2,8 +2,14 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from nro.definitions.network_references import (
+    DEFAULT_REFERENCE_IDENTIFIERS,
+    SURFACE_REFERENCE_IDENTIFIERS,
+    VERSION_1_REFERENCE_IDENTIFIERS,
+)
 from nro.definitions.store import ConfigStore
 from nro.engine.references import (
     PACKAGE_ROOT,
@@ -19,6 +25,7 @@ from nro.modules.networks.references import (
     reference_atlases,
     reference_digests,
     reference_paths,
+    surface_reference_maps,
 )
 from nro.orchestration.catalog import module_descriptor
 from nro.orchestration.contract_migrations import (
@@ -36,10 +43,23 @@ CACHED_ATLAS = (
 CHECKOUT_ATLAS = "/home/user/nro/nro/modules/networks/resources/LanA_n806.nii"
 
 
-def test_packaged_default_selects_every_reference():
+def test_packaged_default_selects_the_empirical_maps_one_to_one():
     values = ConfigStore().load_configuration("networks", "main").values
-    assert values["labeling"]["references"] == list(REFERENCE_IDENTIFIERS)
-    assert LabelingConfig().references == REFERENCE_IDENTIFIERS
+    assert values["labeling"]["references"] == list(DEFAULT_REFERENCE_IDENTIFIERS)
+    assert values["labeling"]["assignment"] == "one_to_one"
+    assert LabelingConfig().references == SURFACE_REFERENCE_IDENTIFIERS
+    assert "lana" in REFERENCE_IDENTIFIERS and "lana" not in DEFAULT_REFERENCE_IDENTIFIERS
+
+
+def test_surface_atlas_holds_every_empirical_map_on_fsaverage6():
+    maps = surface_reference_maps(("lang", "dnb"))
+    assert list(maps) == ["lang", "dnb"]
+    for hemispheres in maps.values():
+        for values in hemispheres.values():
+            assert values.shape == (40962,)
+            assert 0 < int((~np.isfinite(values)).sum()) < 40962 // 4
+    with pytest.raises(ValueError, match="Only surface references"):
+        surface_reference_maps(("lana",))
 
 
 def test_selection_keeps_order_and_rejects_unknown_or_repeated_references():
@@ -54,10 +74,13 @@ def test_selection_keeps_order_and_rejects_unknown_or_repeated_references():
 
 
 def test_digests_identify_installed_files_by_reference_identifier():
-    digests = reference_digests(("lana", "aud"))
-    assert list(digests) == ["lana", "aud"]
+    digests = reference_digests(("lana", "aud", "du15_aud", "lang"))
+    assert list(digests) == ["lana", "aud", "du15_aud", "lang"]
     assert all(len(value) == 64 for value in digests.values())
-    assert len(reference_paths()) == len(REFERENCE_IDENTIFIERS)
+    assert digests["aud"] == digests["lang"] != digests["du15_aud"]
+    # The empirical maps share two metric files and their build record.
+    assert len(reference_paths()) == 3
+    assert len(reference_paths(REFERENCE_IDENTIFIERS)) == 3 + 16
 
 
 def test_only_packaged_reference_paths_are_retired_inputs():
@@ -80,14 +103,14 @@ def _contract(schema, inputs, processing):
     }
 
 
-def test_networks_before_reference_versioning_match_current_contracts():
+def test_networks_before_reference_versioning_record_the_du15_maps_and_go_stale():
     current_configuration = ConfigStore().load_configuration("networks", "main").values
     historical_configuration = {
         **current_configuration,
         "labeling": {
             key: value
             for key, value in current_configuration["labeling"].items()
-            if key != "references"
+            if key not in {"references", "assignment"}
         },
     }
     output_metadata = module_descriptor("networks").processing_contract()["output_metadata"]
@@ -108,9 +131,37 @@ def test_networks_before_reference_versioning_match_current_contracts():
         ),
         current_configuration,
     )
-    assert historical == fresh
     assert historical["inputs"] == [BIDS_INPUT]
-    assert historical_values == fresh_values
+    assert historical["processing"]["labeling_references"] == 1
+    assert historical_values["labeling"]["references"] == list(
+        VERSION_1_REFERENCE_IDENTIFIERS.values()
+    )
+    assert historical_values["labeling"]["assignment"] == "independent"
+    assert historical != fresh
+    assert historical_values != fresh_values
+
+
+def test_version_1_selections_keep_naming_the_maps_they_used():
+    configuration = ConfigStore().load_configuration("networks", "main").values
+    recorded = {
+        **configuration,
+        "labeling": {
+            "enabled": True,
+            "candidates_per_reference": 3,
+            "references": ["lana", "lang"],
+        },
+    }
+    output_metadata = module_descriptor("networks").processing_contract()["output_metadata"]
+    _contract_view, values = migrate_contract(
+        _contract(
+            current_contract_schema("networks") - 1,
+            [BIDS_INPUT],
+            {"output_metadata": output_metadata, "labeling_references": 1},
+        ),
+        recorded,
+    )
+    assert values["labeling"]["references"] == ["lana", "du15_lang"]
+    assert values["labeling"]["assignment"] == "independent"
 
 
 def test_current_networks_contract_records_the_reference_version():

@@ -44,7 +44,20 @@ def test_networks_graph_matches_golden_contract(tmp_path, monkeypatch, case):
     anatomy = source / "anat/T1w.nii.gz"
     transform = source / "anat/from-MNI_to-T1w.h5"
     anatomy_manifest = source / "anat/manifest.yaml"
-    for path in (features, manifest, *surfaces, anatomy, transform, anatomy_manifest):
+    labeling_surfaces = tuple(
+        source / f"anat/{hemi}.{kind}.surf.gii"
+        for kind in ("white", "pial", "sphere.reg")
+        for hemi in ("L", "R")
+    )
+    for path in (
+        features,
+        manifest,
+        *surfaces,
+        anatomy,
+        transform,
+        anatomy_manifest,
+        *labeling_surfaces,
+    ):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"input")
     oslom = tmp_path / "oslom"
@@ -63,6 +76,8 @@ def test_networks_graph_matches_golden_contract(tmp_path, monkeypatch, case):
             anatomical_manifest=anatomy_manifest,
             anatomical_reference=anatomy,
             mni_to_t1w_transform=transform,
+            labeling_surfaces=labeling_surfaces,
+            wb_command="wb_command",
         ),
         output=OutputConfig(
             directory=paths.output_project("demo") / "derivatives/nro/networks/main/sub-01",

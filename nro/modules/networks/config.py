@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, field
 from functools import partial
 from pathlib import Path
 
+from nro.definitions.network_references import LABELING_ASSIGNMENTS
 from nro.definitions.schema import validate_parameters
 from nro.definitions.store import main_configuration_factory
 from nro.engine.paths import optional_path
@@ -31,6 +32,10 @@ class InputsConfig:
     anatomical_manifest: Path | None = None
     anatomical_reference: Path | None = None
     mni_to_t1w_transform: Path | None = None
+    # Native left and right white, pial, and registration-sphere surfaces, in
+    # that order, which carry surface references to native targets.
+    labeling_surfaces: tuple[Path, ...] = ()
+    wb_command: str | None = None
 
 
 @dataclass(frozen=True)
@@ -136,9 +141,10 @@ class ConsensusConfig:
 
 @dataclass(frozen=True)
 class LabelingConfig:
-    """Whether to rank networks against references and how many candidates to retain."""
+    """Whether and how to label networks from references, and how many candidates to retain."""
 
     enabled: bool = field(default_factory=networks_default("labeling", "enabled"))
+    assignment: str = field(default_factory=networks_default("labeling", "assignment"))
     candidates_per_reference: int = field(
         default_factory=networks_default("labeling", "candidates_per_reference")
     )
@@ -217,26 +223,45 @@ def validate_config(cfg: ModuleConfig) -> None:
         reference_atlases(cfg.labeling.references)
     if cfg.inputs.source != cfg.connectivity_source:
         raise ValueError("Networks input source differs from connectivity_source")
-    if cfg.labeling.enabled and cfg.inputs.space in {"T1w", "fsnative"}:
-        if (
-            cfg.inputs.anatomical_manifest is None
-            or cfg.inputs.anatomical_reference is None
-            or cfg.inputs.mni_to_t1w_transform is None
-        ):
-            raise ValueError(
-                f"Heuristic labeling in space-{cfg.inputs.space} requires an anatomical "
-                "reference and MNI-to-T1w transform"
-            )
-        missing_anatomical = [
-            str(path)
-            for path in (
-                cfg.inputs.anatomical_manifest,
-                cfg.inputs.anatomical_reference,
-                cfg.inputs.mni_to_t1w_transform,
-            )
-            if path is not None and not path.is_file()
-        ]
-        if missing_anatomical:
-            raise FileNotFoundError(
-                "Missing anatomical labeling input(s): " + ", ".join(missing_anatomical)
-            )
+    if not cfg.labeling.enabled:
+        return
+    kinds = {atlas.kind for atlas in reference_atlases(cfg.labeling.references)}
+    native = cfg.inputs.space in {"T1w", "fsnative", "MNI152NLin2009cAsym"}
+    needs_transform = ("volume" in kinds and cfg.inputs.space in {"T1w", "fsnative"}) or (
+        "surface" in kinds and cfg.inputs.space == "MNI152NLin2009cAsym"
+    )
+    needs_reference = "volume" in kinds and cfg.inputs.space in {"T1w", "fsnative"}
+    needs_surfaces = "surface" in kinds and native
+    if "surface" in kinds and not cfg.inputs.wb_command:
+        raise ValueError("Labeling with surface references requires Connectome Workbench")
+    if (
+        (needs_transform or needs_reference or needs_surfaces)
+        and cfg.inputs.anatomical_manifest is None
+        or (needs_transform and cfg.inputs.mni_to_t1w_transform is None)
+        or (needs_reference and cfg.inputs.anatomical_reference is None)
+    ):
+        raise ValueError(
+            f"Heuristic labeling in space-{cfg.inputs.space} requires an anatomical "
+            "manifest that provides the reference image and MNI-to-T1w transform"
+        )
+    if needs_surfaces and len(cfg.inputs.labeling_surfaces) != 6:
+        raise ValueError(
+            f"Heuristic labeling in space-{cfg.inputs.space} requires native white, pial, "
+            "and registration-sphere surfaces for both hemispheres"
+        )
+    if cfg.labeling.assignment not in LABELING_ASSIGNMENTS:
+        raise ValueError(f"Unknown network-labeling assignment: {cfg.labeling.assignment}")
+    missing_anatomical = [
+        str(path)
+        for path in (
+            cfg.inputs.anatomical_manifest,
+            cfg.inputs.anatomical_reference,
+            cfg.inputs.mni_to_t1w_transform,
+            *cfg.inputs.labeling_surfaces,
+        )
+        if path is not None and not path.is_file()
+    ]
+    if missing_anatomical:
+        raise FileNotFoundError(
+            "Missing anatomical labeling input(s): " + ", ".join(missing_anatomical)
+        )

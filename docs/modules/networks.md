@@ -139,24 +139,57 @@ reproducibility between fits.
 
 ## Labels
 
-When `labeling.enabled` is true, nro projects the reference maps listed in
-`labeling.references` into the target geometry. The default list selects all
-16 packaged maps: `lana` for the LanA language atlas, and `aud`, `cgop`,
-`datna`, `datnb`, `dna`, `dnb`, `fpna`, `fpnb`, `lang`, `pmppr`, `salpmn`,
-`smota`, `smotb`, `visc`, and `visp` for the 15 DU15 networks. Projection uses
-anatomical transforms and surface sampling as needed. using anatomical transforms and surface
-sampling as needed. It averages reference values within microparcels and
-computes spatial correlations with each candidate network map. For each
-reference it keeps the `candidates_per_reference` most similar networks
-(default three), in order. One network can receive labels from several
-references, and networks that no reference selects keep numeric identifiers.
-The correlations and ranks are retained.
+When `labeling.enabled` is true, nro carries the reference maps listed in
+`labeling.references` into the target geometry and correlates each one with
+every network map at every brainordinate. Three families of packaged maps are
+available:
 
-The labels sidecar records the selected identifiers, the SHA-256 digest of each
-map, and the reference version. The maps ship with nro, so freshness does not
-track their file paths. Changing `labeling.references` changes the networks
+* `aud`, `cgop`, `datna`, `datnb`, `dna`, `dnb`, `fpna`, `fpnb`, `lang`,
+  `pmppr`, `salpmn`, `smota`, `smotb`, `visc`, and `visp` are the default. They
+  are empirical fsaverage6 maps built from the individualized networks of 1,296
+  EvLab participants. Each participant's networks were matched one to one with
+  the DU15 networks, and each map averages the cores of the matched networks.
+  The `network_reference` study holds the code and the even-versus-odd
+  validation. Repeating that validation with labels computed in a 2 mm MNI
+  grid gave the same label as the surface for 93% of references and the same
+  localizer results.
+* `du15_aud` through `du15_visp` are the 15 DU15 network maps in MNI space.
+* `lana` is the LanA probabilistic language atlas in MNI space. It is not in
+  the default list.
+
+Surface maps reach fsaverage targets by one barycentric resampling between
+registration spheres, and reach fsnative through the participant's
+`sphere.reg`. For T1w and MNI targets, nro resamples them once to the
+participant's native sphere and then maps vertices to voxels within the
+cortical ribbon between the white and pial surfaces. For MNI targets the
+surfaces are first moved to MNI with the anatomical transform, so no volume is
+resampled. The MNI maps reach their targets through the anatomical
+transform and surface sampling.
+
+`labeling.assignment` chooses how networks receive labels:
+
+* `one_to_one`, the default, pairs each reference with a different network by
+  the assignment that maximizes the summed correlation. That network becomes
+  the reference's first candidate. Later candidates are ranked by max-marginal
+  total: the best summed correlation of any one-to-one assignment that pairs
+  the reference with that network. If there are fewer networks than
+  references, the references left unpaired have no first candidate.
+* `independent` ranks networks by correlation separately for each reference,
+  so one network can be the first candidate of several references.
+
+Each reference keeps up to `candidates_per_reference` candidates (default
+three), capped at the number of networks. A network can still receive labels
+from several references, and networks that no reference selects keep numeric
+identifiers. The correlations and ranks are retained.
+
+The labels sidecar records the assignment rule, the selected identifiers, a
+SHA-256 digest of each map's files, and the reference version. The maps ship
+with nro, so freshness does not track their file paths. Changing
+`labeling.references` or `labeling.assignment` changes the networks
 configuration. A change to a map's contents comes with a new reference version
-in nro, which makes earlier networks artifacts stale.
+in nro, which makes earlier networks artifacts stale. Reference version 2 added
+the empirical maps and renamed the DU15 maps from `aud` and so on to
+`du15_aud`, so networks labeled under version 1 are refit.
 
 These labels are spatial heuristics. They are not functional localizer results
 or ground truth.
@@ -180,7 +213,7 @@ Maps have human-readable names, so you can step through networks in Workbench.
 Each CIFTI has a JSON sidecar that maps zero-based map indices to metadata and
 provides reverse lookups. A network map can be found by numeric network ID,
 numeric label, heuristic label, or display name, so one map may answer to
-`network005`, `lana002`, and `dna003`. Downstream code can call
+`network005`, `lang001`, and `dna003`. Downstream code can call
 `nro.engine.cifti.load_indexed_cifti_map` instead of parsing display names.
 
 Use `nro scene -m networks` to build a linked or portable view.

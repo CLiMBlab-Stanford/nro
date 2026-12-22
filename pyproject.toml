@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nro"
-version = "0.74.1"
+version = "0.75.0"
 description = "BIDS fMRI derivative processing and orchestration"
 requires-python = ">=3.12"
 dependencies = [
@@ -86,7 +86,13 @@ include = ["nro*"]
 "nro.modules.func.resources.synbold_disco" = ["epi_reg"]
 "nro.modules.anat" = ["*.sh"]
 "nro.engine" = ["*.scene.in", "*.b85"]
-"nro.modules.networks" = ["resources/*.nii", "resources/*.nii.gz", "resources/*.md"]
+"nro.modules.networks" = [
+    "resources/*.nii",
+    "resources/*.nii.gz",
+    "resources/*.func.gii",
+    "resources/*.json",
+    "resources/*.md",
+]
 "nro.qc" = ["*.scene.in"]
 "nro.methods" = ["references.bib", "templates/*/*.md"]
 "nro.viz" = ["static/*"]

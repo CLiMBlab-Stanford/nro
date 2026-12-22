@@ -222,6 +222,39 @@ class MapValues:
 
 
 @dataclass(frozen=True)
+class MapListItems:
+    """Map every item of an admitted historical list to current syntax."""
+
+    path: tuple[str, ...]
+    mapping: Mapping[Any, Any]
+
+    def __init__(self, path: str | Sequence[str], mapping: Mapping[Any, Any]) -> None:
+        """Declare an exhaustive mapping from historical to current list items."""
+        if not mapping:
+            raise ValueError("Contract value mappings cannot be empty")
+        object.__setattr__(self, "path", _path(path))
+        object.__setattr__(self, "mapping", deepcopy(dict(mapping)))
+
+    def apply_historical(self, document: dict[str, Any]) -> None:
+        """Replace the items of a present list or reject an incomplete mapping."""
+        parent = _parent(document, self.path)
+        if parent is None or self.path[-1] not in parent:
+            return
+        value = parent[self.path[-1]]
+        if not isinstance(value, list):
+            raise ValueError(f"Contract migration expected a list at {'.'.join(self.path)}")
+        try:
+            parent[self.path[-1]] = [deepcopy(self.mapping[item]) for item in value]
+        except (KeyError, TypeError) as error:
+            raise ValueError(
+                f"Contract migration has no mapping for an item of {'.'.join(self.path)}={value!r}"
+            ) from error
+
+    def apply_default(self, document: dict[str, Any]) -> None:
+        """Leave current values unchanged."""
+
+
+@dataclass(frozen=True)
 class RemoveInputs:
     """Remove recorded inputs that a contract no longer identifies by path.
 
@@ -312,6 +345,7 @@ Operation = (
     | RemoveField
     | RemoveMatchingFields
     | MapValues
+    | MapListItems
     | RemoveInputs
     | FillFromInputs
 )

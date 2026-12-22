@@ -47,5 +47,6 @@ consensus:
   minimum_match_jaccard: 0.2
 labeling:
   enabled: true
+  assignment: one_to_one
   candidates_per_reference: 3
-  references: [lana, aud, cgop, datna, datnb, dna, dnb, fpna, fpnb, lang, pmppr, salpmn, smota, smotb, visc, visp]
+  references: [aud, cgop, datna, datnb, dna, dnb, fpna, fpnb, lang, pmppr, salpmn, smota, smotb, visc, visp]
