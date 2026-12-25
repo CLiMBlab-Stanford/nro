@@ -230,6 +230,11 @@ controllers in a row end before they serve, launches back off for 5 minutes,
 doubling with each further failure up to an hour, and `nro status --scheduler`
 reports the failures and the next attempt.
 
+The controller log records the controller's memory at startup and every 10
+minutes. It also records any status snapshot that takes 10 seconds or more,
+with the time spent in each phase, and any request whose registration takes a
+second or more.
+
 ### Live reloads
 
 `./install --maintain` replaces a running controller's code without stopping

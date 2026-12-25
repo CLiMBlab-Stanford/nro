@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from concurrent.futures import Executor, Future
 from typing import Callable
 
@@ -117,9 +118,36 @@ def lookup(registry, record: dict) -> dict | None:
     return None
 
 
+SLOW_REGISTRATION_SECONDS = 1.0
+
+
 def register(registry, record: dict) -> dict | None:
     """Register one request or return its previously committed response."""
+    started = time.monotonic()
+    try:
+        return _register(registry, record, started)
+    finally:
+        elapsed = time.monotonic() - started
+        if elapsed >= SLOW_REGISTRATION_SECONDS:
+            payload = record.get("payload") or {}
+            print(
+                f"{utcnow()} Slow request registration: {elapsed:.1f}s for "
+                f"{record.get('kind')}/{payload.get('operation')}"
+                f"{'/' + str(payload['action']) if payload.get('action') else ''} "
+                f"from {record.get('user')}",
+                flush=True,
+            )
+
+
+def _register(registry, record: dict, started: float) -> dict | None:
     encoded, digest = _encoded(record)
+    encoding_seconds = time.monotonic() - started
+    if encoding_seconds >= SLOW_REGISTRATION_SECONDS:
+        print(
+            f"{utcnow()} Slow request encoding: {encoding_seconds:.1f}s for "
+            f"{len(encoded)} bytes ({record.get('kind')})",
+            flush=True,
+        )
     now = utcnow()
     with registry.connection(session_timeout=REQUEST_REGISTRATION_TIMEOUT_SECONDS) as db:
         row = db.execute(

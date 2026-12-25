@@ -36,7 +36,8 @@ from nro.orchestration.branch_reconciliation import (
 from nro.orchestration.branch_store import BranchStore
 from nro.orchestration.compiled_request import decode_spec
 from nro.orchestration.execution_context import ExecutionContext
-from nro.orchestration.registry import RegistryLockTimeout, require_request_owner
+from nro.orchestration.process_memory import memory_summary
+from nro.orchestration.registry import RegistryLockTimeout, require_request_owner, utcnow
 from nro.orchestration.resources import (
     LONG_CPU_RESOURCE_CLASS,
     SCHEDULABLE_RESOURCE_CLASSES,
@@ -2432,21 +2433,38 @@ def _listen(
         stop_event.wait(0.02 if accepted else 0.1)
 
 
+SLOW_SNAPSHOT_SECONDS = 10.0
+MEMORY_REPORT_SECONDS = 600.0
+
+
 def _branch_reports(registry) -> dict[str, dict]:
     """Build one cached report for every active branch with an attached checkout."""
     reports = {}
+    phases = []
+    started = time.monotonic()
     topology = BranchStore(registry.paths.control).read().topology
     current_rows = registry.work_item_status_snapshot(read_only=True)
+    phases.append(("rows", time.monotonic() - started))
     current_dependencies = registry.work_item_dependencies(read_only=True)
+    phases.append(("dependencies", time.monotonic() - started - sum(t for _, t in phases)))
     for name, record in topology.records.items():
         if record.retired or not record.checkouts:
             continue
+        branch_started = time.monotonic()
         reports[name] = status(
             registry,
             checkout=record.checkouts[0],
             mode="cached",
             current_rows=current_rows,
             current_dependencies=current_dependencies,
+        )
+        phases.append((name, time.monotonic() - branch_started))
+    total = time.monotonic() - started
+    if total >= SLOW_SNAPSHOT_SECONDS:
+        detail = ", ".join(f"{name} {seconds:.1f}s" for name, seconds in phases)
+        print(
+            f"{utcnow()} Slow status snapshot: {total:.1f}s ({detail}); {memory_summary()}",
+            flush=True,
         )
     return reports
 
@@ -2899,6 +2917,8 @@ def serve(
 
     renewal = _renewal_schedule()
     next_renewal = renewal[0] if renewal else None
+    last_memory_report = time.monotonic()
+    print(f"{utcnow()} Scheduler memory at startup: {memory_summary()}", flush=True)
     rebalance_future = None
     capacity_future = None
     maintenance_future = None
@@ -3005,6 +3025,9 @@ def serve(
                 last_rebalance = now
                 rebalance_future = executors["capacity"].submit(rebalancer.run_pass)
                 rebalance_future.add_done_callback(note_rebalance_completion)
+            if now - last_memory_report >= MEMORY_REPORT_SECONDS:
+                last_memory_report = now
+                print(f"{utcnow()} Scheduler memory: {memory_summary()}", flush=True)
             if now - last_retirement_check >= 10.0:
                 last_retirement_check = now
                 if _retirement_complete(registry):
