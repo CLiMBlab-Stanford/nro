@@ -131,7 +131,7 @@ def register(registry, record: dict) -> dict | None:
         if elapsed >= SLOW_REGISTRATION_SECONDS:
             payload = record.get("payload") or {}
             print(
-                f"{utcnow()} Slow request registration: {elapsed:.1f}s for "
+                f"Slow request registration: {elapsed:.1f}s for "
                 f"{record.get('kind')}/{payload.get('operation')}"
                 f"{'/' + str(payload['action']) if payload.get('action') else ''} "
                 f"from {record.get('user')}",
@@ -144,7 +144,7 @@ def _register(registry, record: dict, started: float) -> dict | None:
     encoding_seconds = time.monotonic() - started
     if encoding_seconds >= SLOW_REGISTRATION_SECONDS:
         print(
-            f"{utcnow()} Slow request encoding: {encoding_seconds:.1f}s for "
+            f"Slow request encoding: {encoding_seconds:.1f}s for "
             f"{len(encoded)} bytes ({record.get('kind')})",
             flush=True,
         )

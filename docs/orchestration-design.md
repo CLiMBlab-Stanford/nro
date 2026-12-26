@@ -232,8 +232,9 @@ reports the failures and the next attempt.
 
 The controller log records the controller's memory at startup and every 10
 minutes. It also records any status snapshot that takes 10 seconds or more,
-with the time spent in each phase, and any request whose registration takes a
-second or more.
+with the time spent in each phase, any request whose registration takes a
+second or more, and any hold of or wait for the registry session that lasts 5
+seconds or more, with the thread and code that held it.
 
 ### Live reloads
 
