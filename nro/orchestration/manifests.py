@@ -19,7 +19,7 @@ from typing import Iterable
 
 import yaml
 
-from nro.definitions.store import fingerprint
+from nro.definitions.store import fingerprint, has_packaged_configuration
 from nro.engine.bids import discover_raw_runs, matches_filter
 from nro.engine.references import resolve_public_payload
 from nro.orchestration.artifact_records import (
@@ -969,10 +969,18 @@ def evaluate_assessment(
                     "fingerprint"
                 ) == config_records[int(row["module_lineage_id"])]["config_fingerprint"]
                 recorded_configuration = manifest.get("configuration") or {}
-                if not registered_only and isinstance(recorded_configuration.get("resolved"), dict):
+                descriptor = (
+                    None
+                    if registered_only
+                    or not isinstance(recorded_configuration.get("resolved"), dict)
+                    else module_descriptor(row["module"])
+                )
+                # Study analyses run as work items but have no module configuration.
+                if descriptor is not None and has_packaged_configuration(
+                    descriptor.configuration_class
+                ):
                     from nro.definitions.store import configuration_fingerprint
 
-                    descriptor = module_descriptor(row["module"])
                     try:
                         current_values = config_values[int(row["module_lineage_id"])]
                         identifier = recorded_configuration["id"]

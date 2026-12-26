@@ -130,6 +130,14 @@ def configuration_fingerprint(
     return fingerprint({"module": kind, "config_id": identifier, "values": values})
 
 
+def has_packaged_configuration(kind: str) -> bool:
+    """Return whether nro ships a default configuration for ``kind``.
+
+    Study analyses run as work items but have no module configuration.
+    """
+    return (PACKAGED_CONFIGS / kind / f"main_{kind}.yml").is_file()
+
+
 @lru_cache(maxsize=None)
 def _scientific_defaults(kind: str) -> dict:
     """Compile one package-owned default snapshot once per process."""
