@@ -946,3 +946,13 @@ def test_assessment_skips_direct_inputs_of_subject_scope_analyses():
         "artifact_contract_json": json.dumps({"scope": "subject"}),
     }
     assert _assess_direct_inputs(None, row, [], registered_only=False) == (None, None)
+
+
+def test_study_analyses_have_no_packaged_configuration_to_compare():
+    from nro.definitions.store import has_packaged_configuration
+    from nro.orchestration.catalog import ANALYSES_MODULE
+
+    # Freshness compares scientific configurations only for modules that ship
+    # defaults; study-analysis work items would otherwise fail assessment.
+    assert not has_packaged_configuration(ANALYSES_MODULE.configuration_class)
+    assert has_packaged_configuration("networks")
