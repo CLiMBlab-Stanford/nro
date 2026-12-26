@@ -49,3 +49,41 @@ def test_slow_snapshot_reports_each_phase(monkeypatch, capsys):
     assert "Slow status snapshot" in output
     assert "rows " in output and "dependencies " in output and "main " in output
     assert "old " not in output
+
+
+def test_session_mutex_reports_long_holds_and_waits(monkeypatch, capsys):
+    import threading
+    import time
+
+    from nro.orchestration.registry import SessionMutex
+
+    monkeypatch.setattr(SessionMutex, "report_seconds", 0.05)
+    mutex = SessionMutex()
+    holding = threading.Event()
+
+    def hold():
+        mutex.acquire()
+        holding.set()
+        time.sleep(0.2)
+        mutex.release()
+
+    holder = threading.Thread(target=hold, name="long-holder")
+    holder.start()
+    assert holding.wait(5)
+    mutex.acquire()
+    mutex.release()
+    holder.join()
+
+    output = capsys.readouterr().out
+    assert "Registry session hold: long-holder held it" in output
+    assert "test_scheduler_diagnostics.py" in output
+    assert "waited" in output and "last held by long-holder" in output
+
+
+def test_session_mutex_is_quiet_without_reporting(capsys):
+    from nro.orchestration.registry import SessionMutex
+
+    mutex = SessionMutex()
+    mutex.acquire()
+    mutex.release()
+    assert capsys.readouterr().out == ""

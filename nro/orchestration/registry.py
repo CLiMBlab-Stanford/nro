@@ -17,6 +17,7 @@ import re
 import shutil
 import socket
 import sqlite3
+import sys
 import threading
 import time
 import uuid
@@ -175,7 +176,13 @@ class SessionMutex:
     starve. The scheduler watchdog
     reads ``held_since`` and ``holder`` from another thread to detect a
     registry transaction that has stopped making progress.
+
+    When the class attribute ``report_seconds`` is set, a hold or a wait that
+    lasts at least that long is printed with the holder's thread and the code
+    that took the lock. The scheduler sets it; other processes leave it unset.
     """
+
+    report_seconds: float | None = None
 
     def __init__(
         self,
@@ -193,6 +200,7 @@ class SessionMutex:
         self._overdue_background = 0
         self.held_since: float | None = None
         self.holder: str | None = None
+        self.holder_site: str | None = None
 
     def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
         """Acquire the lock, recording a monotonic start time on first entry."""
@@ -200,6 +208,7 @@ class SessionMutex:
         name = threading.current_thread().name
         background = name.startswith(self._background_prefixes)
         now = time.monotonic()
+        started = now
         deadline = None if timeout is None or timeout < 0 else now + timeout
         defer_until = now + self._defer_seconds
         with self._condition:
@@ -209,9 +218,12 @@ class SessionMutex:
             if not background:
                 self._waiting_requests += 1
             overdue = False
+            waited_on: tuple[str | None, str | None] = (self.holder, self.holder_site)
             try:
                 while True:
                     now = time.monotonic()
+                    if self._owner is not None:
+                        waited_on = (self.holder, self.holder_site)
                     if background and not overdue and now >= defer_until:
                         overdue = True
                         self._overdue_background += 1
@@ -231,6 +243,14 @@ class SessionMutex:
                 self._depth = 1
                 self.held_since = time.monotonic()
                 self.holder = name
+                self.holder_site = _caller_site() if self.report_seconds is not None else None
+                waited = self.held_since - started
+                if self.report_seconds is not None and waited >= self.report_seconds:
+                    print(
+                        f"Registry session wait: {name} waited {waited:.1f}s "
+                        f"(last held by {waited_on[0]} from {waited_on[1]})",
+                        flush=True,
+                    )
                 return True
             finally:
                 if overdue:
@@ -250,10 +270,30 @@ class SessionMutex:
                 )
             self._depth -= 1
             if self._depth == 0:
+                if self.report_seconds is not None and self.held_since is not None:
+                    held = time.monotonic() - self.held_since
+                    if held >= self.report_seconds:
+                        print(
+                            f"Registry session hold: {self.holder} held it {held:.1f}s "
+                            f"from {self.holder_site}",
+                            flush=True,
+                        )
+                self.holder_site = None
                 self._owner = None
                 self.held_since = None
                 self.holder = None
                 self._condition.notify_all()
+
+
+def _caller_site() -> str:
+    """Return the nearest calling frame outside the registry and contextlib."""
+    frame = sys._getframe(2)
+    while frame is not None:
+        filename = frame.f_code.co_filename
+        if not filename.endswith(("registry.py", "contextlib.py")):
+            return f"{Path(filename).name}:{frame.f_lineno} in {frame.f_code.co_name}"
+        frame = frame.f_back
+    return "unknown"
 
 
 @dataclass
