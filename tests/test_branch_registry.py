@@ -530,15 +530,22 @@ def test_contract_revision_protects_edits_and_observations(tmp_path):
     assert two.work_items() == (changed,)
 
 
-def test_observation_batch_rejects_a_superseded_contract(tmp_path):
+def test_observation_batch_skips_a_superseded_contract(tmp_path):
     store = BranchStore(tmp_path)
     store.initialize()
     registry = store.registry("dev")
     registry.record_work_item("demo", {"setting": 1}, expected_revision=None)
     registry.record_work_item("demo", {"setting": 2}, expected_revision=1)
-    with pytest.raises(ValueError, match="changed"):
-        registry.record_observations({"demo": (1, {"artifact_state": "fresh"})})
-    assert registry.work_items()[0].observation is None
+    registry.record_work_item("current", {"setting": 1}, expected_revision=None)
+    skipped = registry.record_observations(
+        {
+            "demo": (1, {"artifact_state": "fresh"}),
+            "current": (1, {"artifact_state": "fresh"}),
+        }
+    )
+    assert skipped == 1
+    observed = {item.key: item.observation for item in registry.work_items()}
+    assert observed == {"demo": None, "current": {"artifact_state": "fresh"}}
 
 
 def test_concurrent_scientific_edits_do_not_lose_updates(tmp_path):

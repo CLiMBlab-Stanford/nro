@@ -147,7 +147,7 @@ def test_preview_propagates_current_policy_changes_without_mutation(monkeypatch)
 
 def test_verified_observations_are_saved_by_logical_key(tmp_path, monkeypatch):
     saved = []
-    scientific = SimpleNamespace(record_observations=lambda values: saved.append(values))
+    scientific = SimpleNamespace(record_observations=lambda values: saved.append(values) or 0)
     monkeypatch.setattr(
         branch_status,
         "BranchStore",
