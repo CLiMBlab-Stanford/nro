@@ -227,6 +227,7 @@ class RequestCoordinator:
         self.operation = operation
         self._lock = threading.Lock()
         self._inflight: dict[str, Future] = {}
+        self._registering: set[str] = set()
 
     @staticmethod
     def completed(response: dict) -> Future:
@@ -242,6 +243,19 @@ class RequestCoordinator:
             existing = self._inflight.get(identifier)
             if existing is not None:
                 return existing
+            if identifier in self._registering:
+                # A resent copy arrived while the first is still being
+                # encoded and registered. Encoding a large record again would
+                # only repeat that work, so the client keeps polling.
+                return self.completed({"pending": identifier})
+            self._registering.add(identifier)
+        try:
+            return self._submit_registering(record, executor, identifier)
+        finally:
+            with self._lock:
+                self._registering.discard(identifier)
+
+    def _submit_registering(self, record: dict, executor: Executor, identifier: str) -> Future:
         # A batching executor registers the request inside the transaction
         # that also applies it and records its response, so the request costs
         # no separate commit. Until that commit, the client keeps the record
