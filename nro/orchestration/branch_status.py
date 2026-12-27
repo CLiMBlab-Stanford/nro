@@ -116,8 +116,12 @@ def preview(rows: list[dict], visible: set[int], dependencies=()) -> list[dict]:
     return result
 
 
-def record_observations(rows: list[dict], visible: set[int]) -> None:
-    """Save verified scheduler observations beside their scientific contracts."""
+def record_observations(rows: list[dict], visible: set[int]) -> int:
+    """Save verified scheduler observations beside their scientific contracts.
+
+    Returns the number skipped because their contract changed since the
+    scheduler observed it.
+    """
     values = settings()[0]
     scientific = BranchStore(Path(values["registry"])).registry_for_checkout(CHECKOUT)
     observations = {}
@@ -137,4 +141,4 @@ def record_observations(rows: list[dict], visible: set[int]) -> None:
                 "artifact_fingerprint": row["artifact_fingerprint"],
             },
         )
-    scientific.record_observations(observations)
+    return scientific.record_observations(observations)

@@ -524,9 +524,16 @@ def main(argv: list[str] | None = None, *, prog: str = "nro.bin.status") -> None
             from nro.orchestration.branch_status import record_observations
 
             try:
-                record_observations(rows, visible_ids)
+                skipped = record_observations(rows, visible_ids)
             except (ValueError, RuntimeError, OSError) as error:
                 raise SystemExit(str(error)) from error
+            if skipped:
+                print(
+                    f"Skipped {skipped} observation(s) whose work-item contract changed "
+                    "after the scheduler assessed it; run nro status --update again "
+                    "after nro run to record them.",
+                    file=sys.stderr,
+                )
             from nro.orchestration.scheduler_client import maintenance
 
             try:

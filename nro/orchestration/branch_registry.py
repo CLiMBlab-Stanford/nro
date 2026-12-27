@@ -516,10 +516,16 @@ class BranchRegistry(WorkflowRegistry):
             if result.rowcount != 1:
                 raise ValueError("Scientific work item changed before its observation was recorded")
 
-    def record_observations(self, observations: Mapping[str, tuple[int, Mapping]]) -> None:
-        """Attach assessment results to specified contract revisions atomically."""
+    def record_observations(self, observations: Mapping[str, tuple[int, Mapping]]) -> int:
+        """Attach assessment results to the contract revisions they observed.
+
+        An observation of a superseded or removed revision describes a contract
+        that no longer applies, so it is skipped rather than recorded. Returns
+        the number skipped.
+        """
         if not observations:
-            return
+            return 0
+        skipped = 0
         with self._connection(write=True) as db:
             for key, (revision, observation) in observations.items():
                 result = db.execute(
@@ -531,9 +537,8 @@ class BranchRegistry(WorkflowRegistry):
                     ),
                 )
                 if result.rowcount != 1:
-                    raise ValueError(
-                        "Scientific work item changed before its observation was recorded"
-                    )
+                    skipped += 1
+        return skipped
 
     def record_work_item_graph(
         self,
