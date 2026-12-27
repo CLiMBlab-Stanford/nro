@@ -87,3 +87,30 @@ def test_session_mutex_is_quiet_without_reporting(capsys):
     mutex.acquire()
     mutex.release()
     assert capsys.readouterr().out == ""
+
+
+def test_a_resent_request_is_not_registered_twice(monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    entered = threading.Event()
+    release = threading.Event()
+    registrations = []
+
+    def slow_register(registry, record):
+        registrations.append(record["id"])
+        entered.set()
+        assert release.wait(5)
+        return {"result": "done"}
+
+    monkeypatch.setattr(scheduler_requests, "register", slow_register)
+    coordinator = scheduler_requests.RequestCoordinator(None, lambda record: {})
+    record = {"id": "same", "kind": "command", "payload": {"operation": "admit_many"}}
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(coordinator.submit, record, executor)
+        assert entered.wait(5)
+        resent = coordinator.submit(record, executor)
+        release.set()
+        assert resent.result() == {"pending": "same"}
+        assert first.result().result() == {"result": "done"}
+    assert registrations == ["same"]

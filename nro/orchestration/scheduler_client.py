@@ -28,6 +28,9 @@ CONTROL_RPC_TIMEOUT_SECONDS = 60.0
 MAINTENANCE_RPC_TIMEOUT_SECONDS = 900.0
 PENDING_REQUEST_INITIAL_POLL_SECONDS = 0.5
 PENDING_REQUEST_MAX_POLL_SECONDS = 2.0
+# Each poll resends the whole record, so a large record polls less often.
+LARGE_REQUEST_BYTES = 1_000_000
+LARGE_REQUEST_MAX_POLL_SECONDS = 30.0
 PENDING_REQUEST_POLL_JITTER = 0.2
 # Each check of a pending scheduler allocation queries Slurm.
 LAUNCH_CHECK_SECONDS = 30.0
@@ -473,6 +476,11 @@ def _exchange(
     kind = "worker" if message.get("operation") == "worker" else "command"
     record = create_message(message, kind=kind)
     message_id = str(record["id"])
+    max_poll_seconds = (
+        LARGE_REQUEST_MAX_POLL_SECONDS
+        if len(json.dumps(record, separators=(",", ":"))) >= LARGE_REQUEST_BYTES
+        else PENDING_REQUEST_MAX_POLL_SECONDS
+    )
     try:
         service_available = _service_available(
             endpoint,
@@ -557,7 +565,7 @@ def _exchange(
                             )
                         )
                         pending_poll_seconds = min(
-                            PENDING_REQUEST_MAX_POLL_SECONDS,
+                            max_poll_seconds,
                             pending_poll_seconds * 2.0,
                         )
                         continue
@@ -614,8 +622,12 @@ def _exchange(
                 if response is not None:
                     return _response_result(response)
             last_recovery_check = now
-            attempted_endpoint = None
-            direct_attempt = None
+            # An attempt that is still sending or waiting keeps its connection.
+            # Resending a large record every few seconds made the scheduler
+            # encode one copy per resend.
+            if direct_attempt is None:
+                attempted_endpoint = None
+                direct_attempt = None
         elapsed = now - started
         if elapsed >= 0.75:
             progress = read_progress(endpoint.control, message_id) if durable else None

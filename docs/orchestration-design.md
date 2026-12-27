@@ -230,6 +230,11 @@ controllers in a row end before they serve, launches back off for 5 minutes,
 doubling with each further failure up to an hour, and `nro status --scheduler`
 reports the failures and the next attempt.
 
+A client keeps one connection open while the controller works on its request
+and resends the record only after that connection ends. A record of a megabyte
+or more polls at most every 30 seconds. A copy that arrives while the first is
+still being registered gets a pending answer without being encoded again.
+
 The controller log records the controller's memory at startup and every 10
 minutes. It also records any status snapshot that takes 10 seconds or more,
 with the time spent in each phase, any request whose registration takes a
