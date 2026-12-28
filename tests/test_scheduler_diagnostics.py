@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 from nro.orchestration import process_memory, scheduler_requests, scheduler_service
@@ -114,3 +115,19 @@ def test_a_resent_request_is_not_registered_twice(monkeypatch):
         assert resent.result() == {"pending": "same"}
         assert first.result().result() == {"result": "done"}
     assert registrations == ["same"]
+
+
+def test_one_shot_diagnostics_stay_off_the_response_stream(monkeypatch, capsys):
+    import json
+
+    def request(*, launch_token, bids_root, response_stream):
+        print("Slow status snapshot: 12.0s")
+        print(json.dumps({"result": {"ok": True}}), file=response_stream)
+        return 0
+
+    monkeypatch.setattr(scheduler_service, "_run_once", request)
+
+    assert scheduler_service.run_once(launch_token="t", bids_root=Path("/b")) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {"result": {"ok": True}}
+    assert "Slow status snapshot" in captured.err

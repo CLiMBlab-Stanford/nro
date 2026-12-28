@@ -1,6 +1,7 @@
 """Run the ephemeral service that owns the central scheduler registry."""
 
 import argparse
+import contextlib
 import faulthandler
 import fcntl
 import json
@@ -3325,7 +3326,19 @@ def _restore_previous_scheduler(control: Path, launch_token: str, error: str) ->
 
 
 def run_once(*, launch_token: str, bids_root: Path) -> int:
-    """Process one retryable stdin request under a fenced launch claim."""
+    """Process one retryable stdin request under a fenced launch claim.
+
+    The client parses stdout as the JSON response, so diagnostics printed while
+    the request runs, such as slow-snapshot reports, go to stderr.
+    """
+    response_stream = sys.stdout
+    with contextlib.redirect_stdout(sys.stderr):
+        return _run_once(
+            launch_token=launch_token, bids_root=bids_root, response_stream=response_stream
+        )
+
+
+def _run_once(*, launch_token: str, bids_root: Path, response_stream) -> int:
     from nro.orchestration.registry import Registry
     from nro.orchestration.scheduler_bus import publish_startup_error, read_launch, release_launch
     from nro.orchestration.scheduler_implementation import require_worker_source
@@ -3389,7 +3402,11 @@ def run_once(*, launch_token: str, bids_root: Path) -> int:
                 coordinator.run(pending)
         response = coordinator.run(record) if durable else _message_response(record, values=values)
         publish_status_snapshot(registry, generation=generation, active=False)
-        print(json.dumps(response, separators=(",", ":"), sort_keys=True), flush=True)
+        print(
+            json.dumps(response, separators=(",", ":"), sort_keys=True),
+            file=response_stream,
+            flush=True,
+        )
         return 0
     except BaseException as error:
         publish_startup_error(control, launch_token, f"{type(error).__name__}: {error}")
